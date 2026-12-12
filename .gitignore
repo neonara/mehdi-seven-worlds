@@ -1,0 +1,7 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+# Source art: large, never shipped. Back it up outside git.
+game_media/

@@ -1,0 +1,35 @@
+asset_id,name,category,filename,format,dimensions_m,location,gameplay_purpose,interactive,collision,animation,load_priority,integration_status
+CHAR_MEHDI_FP,Mehdi first-person hands and arms,character,CHAR_Mehdi_FirstPerson.glb,glb,arm ~0.6 long,camera,presentation,no,no,"idle, walk, hold light, interact",high,missing - reference only
+CHAR_MEHDI_FULL,Mehdi full body,character,CHAR_Mehdi.glb,glb,height ~1.80,cinematics,optional cutscene,no,no,"idle, walk",low,missing - reference only
+CHAR_WATCHER,The Watcher,enemy,CHAR_Watcher.glb,glb,height ~2.2,main street,enemy,no,yes,"idle, walk, run",medium,missing - no reference art
+ENV_GROUND,Wet cobblestone ground,environment,T_Cobble_{albedo|normal|rough}.ktx2,ktx2,tile 4x4,village,floor,no,yes,none,high,procedural placeholder
+ENV_HOUSE_A,House A,environment,ENV_House_A.glb,glb,9x8x7,"-10,-14",radio and fuse,door,yes,door,high,blockout
+ENV_HOUSE_B,House B,environment,ENV_House_B.glb,glb,8x7x6,"-4,-28",power switch,door,yes,door,high,blockout
+ENV_HOUSE_C,House C,environment,ENV_House_C.glb,glb,7x7x6,"-15,4",hiding place,no,yes,none,medium,blockout
+ENV_HOUSE_S,South house,environment,ENV_House_South.glb,glb,11x8x7,"1,22",set dressing,no,yes,none,medium,blockout
+ENV_GARAGE,Garage,environment,ENV_Garage.glb,glb,11x9x5,"27,6",generator handle,door,yes,door,high,blockout
+ENV_CHURCH_EXT,Church exterior,environment,ENV_Church_Exterior.glb,glb,11x17x10 tower 19,"14,-16",landmark and puzzle,door,yes,door,high,blockout
+ENV_CHURCH_INT,Church interior,environment,ENV_Church_Interior.glb,glb,10x16x9,"14,-16",note and ambience,no,yes,none,medium,missing
+ENV_GATE,West gate arch,environment,ENV_Gate_West.glb,glb,8x2x6,"-31,4",arrival framing,no,yes,none,high,blockout
+ENV_FOUNTAIN,Central fountain,environment,ENV_Fountain.glb,glb,radius 2.6,"0,0",landmark,no,yes,none,high,blockout
+ENV_FOREST,Pine trees,environment,ENV_Pine.glb,glb,height 6-10,boundary,boundary,no,bounds,none,medium,blockout (instanced)
+PROP_CAR,Abandoned car,prop,PROP_Car.glb,glb,4.4x1.9x1.5,"-24,11",holds flashlight,no,yes,none,high,blockout
+PROP_FLASHLIGHT,Flashlight,prop,PROP_Flashlight.glb,glb,0.2 long,car,tool,yes,no,none,high,missing
+PROP_RADIO,Radio,prop,PROP_Radio.glb,glb,0.4x0.25x0.3,House A,signal,yes,no,dial glow,high,missing
+PROP_FUSE,Fuse,prop,PROP_Fuse.glb,glb,0.15 long,House A,component 1,yes,no,none,high,missing
+PROP_HANDLE,Generator handle,prop,PROP_GeneratorHandle.glb,glb,0.45 long,garage,component 2,yes,no,none,high,missing
+PROP_SWITCH,Power switch,prop,PROP_PowerSwitch.glb,glb,0.3x0.4x0.15,House B,component 3,yes,no,lever,high,missing
+PROP_GENERATOR,Generator and panel,prop,PROP_Generator.glb,glb,2x1.2x1.4,church side,puzzle,yes,yes,"run, sparks",high,missing
+PROP_KEY,Church key,prop,PROP_ChurchKey.glb,glb,0.18 long,church door,key,yes,no,none,high,missing
+PROP_NOTE,Old note and table,prop,PROP_Note.glb,glb,table 1.2,nave,story,yes,yes,none,medium,missing
+PROP_REAR_GATE,Rear iron gate,prop,PROP_Gate_Rear.glb,glb,3x2.6,"24,-30",exit,yes,yes,open,high,missing
+PROP_LAMP,Street lamp,prop,PROP_StreetLamp.glb,glb,height 3.5,streets,light,no,yes,flicker,medium,blockout
+PROP_BARREL,Barrels and crates,prop,PROP_Barrel.glb,glb,0.9 high,streets,cover,no,yes,none,low,missing - reference sheet available
+PROP_FURNITURE,Table chairs shelves photos candle,prop,PROP_Furniture_Set.glb,glb,various,interiors,dressing,no,yes,candle,medium,missing
+PROP_SIGN,Road sign,prop,PROP_RoadSign.glb,glb,height 2,west gate,dressing,no,yes,none,medium,missing
+AUD_AMBIENCE,"Rain wind thunder forest creaks bell",audio,AMB_*.ogg,ogg,-,global,atmosphere,no,no,loops,medium,missing
+AUD_SFX,"Footsteps doors pickups radio generator watcher",audio,SFX_*.ogg,ogg,-,global,feedback,no,no,none,medium,missing
+AUD_MUSIC,"Intro exploration tension cue ending",audio,MUS_*.ogg,ogg,-,global,mood,no,no,loops,low,missing
+AUD_VOICE,Caretaker voice lines,audio,VO_Caretaker_*.ogg,ogg,-,radio,story,no,no,none,medium,missing - subtitles work without it
+UI_BACKDROP,Start screen backdrop,ui,village-gate.webp,webp,1672x941 px,menu,presentation,no,no,none,high,integrated
+UI_PORTRAIT,Mehdi portrait,ui,mehdi-portrait.webp,webp,-,"menu, journal",presentation,no,no,none,low,source available

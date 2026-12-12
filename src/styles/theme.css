@@ -1,0 +1,82 @@
+:root {
+  --ink: #e8e2d4;
+  --amber: #e2a45a;
+  --night: #0a0e16;
+  color: var(--ink);
+  background: var(--night);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+* { box-sizing: border-box; }
+html, body, #root, .app { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body { touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+.app { position: relative; height: 100dvh; }
+.game-canvas { position: absolute !important; inset: 0; }
+
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  overflow: auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1.5rem max(1rem, env(safe-area-inset-bottom));
+  text-align: center;
+  background: rgb(8 11 18 / 70%);
+}
+.screen.solid { background: var(--night); }
+.screen.title { background: linear-gradient(rgb(8 11 18 / 45%), rgb(8 11 18 / 85%)); background-size: cover; }
+.screen.title { background-position: center; }
+.screen.rotate { z-index: 20; }
+.screen h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 3.2rem); letter-spacing: 0.12em; }
+.screen h2 { margin: 0; font-weight: normal; letter-spacing: 0.1em; }
+.screen p { margin: 0; max-width: 40rem; line-height: 1.5; }
+
+button {
+  font: inherit;
+  color: var(--ink);
+  background: rgb(10 14 22 / 75%);
+  border: 1px solid var(--amber);
+  border-radius: 4px;
+  padding: 0.6rem 1.8rem;
+  min-height: 48px;
+  cursor: pointer;
+}
+button:hover, button:focus-visible, button[aria-pressed='true'] { background: var(--amber); color: var(--night); }
+
+progress { width: min(18rem, 60vw); accent-color: var(--amber); }
+
+.hint {
+  position: absolute;
+  bottom: 1rem;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0;
+  pointer-events: none;
+  animation: fade 8s ease-out;
+}
+@keyframes fade { 0%, 70% { opacity: 0.8; } 100% { opacity: 0; } }
+
+.touch-zone { position: absolute; top: 0; bottom: 0; touch-action: none; }
+.touch-zone.left { left: 0; width: 45%; }
+.touch-zone.right { right: 0; width: 55%; }
+.touch-button { position: absolute; z-index: 2; touch-action: manipulation; }
+.touch-button.sprint { right: max(1.25rem, env(safe-area-inset-right)); bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.touch-button.pause { right: max(0.75rem, env(safe-area-inset-right)); top: max(0.75rem, env(safe-area-inset-top)); }
+
+.stick {
+  position: fixed;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 1px solid rgb(232 226 212 / 45%);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.stick div { position: absolute; inset: 34px; border-radius: 50%; background: rgb(232 226 212 / 55%); }

@@ -25,15 +25,18 @@ import {
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
-import { CLIP_SECONDS, createArmsAnimator, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
-import { ARMS_URL } from '../../player/arms/preview';
+import { CLIP_SECONDS, createArmsAnimator, PIPE_CLIP_SECONDS, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
+import { ARMS_URL, PIPE_ENABLED } from '../../player/arms/preview';
 import { body } from '../../player/body';
 import { createGait } from '../../player/gait';
 import { createSway } from '../../player/arms/sway';
 import { armsActionFor } from './armsActions';
 import { wallsFor } from './level01.colliders';
+import { pipe, useSwing } from './melee';
+import { fx } from './director/live';
 import { inIntro, useGame } from './story/store';
-import { reachOf, torchBeam } from './torchBeam';
+import { closeReach, reachOf, torchBeam } from './torchBeam';
+import { watcherBody } from './watcher/encounter';
 
 /** The field of view the arms were posed for; they keep this size as the world's view widens. */
 const ARMS_FOV = 58;
@@ -89,6 +92,8 @@ function lensGlow() {
 }
 
 const CLOTH_TINT = new Color(7, 3, 0.85);
+/** Every clip the model being loaded has to carry. */
+const LENGTHS: Partial<Record<ClipName, number>> = PIPE_ENABLED ? { ...CLIP_SECONDS, ...PIPE_CLIP_SECONDS } : CLIP_SECONDS;
 
 const SUFFIX: Record<Side, string> = { left: 'L', right: 'R' };
 const narrow = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, IN_FRONT);
@@ -100,7 +105,8 @@ function prepare(gltf: GLTF) {
   const hands = { left: scene.getObjectByName('handL'), right: scene.getObjectByName('handR') };
   const lens = scene.getObjectByName('TorchLens');
   const aim = scene.getObjectByName('TorchAim');
-  if (!torch || !scene.getObjectByName('MehdiArms') || !hands.left || !hands.right || !lens || !aim) {
+  const held = scene.getObjectByName('Pipe');
+  if (!torch || !scene.getObjectByName('MehdiArms') || !hands.left || !hands.right || !lens || !aim || (PIPE_ENABLED && !held)) {
     throw new Error(`Arms model ${ARMS_URL} is missing a part`);
   }
   scene.traverse((o) => {
@@ -120,9 +126,9 @@ function prepare(gltf: GLTF) {
 
   const mixer = new AnimationMixer(scene);
   const actions = { left: {}, right: {} } as Record<Side, Record<ClipName, AnimationAction>>;
-  for (const name of Object.keys(CLIP_SECONDS) as ClipName[]) {
+  for (const name of Object.keys(LENGTHS) as ClipName[]) {
     const clip = gltf.animations.find((a) => a.name === name);
-    if (!clip || Math.abs(clip.duration - CLIP_SECONDS[name]) > 0.02) {
+    if (!clip || Math.abs(clip.duration - LENGTHS[name]!) > 0.02) {
       throw new Error(`Arms model: animation ${name} is missing or has the wrong length`);
     }
     for (const side of ['left', 'right'] as const) {
@@ -136,7 +142,7 @@ function prepare(gltf: GLTF) {
   lens.clear();
   const glow = lensGlow();
   lens.add(glow);
-  return { scene, torch, lens, aim, glow, hands: hands as Record<Side, NonNullable<typeof torch>>, mixer, actions };
+  return { scene, torch, lens, aim, glow, pipe: held, tip: scene.getObjectByName('PipeTip'), hands: hands as Record<Side, NonNullable<typeof torch>>, mixer, actions };
 }
 
 export default function ArmsView() {
@@ -159,6 +165,24 @@ export default function ArmsView() {
     () =>
       useGame.subscribe(({ action }, before) => {
         if (action && action !== before.action) animator.play(armsActionFor(action));
+      }),
+    [animator],
+  );
+
+  useEffect(
+    () =>
+      useSwing.subscribe(({ count, kind, cut }, before) => {
+        if (count !== before.count) animator.play(kind === 'light' ? 'pipe-light' : 'pipe-heavy');
+        if (cut !== before.cut) animator.play('pipe-cut');
+      }),
+    [animator],
+  );
+
+  useEffect(
+    () =>
+      useGame.subscribe(({ story, run }, before) => {
+        // Reaching for it, not loading a game that already has it.
+        if (story.weapon && !before.story.weapon && run === before.run) animator.play('pipe-pickup');
       }),
     [animator],
   );
@@ -191,6 +215,7 @@ export default function ArmsView() {
           right: top('right'),
           hands: { left: onScreen('left'), right: onScreen('right') },
           lens: projected(model.lens.getWorldPosition(new Vector3())),
+          pipe: model.pipe?.visible && model.tip ? projected(model.tip.getWorldPosition(new Vector3())) : null,
           beam: torchBeam.held
             ? { from: projected(torchBeam.origin), at: projected(torchBeam.target), reach: seen.current.reach, origin: torchBeam.origin.toArray() }
             : null,
@@ -215,7 +240,7 @@ export default function ArmsView() {
 
     // Not during the title cards and narration, the ending, or before play begins.
     held.current!.visible =
-      !inIntro(dialogue) && !story.escaped && (playing || phase === 'paused' || phase === 'journal');
+      !inIntro(dialogue) && !story.complete && (playing || phase === 'paused' || phase === 'journal');
 
     if (dt > 0 || !shown.current) {
       const grounded = body.y === 0;
@@ -229,8 +254,10 @@ export default function ArmsView() {
           grounded,
           crouched: body.crouch > 0.5,
           torchOn: story.items.includes('flashlight') && story.flashlightOn,
+          pipe: PIPE_ENABLED && story.weapon,
         },
-        dt,
+        // Where the pipe meets something the arms stop for an instant.
+        pipe.hitStop > 0 ? dt * 0.1 : dt,
       );
       for (const side of ['left', 'right'] as const) {
         for (const action of Object.values(model.actions[side])) action.weight = 0;
@@ -238,11 +265,12 @@ export default function ArmsView() {
           const action = model.actions[side][clip];
           action.weight = weight;
           // The very end would wrap round to the start.
-          action.time = Math.min(time, CLIP_SECONDS[clip] - 1e-3);
+          action.time = Math.min(time, LENGTHS[clip]! - 1e-3);
         }
       }
       model.mixer.update(0);
       model.torch.visible = shown.current.torch;
+      if (model.pipe) model.pipe.visible = shown.current.pipe;
     }
 
     held.current!.position.copy(camera.position);
@@ -254,7 +282,8 @@ export default function ArmsView() {
     lens.current!.scale.set(widen * SCALE, widen * SCALE, SCALE);
 
     torchBeam.held = held.current!.visible && model.torch.visible && story.flashlightOn;
-    model.glow.visible = torchBeam.held;
+    // The lens goes dark with the torch when the director makes it stutter.
+    model.glow.visible = torchBeam.held && fx.torch > 0.05;
     if (!torchBeam.held) return;
     held.current!.updateMatrixWorld(true);
     // Where the lens and the torch's line are, seen from the eye at real size.
@@ -267,8 +296,9 @@ export default function ArmsView() {
     held.current!.localToWorld(torchBeam.target);
     held.current!.localToWorld(torchBeam.origin);
 
-    const walls = wallsFor({ churchOpen: story.churchOpen, escaped: story.escaped });
+    const walls = wallsFor({ churchOpen: story.churchOpen });
     seen.current.reach = reachOf(camera.position, torchBeam.origin, walls);
+    if (watcherBody.radius > 0) seen.current.reach = Math.min(seen.current.reach, closeReach(camera.position, watcherBody));
     // Drawn back towards where the light is without the arms, just below the eye.
     below.copy(camera.position).y -= 0.15;
     torchBeam.origin.sub(below).multiplyScalar(seen.current.reach).add(below);

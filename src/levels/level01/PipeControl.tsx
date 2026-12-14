@@ -1,0 +1,93 @@
+/** Turns presses into swings and works out what each one meets. Draws nothing. */
+import { useFrame, useLoader } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { Mesh, MeshStandardMaterial } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useApp } from '../../core/appStore';
+import { MAX_FRAME } from '../../core/clock';
+import { MELEE } from '../../core/combat/config';
+import { inSwing, newMelee, stepMelee } from '../../core/combat/melee';
+import { segmentHitsBox } from '../../core/collision';
+import { input } from '../../core/input';
+import { PIPE_FLOOR_URL } from '../../player/arms/preview';
+import { body } from '../../player/body';
+import { useVitals } from '../../player/vitals';
+import { AIM, REACH } from './interactables';
+import { wallsFor } from './level01.colliders';
+import { pipe, resetPipe, usePipeItem, useSwing } from './melee';
+import { PIPE_SPOT } from './pipeSpot';
+import { inIntro, useGame } from './story/store';
+import { watcherBody } from './watcher/encounter';
+
+export default function PipeControl() {
+  const lying = useLoader(GLTFLoader, PIPE_FLOOR_URL);
+  const taken = useGame((s) => s.story.weapon);
+  const run = useRef(-1);
+  useEffect(() => resetPipe, []);
+  useEffect(() => {
+    // Seen from above with the torch on it, bare metal on the floor burns out to white.
+    lying.scene.traverse((o) => {
+      const material = o instanceof Mesh ? o.material : null;
+      if (!(material instanceof MeshStandardMaterial) || material.name !== 'pipe_steel') return;
+      material.color.setScalar(0.1);
+      material.roughness = 0.85;
+      material.metalness = 0.25;
+    });
+  }, [lying]);
+  // Whoever is struck first wins: a blow he takes before his own lands knocks it away.
+  useEffect(
+    () =>
+      useVitals.subscribe(({ v }, before) => {
+        if (v.health >= before.v.health || !pipe.melee.swing) return;
+        pipe.melee = newMelee();
+        useSwing.setState((s) => ({ cut: s.cut + 1 }));
+      }),
+    [],
+  );
+
+  useFrame((_, delta) => {
+    const asked = input.attack;
+    input.attack = null;
+    const { dialogue, story, run: now } = useGame.getState();
+    if (now !== run.current) {
+      run.current = now;
+      resetPipe();
+    }
+    if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return;
+    if (!story.weapon) {
+      const walls = wallsFor({ churchOpen: story.churchOpen });
+      // Whatever the story offers comes first.
+      const offered =
+        useGame.getState().target === null &&
+        inArm(body, PIPE_SPOT) &&
+        !walls.some((wall) => segmentHitsBox(body, PIPE_SPOT, wall));
+      if (offered !== usePipeItem.getState().offered) usePipeItem.setState({ offered });
+      return;
+    }
+    const dt = Math.min(delta, MAX_FRAME);
+    pipe.hitStop = Math.max(0, pipe.hitStop - dt);
+    const step = stepMelee(pipe.melee, dt, asked, (cost) => useVitals.getState().spend(cost));
+    pipe.melee = step.melee;
+    if (step.started) useSwing.setState((s) => ({ count: s.count + 1, kind: step.started! }));
+    if (!step.contact || watcherBody.radius === 0 || !inSwing(body, watcherBody, step.contact)) return;
+    // Not through a wall.
+    const walls = wallsFor({ churchOpen: story.churchOpen });
+    if (walls.some((wall) => segmentHitsBox(body, watcherBody, wall))) return;
+    pipe.hits.push(step.contact);
+    pipe.hitStop = MELEE.hitStop;
+    // After the player has moved, before the arms and the Watcher take it in.
+  }, -1.5);
+
+  return taken ? null : (
+    <primitive object={lying.scene} position={[PIPE_SPOT.x, PIPE_SPOT.y, PIPE_SPOT.z]} rotation-y={PIPE_SPOT.yaw} />
+  );
+}
+
+/** Near enough to pick up, and near enough to straight ahead: the same as for story objects. */
+function inArm(from: { x: number; z: number; yaw: number }, at: { x: number; z: number }) {
+  const dx = at.x - from.x;
+  const dz = at.z - from.z;
+  const distance = Math.hypot(dx, dz);
+  const facing = (-Math.sin(from.yaw) * dx - Math.cos(from.yaw) * dz) / (distance || 1);
+  return distance <= REACH && Math.acos(Math.max(-1, Math.min(1, facing))) <= AIM;
+}

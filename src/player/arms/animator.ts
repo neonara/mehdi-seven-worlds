@@ -27,11 +27,21 @@ export const CLIP_SECONDS = {
   torch_damage: 16 / 30,
 } as const;
 
-export type ClipName = keyof typeof CLIP_SECONDS;
+/** The pipe's clips (scripts/assets/pipe/pipe_arms.py): in the model only with `?pipe`. */
+export const PIPE_CLIP_SECONDS = {
+  pipe_idle: 3,
+  pipe_walk: 1,
+  pipe_run: 20 / 30,
+  pipe_light: 17 / 30,
+  pipe_heavy: 27 / 30,
+} as const;
+
+export type ClipName = keyof typeof CLIP_SECONDS | keyof typeof PIPE_CLIP_SECONDS;
+const SECONDS: Record<ClipName, number> = { ...CLIP_SECONDS, ...PIPE_CLIP_SECONDS };
 export type Side = 'left' | 'right';
 
 /** Things that happen once. */
-export type ArmsAction = 'interact' | 'pickup' | 'torch-click' | 'attack' | 'damage';
+export type ArmsAction = 'interact' | 'pickup' | 'torch-click' | 'attack' | 'damage' | 'pipe-light' | 'pipe-heavy' | 'pipe-cut' | 'pipe-pickup';
 
 export interface ArmsInput {
   moving: boolean;
@@ -43,6 +53,8 @@ export interface ArmsInput {
   crouched: boolean;
   /** The flashlight is owned and switched on. */
   torchOn: boolean;
+  /** The pipe is carried in the left hand. */
+  pipe?: boolean;
 }
 
 export interface Layer {
@@ -57,6 +69,8 @@ export interface ArmsFrame {
   right: Layer[];
   /** Whether the flashlight is in the right hand. */
   torch: boolean;
+  /** Whether the pipe is in the left hand. */
+  pipe: boolean;
 }
 
 /** How quickly one stance gives way to another, per second. */
@@ -65,11 +79,13 @@ const BLEND = 12;
 const EASE_IN = 0.08;
 const EASE_OUT = 0.14;
 /** These share a stride, so their place in it comes from the feet. */
-const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run'];
+const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run', 'pipe_walk', 'pipe_run'];
+/** While the left hand does one of these, the pipe is put out of the way. */
+const NEEDS_THE_HAND: readonly ClipName[] = ['interact', 'pickup'];
 
 export function createArmsAnimator() {
   const stance: Record<Side, Map<ClipName, number>> = { left: new Map(), right: new Map() };
-  const oneShot: Record<Side, { clip: ClipName; time: number } | null> = { left: null, right: null };
+  const oneShot: Record<Side, { clip: ClipName; time: number; cut?: number } | null> = { left: null, right: null };
   let clock = 0;
   let steps = 0;
   let stride = 0;
@@ -81,6 +97,9 @@ export function createArmsAnimator() {
   const baseClip = (side: Side, input: ArmsInput): ClipName => {
     const torch = input.torchOn && side === 'right';
     if (torch) return !input.moving ? 'torch' : input.running ? 'torch_run' : 'torch_walk';
+    if (input.pipe && side === 'left') {
+      return !input.moving || !input.grounded ? 'pipe_idle' : input.running ? 'pipe_run' : 'pipe_walk';
+    }
     if (!input.grounded) return 'jump';
     if (sinceLanding < CLIP_SECONDS.land) return 'land';
     if (input.crouched) return input.moving ? 'crouch_walk' : 'crouch';
@@ -89,7 +108,7 @@ export function createArmsAnimator() {
   };
 
   const timeIn = (clip: ClipName) => {
-    const length = CLIP_SECONDS[clip];
+    const length = SECONDS[clip];
     if (clip === 'jump') return Math.min(airTime, length);
     if (clip === 'land') return Math.min(sinceLanding, length);
     // Two footfalls to one swing of the arms.
@@ -100,7 +119,7 @@ export function createArmsAnimator() {
   return {
     /** Starts a one-off action. Returns false when it cannot start now. */
     play(action: ArmsAction): boolean {
-      const start = (side: Side, clip: ClipName) => (oneShot[side] = { clip, time: 0 });
+      const start = (side: Side, clip: ClipName): void => void (oneShot[side] = { clip, time: 0 });
       // The free hand does the reaching.
       const free: Side = torchOn ? 'left' : 'right';
       switch (action) {
@@ -110,6 +129,23 @@ export function createArmsAnimator() {
           return true;
         case 'torch-click':
           start('right', 'torch_click');
+          return true;
+        // The rules say when a swing may start (core/combat/melee.ts).
+        case 'pipe-light':
+          start('left', 'pipe_light');
+          return true;
+        case 'pipe-heavy':
+          start('left', 'pipe_heavy');
+          return true;
+        case 'pipe-cut': {
+          const shot = oneShot.left;
+          if (!shot?.clip.startsWith('pipe_')) return false;
+          shot.cut ??= 0;
+          return true;
+        }
+        // The left hand reaches for it, and it is in the hand when the hand comes back.
+        case 'pipe-pickup':
+          start('left', 'pickup');
           return true;
         case 'attack':
           // One swing at a time.
@@ -152,10 +188,13 @@ export function createArmsAnimator() {
         const shot = oneShot[side];
         let over = 0;
         if (shot) {
-          shot.time += dt;
-          const length = CLIP_SECONDS[shot.clip];
-          if (shot.time >= length) oneShot[side] = null;
-          else over = Math.min(1, shot.time / EASE_IN, (length - shot.time) / EASE_OUT);
+          // Knocked away, it stops where it is and fades out.
+          if (shot.cut === undefined) shot.time += dt;
+          else shot.cut += dt;
+          const length = SECONDS[shot.clip];
+          const left = 1 - (shot.cut ?? 0) / EASE_OUT;
+          if (shot.time >= length || left <= 0) oneShot[side] = null;
+          else over = Math.min(1, shot.time / EASE_IN, (length - shot.time) / EASE_OUT) * left;
         }
 
         const out: Layer[] = [...weights].map(([clip, weight]) => ({
@@ -170,7 +209,8 @@ export function createArmsAnimator() {
       const left = layers('left');
       const right = layers('right');
       // Stays in the hand while the thumb is still on the switch.
-      return { left, right, torch: input.torchOn || oneShot.right?.clip === 'torch_click' };
+      const busy = oneShot.left && NEEDS_THE_HAND.includes(oneShot.left.clip);
+      return { left, right, torch: input.torchOn || oneShot.right?.clip === 'torch_click', pipe: !!input.pipe && !busy };
     },
   };
 }

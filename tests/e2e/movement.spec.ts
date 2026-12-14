@@ -100,8 +100,8 @@ test.describe('keyboard', () => {
     for (const shift of ['ShiftLeft', 'ShiftRight']) {
       await page.keyboard.down(shift);
       const speed = await groundSpeed(page);
-      expect(speed).toBeGreaterThan(5);
-      expect(speed).toBeLessThan(5.8);
+      expect(speed).toBeGreaterThan(PLAYER.sprintSpeed - 0.5);
+      expect(speed).toBeLessThan(PLAYER.sprintSpeed + 0.4);
       expect((await state(page)).fov).toBeGreaterThan(PLAYER.fov + 5);
       await page.keyboard.up(shift);
       expect(await groundSpeed(page)).toBeLessThan(3.6);

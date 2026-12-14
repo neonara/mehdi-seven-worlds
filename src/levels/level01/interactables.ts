@@ -2,7 +2,7 @@
 import { inBox, segmentHitsBox, type Vec2 } from '../../core/collision';
 import { BUILDINGS, CAR } from './level01.config';
 import { prompt, type StoryState, type Target } from './story/story';
-import { CHURCH_DOOR, REAR_GATE, toWorld } from './structures';
+import { CHURCH_DOOR, toWorld } from './structures';
 
 export interface Spot {
   id: Target;
@@ -23,8 +23,9 @@ export const SPOTS: Spot[] = [
   { id: 'flashlight', ...toWorld(CAR, 0, -0.3), y: 1.12, yaw: CAR.rotation },
   on('radio', 'house-a', -2.05, 0.8, -1.2),
   on('fuse', 'house-a', -0.05, 1.19, -3.2),
-  on('handle', 'garage', -1.3, 0.94, -3.6),
-  on('switch', 'house-b', 3.6, 1.35, 0.2, -Math.PI / 2),
+  // Where the props were shown for review: on the workbench, and on the wall clear of the window.
+  on('canister', 'garage', -1.3, 0.92, -3.55),
+  on('gear', 'house-b', 3.52, 1.16, 1.6, -Math.PI / 2),
   // In front of the three bookshelves in the houses and the garage.
   on('supplies-house-a', 'house-a', 2.3, 1, -3),
   on('supplies-house-b', 'house-b', -3, 1, -0.6, Math.PI / 2),
@@ -33,7 +34,10 @@ export const SPOTS: Spot[] = [
   on('key', 'church', 5.07, 1.35, 5.6, Math.PI / 2),
   on('church-door', 'church', CHURCH_DOOR.x, 1.3, church.depth / 2 - 0.1),
   on('note', 'church', -3.55, 0.57, -5.4, Math.PI / 2),
-  { id: 'rear-gate', x: REAR_GATE.x, y: 1.3, z: REAR_GATE.z, yaw: 0 },
+  // The rope hangs down the inner face of the tower; `y` is the height it is pulled at.
+  on('bell', 'church', -3.1, 1.2, 3.72, Math.PI / 2),
+  // On the altar.
+  on('fragment', 'church', 0, 1.23, -6.05),
 ];
 
 export const spot = (id: Target) => SPOTS.find((s) => s.id === id)!;
@@ -46,7 +50,7 @@ export const GENERATOR_COLLIDER = (() => {
 
 export const REACH = 2.2;
 /** How far off-centre an object can be and still be picked, in radians. */
-const AIM = 0.85;
+export const AIM = 0.85;
 
 type Wall = Parameters<typeof segmentHitsBox>[2];
 

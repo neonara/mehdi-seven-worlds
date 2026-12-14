@@ -12,23 +12,28 @@ import {
   CHURCH_DOOR_AT,
   createExertion,
   createFootsteps,
+  createMoves,
   createOccasional,
-  GATE_AT,
   GENERATOR_AT,
   RADIO_AT,
   sceneLoops,
   spotAt,
+  surfaceAt,
 } from './scene';
-import { loadedAt, SOUNDS, VOICE_LINES } from './sounds';
+import { behindOf, loadedAt, SOUNDS, VOICE_LINES } from './sounds';
+import { takeLiveSteps } from '../director/live';
 
 /** A caretaker heard over a small radio. */
 const RADIO_VOICE = { highpass: 300, lowpass: 3400 };
 const SPEAKING = (id: string | null) => !!id && script[id as LineId].speaker !== 'title';
+/** The rustle of clothes, for moves that have no sound of their own. */
+const RUSTLE = { jump: { volume: 1 }, crouch: { volume: 0.6 }, stand: { volume: 0.6 }, dodge: { volume: 1, rate: 1.15 } };
 
 /** `unapproved` lets the automated tests exercise the engine; the game never passes it. */
 export function createGameAudio(context: AudioContext, unapproved = false) {
-  const engine = createEngine({ context, sounds: SOUNDS, allows: (id) => unapproved || APPROVED_SOUNDS.has(id) });
+  const engine = createEngine({ context, sounds: SOUNDS, allows: (id) => unapproved || APPROVED_SOUNDS.has(behindOf(id) ?? id) });
   const footsteps = createFootsteps();
+  const moves = createMoves();
   const exertion = createExertion();
   const creak = createOccasional(8, 11, 28);
   let time = 0;
@@ -54,7 +59,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         stage: watcherStage(story),
         generatorOn: story.generatorOn,
         generatorFor: generatorFor ?? 0,
-        escaped: story.escaped,
+        complete: story.complete,
         exertion: winded,
         // The Watcher is not in the game yet: see watcherSound.ts.
         chase: false,
@@ -70,16 +75,32 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
     time += dt;
     if (generatorFor !== null) generatorFor += dt;
 
-    const free = !inIntro(dialogue) && !story.escaped;
+    const free = !inIntro(dialogue) && !story.complete;
     if (free) {
       const footstep = footsteps.update(body.x, body.z, dt, body.y === 0);
       if (footstep) {
         engine.play(`step.${footstep.surface}`, {
-          volume: footstep.running ? 1 : 0.7,
+          volume: footstep.running ? 1 : body.crouch > 0.5 ? 0.35 : 0.7,
           rate: footstep.running ? 1.07 : 1,
         });
       }
-    } else footsteps.reset();
+      // Footfalls that are not his (director event B1): the approved step recordings, from behind.
+      for (const f of takeLiveSteps()) {
+        engine.play(`behind.${surfaceAt(f.x, f.z)}`, {
+          position: { x: f.x, y: 0.1, z: f.z },
+          volume: f.running ? 0.8 : 0.6,
+          rate: f.running ? 1.05 : 0.97,
+          delay: f.delay,
+        });
+      }
+      for (const move of moves.update(body.y, body.crouch, body.dash.left)) {
+        if (move === 'land') engine.play('player.land');
+        else engine.play('player.cloth', RUSTLE[move]);
+      }
+    } else {
+      footsteps.reset();
+      moves.reset();
+    }
     winded = exertion.update(free && Math.hypot(body.vx, body.vz) > 4.2, dt);
 
     const speaking = SPEAKING(dialogue.current);
@@ -115,23 +136,20 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
           generatorFor = 0;
           engine.play('part.install', { position: GENERATOR_AT });
           for (const delay of [0.2, 0.55, 1.5]) engine.play('generator.spark', { position: GENERATOR_AT, delay });
-          // After "Now, the church."
-          engine.play('church.bell', { position: BELL_AT, delay: 4.6 });
+          break;
+        // The bell is rung by the player now, and only then. Muted with the rest until its sound is approved.
+        case 'bell-rung':
+          engine.play('church.bell', { position: BELL_AT });
           break;
         case 'door-open':
           engine.play('door.open', { position: CHURCH_DOOR_AT });
           break;
         case 'locked': {
           const { x, z } = body;
-          const nearGate = Math.hypot(GATE_AT.x - x, GATE_AT.z - z) < 5;
           const nearDoor = Math.hypot(CHURCH_DOOR_AT.x - x, CHURCH_DOOR_AT.z - z) < 5;
-          engine.play('door.locked', { position: nearGate ? GATE_AT : nearDoor ? CHURCH_DOOR_AT : spotAt('generator') });
+          engine.play('door.locked', { position: nearDoor ? CHURCH_DOOR_AT : spotAt('generator') });
           break;
         }
-        case 'gate-open':
-          engine.play('gate.open', { position: GATE_AT });
-          void engine.load('music.ending');
-          break;
       }
     }
   }
@@ -167,6 +185,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         // Title, loading, a restart or an error: nothing carries over.
         engine.stopAll(0.5);
         footsteps.reset();
+        moves.reset();
         exertion.reset();
         creak.reset();
         generatorFor = null;

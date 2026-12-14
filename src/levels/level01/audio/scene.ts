@@ -18,7 +18,6 @@ export const RADIO_AT = at(spot('radio'), spot('radio').y);
 export const GENERATOR_AT = at(spot('generator'), 1);
 export const BELL_AT = at(toWorld(building('church'), CHURCH_TOWER.offsetX, CHURCH_TOWER.offsetZ), 14);
 export const CHURCH_DOOR_AT = at(spot('church-door'), 1.5);
-export const GATE_AT = at(spot('rear-gate'), 1.3);
 export const spotAt = (id: Parameters<typeof spot>[0]) => at(spot(id), spot(id).y);
 
 /** Places where water runs off the roofs, and one leak inside the garage. */
@@ -61,6 +60,27 @@ export function createFootsteps() {
     update(x: number, z: number, dt: number, grounded = true): Footstep | null {
       const { footfall, running } = gait.update(x, z, dt, grounded);
       return footfall ? { surface: surfaceAt(x, z), running } : null;
+    },
+  };
+}
+
+/** What the body does besides stepping, each heard once. */
+export type Move = 'jump' | 'land' | 'crouch' | 'stand' | 'dodge';
+
+export function createMoves() {
+  let last: { airborne: boolean; crouched: boolean; dashing: boolean } | null = null;
+  return {
+    reset: () => void (last = null),
+    update(y: number, crouch: number, dash: number): Move[] {
+      const now = { airborne: y > 0, crouched: crouch > 0.5, dashing: dash > 0 };
+      const before = last;
+      last = now;
+      if (!before) return [];
+      const moves: Move[] = [];
+      if (now.airborne !== before.airborne) moves.push(now.airborne ? 'jump' : 'land');
+      if (now.crouched !== before.crouched) moves.push(now.crouched ? 'crouch' : 'stand');
+      if (now.dashing && !before.dashing) moves.push('dodge');
+      return moves;
     },
   };
 }
@@ -110,7 +130,7 @@ export interface Scene {
   generatorOn: boolean;
   /** Seconds since the generator was started; Infinity when resumed already running. */
   generatorFor: number;
-  escaped: boolean;
+  complete: boolean;
   exertion: number;
   /** From the Watcher. Null while it is not in the game. */
   chase: boolean;
@@ -123,7 +143,7 @@ export const onRadio = (line: string | null) => /^radio\.\d/.test(line ?? '');
 type Track = LoopSpec & { id: SoundId };
 
 function score(s: Scene): Track | null {
-  if (s.escaped) return { id: 'music.ending', fade: 3 };
+  if (s.complete) return { id: 'music.ending', fade: 3 };
   if (s.chase) return { id: 'music.chase', fade: 1 };
   if (s.intro) return { id: 'music.opening', fade: 2 };
   return s.stage === 'hunting' ? { id: 'music.suspense', fade: 6 } : null;

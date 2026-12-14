@@ -30,6 +30,7 @@ const BASE: Record<WatcherState, number> = {
   investigate: 0.6,
   search: 0.7,
   stunned: 0.35,
+  withdraw: 0.1,
   chase: 1,
   attack: 1,
 };
@@ -54,7 +55,7 @@ const CUES: Partial<Record<WatcherEvent, SoundId>> = {
   retreating: 'watcher.retreat',
 };
 
-const QUIET: ReadonlySet<WatcherState> = new Set<WatcherState>(['idle', 'patrol', 'search', 'return']);
+const QUIET: ReadonlySet<WatcherState> = new Set<WatcherState>(['idle', 'patrol', 'search', 'return', 'withdraw']);
 
 export function createWatcherSound(random: () => number = Math.random) {
   let walked = 0;

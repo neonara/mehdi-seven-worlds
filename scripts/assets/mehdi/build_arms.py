@@ -1207,6 +1207,14 @@ CLIPS = {
     'showcase': (2, showcase),
 }
 
+# A further script may add what else he holds, and its clips, before anything is
+# solved (scripts/assets/pipe/pipe_arms.py, a prototype). Without one, this file
+# builds exactly the arms and torch.
+extras = []
+for extension in sys.argv[sys.argv.index('--') + 1:][2:]:
+    with open(extension) as fh:
+        exec(compile(fh.read(), extension, 'exec'))
+
 # Every pose is solved first: with clips already attached to the rig, Blender
 # re-applies them while a pose is being solved and undoes part of it.
 poses = {}
@@ -1258,7 +1266,7 @@ for name, ahead in (('TorchLens', 0.132), ('TorchAim', 0.232)):
     markers.append(marker)
 
 for o in scene.objects:
-    o.select_set(o in (rig, arms, torch_object, *markers))
+    o.select_set(o in (rig, arms, torch_object, *markers, *extras))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=True,
                           export_animation_mode='ACTIONS', export_skins=True, export_influence_nb=4,
                           export_yup=True, export_image_format='AUTO', export_def_bones=False)

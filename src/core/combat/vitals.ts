@@ -46,6 +46,13 @@ export function tickVitals(v: Vitals, dt: number, running: boolean): Vitals {
   return same ? v : next;
 }
 
+/** Effort other than running and dodging. Null when there is not enough in hand. */
+export function spend(v: Vitals, cost: number): Vitals | null {
+  if (v.health <= 0 || v.exhausted || v.stamina < cost) return null;
+  const stamina = v.stamina - cost;
+  return { ...v, stamina, exhausted: stamina === 0, rest: COMBAT.regenDelay };
+}
+
 /** Null when a dodge is not possible right now. */
 export function tryDodge(v: Vitals): Vitals | null {
   if (v.health <= 0 || v.exhausted || v.cooldown > 0 || v.stamina < COMBAT.dodgeCost) return null;

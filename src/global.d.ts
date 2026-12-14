@@ -5,7 +5,28 @@ interface Window {
   __story?: typeof import('./levels/level01/story/store').useGame;
   /** Present only with ?debug: health and stamina, and a way to strike the player. */
   __vitals?: typeof import('./player/vitals').useVitals;
+  /** Present only with ?debug: how far the bell has been pulled. */
+  __bell?: typeof import('./levels/level01/bell').useBell;
+  /** Present only with ?debug: the event director's state, and a way to start one of its events. */
+  __director?: ReturnType<typeof import('./levels/level01/director/debug').directorDebug>;
   __strike?: typeof import('./levels/level01/danger').strikePlayer;
+  /** Present only with ?debug and ?watcher. */
+  __watcher?: {
+    get: () => {
+      present: boolean;
+      state: import('./levels/level01/watcher/brain').WatcherState;
+      stage: import('./levels/level01/story/story').WatcherStage;
+      x: number;
+      z: number;
+      yaw: number;
+      clip: import('./levels/level01/watcher/animator').ClipName | null;
+      grace: number;
+    };
+    place: (x: number, z: number, yaw: number) => void;
+    reach: () => Record<string, { halfWidth: number; height: number }>;
+    /** Where its face is drawn while a warning is up. */
+    face: () => import('./ui/placeWarning').Face | null;
+  };
   /** Present only with ?debug in the URL. */
   __game?: {
     getState: () => {
@@ -35,6 +56,8 @@ interface Window {
       lens: [number, number];
       beam: { from: [number, number]; at: [number, number]; reach: number; origin: number[] } | null;
       drift: number;
+      /** Where the pipe's head is drawn, when the pipe is in the hand. */
+      pipe: [number, number] | null;
       /** The strongest clip on each arm. */
       left: import('./player/arms/animator').ClipName;
       right: import('./player/arms/animator').ClipName;

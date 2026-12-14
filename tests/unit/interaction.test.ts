@@ -4,7 +4,7 @@ import { moveWithCollision, type Vec2 } from '../../src/core/collision';
 import { findTarget, REACH, spot } from '../../src/levels/level01/interactables';
 import { collidersFor, wallsFor } from '../../src/levels/level01/level01.colliders';
 import { BOUNDS, BUILDINGS, SPAWN } from '../../src/levels/level01/level01.config';
-import { COMPONENTS, interact, newStory, SUPPLIES, type StoryState, type Target } from '../../src/levels/level01/story/story';
+import { COMPONENTS, interact, newStory, ringBell, SUPPLIES, type StoryState, type Target } from '../../src/levels/level01/story/story';
 import { toWorld } from '../../src/levels/level01/structures';
 import { PLAYER } from '../../src/player/player.config';
 
@@ -14,7 +14,7 @@ const cache = new Map<string, Vec2[]>();
 
 /** Every place the player can get to from the spawn, given which doors are open. */
 function walkable(story: StoryState) {
-  const key = `${story.churchOpen},${story.escaped}`;
+  const key = `${story.churchOpen},${story.complete}`;
   const found = cache.get(key);
   if (found) return found;
   const colliders = collidersFor(story);
@@ -52,7 +52,7 @@ function standingPlace(story: StoryState, target: Target) {
 
 const STORY: Target[] = [
   'flashlight', 'radio', ...COMPONENTS, 'generator', 'generator', 'generator', 'generator',
-  'key', 'church-door', 'note', 'rear-gate',
+  'key', 'church-door', 'note', 'bell', 'fragment',
 ];
 
 test('the whole story can be walked from the spawn, step after step', () => {
@@ -63,9 +63,9 @@ test('the whole story can be walked from the spawn, step after step', () => {
     if (at) expect(walkable(story).some((p) => Math.hypot(p.x - at!.x, p.z - at!.z) < 0.3), `stuck before ${target}`).toBe(true);
     at = standingPlace(story, target);
     expect(at, `no way to reach ${target}`).toBeDefined();
-    story = interact(story, target).state;
+    story = target === 'bell' ? ringBell(story, 1).state : interact(story, target).state;
   }
-  expect(story.escaped).toBe(true);
+  expect(story.complete).toBe(true);
 }, 60_000);
 
 describe('doors and walls', () => {
@@ -79,10 +79,10 @@ describe('doors and walls', () => {
     expect(inNave({ ...newStory(), churchOpen: true })).toBe(true);
   });
 
-  test('the closed rear gate keeps the player in the village', { timeout: 60_000 }, () => {
+  test('the rear gate stays shut: the way out is the fragment, not a gate', { timeout: 60_000 }, () => {
     const beyond = (s: StoryState) => walkable(s).some((p) => p.z < -32 && p.x > 20);
     expect(beyond(newStory())).toBe(false);
-    expect(beyond({ ...newStory(), escaped: true })).toBe(true);
+    expect(beyond({ ...newStory(), churchOpen: true, complete: true })).toBe(false);
   });
 
   test('nothing can be picked through a wall', () => {

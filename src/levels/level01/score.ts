@@ -9,14 +9,18 @@ export const BEST_KEY = 'mehdi.level01.best';
 export function storyAwards(before: StoryState, after: StoryState): [Award, string][] {
   const awards: [Award, string][] = [];
   for (const item of after.items) if (!before.items.includes(item)) awards.push(['item', item]);
-  for (const id of after.supplies) if (!before.supplies.includes(id)) awards.push(['item', id]);
+  for (const id of after.supplies) if (!before.supplies.includes(id)) awards.push(['supply', id]);
+  // The steel pipe is picked up outside the story's own items.
+  if (after.weapon && !before.weapon) awards.push(['item', 'pipe']);
   const newly = (fact: (s: StoryState) => boolean) => fact(after) && !fact(before);
-  // The radio is the one thing the level does not make you find.
+  // The radio and the note are the two things the level does not make you find.
   if (newly((s) => s.radioHeard)) awards.push(['secret', 'radio']);
+  if (newly((s) => s.noteRead)) awards.push(['secret', 'note']);
   if (newly((s) => s.installed.length === COMPONENTS.length)) awards.push(['objective', 'installed']);
   if (newly((s) => s.generatorOn)) awards.push(['objective', 'power']);
   if (newly((s) => s.churchOpen)) awards.push(['objective', 'church']);
-  if (newly((s) => s.escaped)) awards.push(['level', '1']);
+  if (newly((s) => s.bellRung)) awards.push(['objective', 'bell']);
+  if (newly((s) => s.complete)) awards.push(['level', '1']);
   return awards;
 }
 

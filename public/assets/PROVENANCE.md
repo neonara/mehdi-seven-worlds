@@ -30,6 +30,11 @@
 | `textures/T_Rust_*.webp` | https://polyhaven.com/a/rusty_metal_02 | Rob Tuytel | CC0 | Poly Haven API | 2026-12-12 |
 | `textures/T_Flagstone_*.webp` | https://polyhaven.com/a/monastery_stone_floor | Amal Kumar | CC0 | Poly Haven API | 2026-12-12 |
 | `characters/mehdi-arms.glb` (arms, watch, torch) | https://www.blender.org/download/demo-files/ (Human Base Meshes 1.4.1, `Body Male - Realistic`), built by `scripts/assets/mehdi/` | Dan Ulrich (base mesh) | CC0 (base mesh); own work | download.blender.org | 2026-12-13 |
+| `props/nour-photograph.webp` (Nour's photograph, shown unchanged, lossless, in the standing frame `PROP_Frame` at the village entrance) | `game_media/references/nour/supplied-15.png` | supplied by the project owner | project art | — | 2026-12-14 |
+| `characters/watcher.glb` (the Watcher: 14,856 triangles, 9 clips) | built by `scripts/assets/watcher/build_watcher.py` (Blender); textures painted procedurally by the same script | own work | own work | — | 2026-12-14 |
+| `characters/mehdi-arms-pipe.glb` (the same arms, plus a steel pipe and five pipe clips) | built from the above by `scripts/assets/pipe/pipe_arms.py`; rust from `textures/T_Rust_albedo.webp` (Poly Haven, CC0) | own work | CC0 (inputs); own work | — | 2026-12-14 |
+| `props/PROP_SteelPipe.glb` (the pipe lying on the garage floor) | `scripts/assets/pipe/pipe_arms.py`; rust from `textures/T_Rust_albedo.webp` | own work | CC0 (inputs); own work | — | 2026-12-14 |
+| `props/PROP_FuelCanister.glb`, `props/PROP_Gear.glb`, `props/PROP_BellRope.glb`, `props/PROP_KeyFragment.glb` (the story props) | `scripts/assets/props/build_props.py`; iron from `textures/T_Rust_albedo.webp`, the other textures painted by the script | own work | CC0 (inputs); own work | — | 2026-12-14 |
 | `characters/mehdi-arms.glb` (skin detail) | `game_media/First-Person Medical Scrub Hands.png` | supplied by the project owner | project art | — | — |
 
 ## Audio

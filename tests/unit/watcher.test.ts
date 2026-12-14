@@ -41,7 +41,7 @@ function field(walls: Box[] = [], cover: Box[] = [], hiding: HidingSpot[] = []):
 }
 
 function village(churchOpen = true): World {
-  const doors = { churchOpen, escaped: false };
+  const doors = { churchOpen };
   const colliders = collidersFor(doors);
   return {
     navigator: createNavigator({ bounds: BOUNDS, radius: WATCHER.radius, waypoints: WAYPOINTS, colliders }),
@@ -249,6 +249,64 @@ describe('defence', () => {
       const out = run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [stimulus] : [] }));
       expect(out.events).toEqual(['stunned']);
     }
+  });
+});
+
+describe('withdrawing after a stun', () => {
+  const stunnedWatcher = () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee', stun: 1.8, heavy: true }] : [] }));
+    expect(w.state).toBe('stunned');
+    return w;
+  };
+
+  it('walks away to the edge farthest from the player once the stun ends, never at them', () => {
+    const w = stunnedWatcher();
+    const p = player({ z: -1.5 });
+    const first = gap(w, p);
+    const out = run(w, field(), 6, () => ({ player: p }), 60, (w) => w.state === 'withdraw' && w.route.length === 0);
+    expect([...out.states]).toEqual(['stunned', 'withdraw']);
+    expect(out.events).not.toContain('windup');
+    expect(gap(w, p)).toBeGreaterThan(first + 5);
+  });
+
+  it('does not notice or attack while it holds, then goes back to its round', () => {
+    const w = stunnedWatcher();
+    // Right beside it, in its face, with the torch on.
+    const p = player({ z: -1.5, flashlightOn: true });
+    const out = run(w, field(), 40, () => ({ player: p }), 60, (w) => w.state === 'patrol');
+    expect([...out.states]).toEqual(['stunned', 'withdraw', 'return', 'patrol']);
+    expect(out.events).toEqual([]);
+  });
+
+  it('holds for the configured time, and no longer than it can walk', () => {
+    const w = stunnedWatcher();
+    const p = player({ x: 35, z: 35 });
+    let walked = 0;
+    let held = 0;
+    for (let i = 0; i < 40 * 60 && w.state !== 'return'; i++) {
+      updateWatcher(w, { stage: 'hunting', player: p }, field(), 1 / 60);
+      if (w.state === 'withdraw') (w.route.length ? (walked += 1 / 60) : (held += 1 / 60));
+    }
+    expect(w.state).toBe('return');
+    expect(held).toBeCloseTo(WATCHER.withdraw.hold, 1);
+    expect(walked).toBeLessThanOrEqual(WATCHER.withdraw.walk + 0.1);
+  });
+
+  it('cannot be stunned again for points while it pulls back', () => {
+    const w = stunnedWatcher();
+    const out = run(w, field(), 5, () => ({ player: player({ z: -1.5 }), stimuli: [{ kind: 'melee' }, { kind: 'push' }] }));
+    expect(out.events).not.toContain('stunned');
+    expect(w.state).toBe('withdraw');
+  });
+
+  it('leaves for good when the bell drives it off, from any point of the withdrawal', () => {
+    const w = stunnedWatcher();
+    run(w, field(), 3, () => ({ player: player({ z: -1.5 }) }));
+    expect(w.state).toBe('withdraw');
+    const out = run(w, field(), 1, () => ({ stage: 'repelled', player: player({ z: -1.5 }) }));
+    expect(out.events).toContain('retreating');
+    expect(w.state).toBe('return');
   });
 });
 

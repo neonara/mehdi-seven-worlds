@@ -152,14 +152,20 @@ test('the radio, the generator and the bell', async ({ page }) => {
     const game = window.__story!;
     const { story } = game.getState();
     game.setState({
-      story: { ...story, items: ['flashlight', 'fuse', 'handle', 'switch'], installed: ['fuse', 'handle', 'switch'] },
+      story: { ...story, items: ['flashlight', 'fuse', 'canister', 'gear'], installed: ['fuse', 'canister', 'gear'] },
       dialogue: { current: null, remaining: 0, queue: [] },
     });
   });
   await standAt(page, 'generator');
   await page.keyboard.press('KeyE');
-  await expect.poll(async () => (await calls(page)).includes('church.bell')).toBe(true);
   await expect.poll(async () => (await stats(page)).playing, { timeout: 60_000 }).toContain('generator.run');
+  // Starting the generator no longer rings the bell: the player does that, by holding the rope.
+  expect(await calls(page)).not.toContain('church.bell');
+  await page.evaluate(() => {
+    window.__story!.setState((s) => ({ story: { ...s.story, items: [...s.story.items, 'key'], churchOpen: true } }));
+    window.__story!.getState().setBell(1);
+  });
+  await expect.poll(async () => (await calls(page)).includes('church.bell')).toBe(true);
   await expect.poll(async () => (await stats(page)).playing).toContain('church.bell');
   expect(problems).toEqual([]);
 });

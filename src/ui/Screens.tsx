@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useApp } from '../core/appStore';
 import type { QualitySetting } from '../core/quality';
 import { useQuality } from '../core/qualityStore';
-import { completedWorlds, WORLDS } from '../core/worlds';
+import { completedWorlds, isUnlocked, WORLDS } from '../core/worlds';
+import { clockText } from '../core/missionClock';
+import { bestScore, useScore } from '../levels/level01/score';
+import { useGame } from '../levels/level01/story/store';
 import { SoundSettings } from './SoundSettings';
 
 /** Asks for a second press before doing something that loses progress. */
@@ -73,8 +76,9 @@ export function WorldsScreen({ onPlay }: { onPlay: () => void }) {
           <li key={w.number}>
             <button disabled={!w.name} onClick={onPlay}>
               <b>World {w.number}</b>
-              <span>{w.name ?? 'Locked'}</span>
+              <span>{w.name ?? (isUnlocked(w.number, done) ? 'Unlocked' : 'Locked')}</span>
               {done.includes(w.number) && <small>Completed</small>}
+              {!w.name && isUnlocked(w.number, done) && <small>Not built yet</small>}
             </button>
           </li>
         ))}
@@ -107,17 +111,20 @@ export function ReadyScreen({ isTouch, onStart }: { isTouch: boolean; onStart: (
 interface PauseProps {
   isTouch: boolean;
   onResume: () => void;
+  /** Closes the menu and opens the map. Offered on a keyboard; a touch screen has its own Map button. */
+  onMap: () => void;
   onRestart: () => void;
   onMenu: () => void;
 }
 
-export function PauseMenu({ isTouch, onResume, onRestart, onMenu }: PauseProps) {
+export function PauseMenu({ isTouch, onResume, onMap, onRestart, onMenu }: PauseProps) {
   return (
     <section className="screen">
       <h2>Paused</h2>
       {/* First, so a phone never has to scroll to carry on. */}
       <div className="menu">
         <button onClick={onResume}>Resume</button>
+        {!isTouch && <button onClick={onMap}>Map</button>}
         <ConfirmButton label="Restart level" confirm="Lose progress?" onConfirm={onRestart} />
         <button onClick={onMenu}>Main menu</button>
       </div>
@@ -128,13 +135,30 @@ export function PauseMenu({ isTouch, onResume, onRestart, onMenu }: PauseProps) 
   );
 }
 
-export function DeathScreen({ onRetry, onMenu }: { onRetry: () => void; onMenu: () => void }) {
+/** The end of a run, out of time or out of health. Retry starts World 1 again from the beginning. */
+export function GameOver({ onRetry, onMenu }: { onRetry: () => void; onMenu: () => void }) {
+  const cause = useGame((s) => s.over?.cause);
+  const story = useGame((s) => s.story);
+  const score = useScore((s) => s.score);
+  const objectives = score.given.filter((g) => g.startsWith('objective:')).length;
   return (
-    <section className="screen solid fade-in" role="alert">
-      <h2>You fell</h2>
-      <p>You get up where you last made progress, with everything you found.</p>
+    <section className="screen solid over" role="alert">
+      <h2>FORGOTTEN VILLAGE</h2>
+      <h1>{cause === 'time' ? "TIME'S UP" : 'YOU FELL'}</h1>
+      <dl className="summary">
+        <dt>Score</dt>
+        <dd>{score.total}</dd>
+        <dt>Survived</dt>
+        <dd>{clockText(story.playSeconds)}</dd>
+        <dt>Monsters defeated</dt>
+        <dd>{story.foesDown.length}</dd>
+        <dt>Objectives completed</dt>
+        <dd>{objectives}</dd>
+        <dt>Best score</dt>
+        <dd>{bestScore()}</dd>
+      </dl>
       <div className="menu">
-        <button onClick={onRetry}>Try again</button>
+        <button onClick={onRetry}>Retry</button>
         <button onClick={onMenu}>Main menu</button>
       </div>
     </section>

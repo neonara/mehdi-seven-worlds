@@ -11,6 +11,10 @@ export const input = {
   jump: false,
   /** A dodge asked for since the last frame. */
   dodge: false,
+  /** A swing asked for since the last frame. */
+  attack: null as 'light' | 'heavy' | null,
+  /** The use button is held down: the bell is rung by holding it. */
+  use: false,
   /** Look rotation accumulated since the last frame, in radians. */
   yawDelta: 0,
   pitchDelta: 0,
@@ -20,6 +24,8 @@ export function resetInput() {
   input.keys.clear();
   input.jump = false;
   input.dodge = false;
+  input.attack = null;
+  input.use = false;
   input.stickX = 0;
   input.stickY = 0;
   input.yawDelta = 0;

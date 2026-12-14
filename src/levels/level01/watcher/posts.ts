@@ -44,13 +44,8 @@ export const WAYPOINTS: readonly Vec2[] = [
 /** Dark edges of the village: it comes from one of these and leaves to one. */
 export const EDGES: readonly Vec2[] = [point(-30, -30), point(-30, 26), point(32, 24), point(33, -12), point(6, -35), point(8, 29)];
 
-/** The first sighting: it steps out, shows itself, and walks off. */
-export const GLIMPSES: ReadonlyArray<{ from: Vec2; show: Vec2; exit: Vec2 }> = [
-  { from: point(-22, -20), show: point(-17, -4), exit: point(-30, -30) },
-  { from: point(-22, 24), show: point(-9, 8), exit: point(-30, 26) },
-  { from: point(30, 22), show: point(14, 9), exit: point(32, 24) },
-  { from: point(30, -16), show: point(8, -3), exit: point(33, -12) },
-];
+/** Where the first sighting may stand: on its round, and at a few places with a long view of them. */
+export const GLIMPSES: readonly Vec2[] = [...PATROL, point(-17, -4), point(-9.1, 8.1), point(14, 9), point(8, -3), point(-27, 4)];
 
 /** Where it stands watching as you leave. */
 export const FAREWELL: readonly Vec2[] = [point(-30, -30), point(33, -12), point(6, -35), point(32, 24)];

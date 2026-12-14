@@ -6,7 +6,7 @@ import { heal, newVitals, strike, tickVitals, tryDodge, type Vitals } from '../.
 import { APPROVED_SOUNDS } from '../../src/levels/level01/audio/approved';
 import { storyAwards } from '../../src/levels/level01/score';
 import { parseSave, type Save } from '../../src/levels/level01/story/save';
-import { bandages, interact, newStory, prompt, SUPPLIES, type Target } from '../../src/levels/level01/story/story';
+import { bandages, interact, newStory, prompt, ringBell, SUPPLIES, type Target } from '../../src/levels/level01/story/story';
 
 /** Advances in frame-sized steps. */
 const run = (v: Vitals, seconds: number, running = false, dt = 1 / 60) => {
@@ -106,16 +106,18 @@ describe('score', () => {
     let story = newStory();
     let score = newScore();
     const steps: Target[] = [
-      'flashlight', 'radio', 'radio', 'supplies-garage', 'fuse', 'handle', 'switch',
-      'generator', 'generator', 'generator', 'generator', 'key', 'church-door', 'note', 'rear-gate',
+      'flashlight', 'radio', 'radio', 'supplies-garage', 'fuse', 'canister', 'gear',
+      'generator', 'generator', 'generator', 'generator', 'key', 'church-door', 'note', 'bell', 'fragment',
     ];
     for (const target of steps) {
-      const next = interact(story, target).state;
+      const next = target === 'bell' ? ringBell(story, 1).state : interact(story, target).state;
       for (const [kind, id] of storyAwards(story, next)) score = award(score, kind, id).score;
       story = next;
     }
-    const items = 5 + 1; // flashlight, three parts, key, one bandage
-    expect(score.total).toBe(items * POINTS.item + POINTS.secret + 3 * POINTS.objective + POINTS.level);
+    // Important finds: flashlight, three parts, key, fragment. Then one bandage, the radio and
+    // the note as secrets, four objectives (parts installed, power, church, bell) and the level.
+    const items = 6;
+    expect(score.total).toBe(items * POINTS.item + POINTS.supply + 2 * POINTS.secret + 4 * POINTS.objective + POINTS.level);
   });
 });
 
@@ -135,10 +137,9 @@ describe('saving', () => {
   const save = (extra: Partial<Save> = {}): Save => ({ version: 1, story: newStory(), checkpoint: { x: 1, z: 2, yaw: 0 }, ...extra });
   const read = (s: unknown) => parseSave(JSON.stringify(s));
 
-  it('keeps health, score, supplies and where to get up', () => {
+  it('keeps health, score and supplies', () => {
     const full = save({
       story: { ...newStory(), supplies: ['supplies-garage'], healsUsed: 1 },
-      safe: { x: 3, z: 4, yaw: 1 },
       health: 35,
       score: award(newScore(), 'item', 'flashlight').score,
     });
@@ -154,7 +155,7 @@ describe('saving', () => {
     for (const bad of [
       save({ health: 0 }),
       save({ health: COMBAT.maxHealth + 1 }),
-      save({ safe: { x: 1 } as Save['checkpoint'] }),
+      save({ story: { ...newStory(), foesDown: ['a', 'a'] } }),
       save({ score: { ...newScore(), total: -1 } }),
       save({ score: { ...newScore(), given: ['item:key', 'item:key'] } }),
       save({ story: { ...newStory(), healsUsed: 1 } }),
@@ -165,6 +166,8 @@ describe('saving', () => {
   });
 });
 
-it('no sound has been approved yet, so the game has none to play', () => {
-  expect(APPROVED_SOUNDS.size).toBe(0);
+it('only Mehdi moving is heard: nothing else has been asked for', () => {
+  expect([...APPROVED_SOUNDS].sort()).toEqual(
+    ['player.breath', 'player.cloth', 'player.land', 'step.cobble', 'step.mud', 'step.stone', 'step.wood'],
+  );
 });

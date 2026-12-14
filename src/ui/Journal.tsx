@@ -3,6 +3,7 @@ import { useGame } from '../levels/level01/story/store';
 import { objective } from '../levels/level01/story/story';
 import { resume } from '../player/session';
 import { Parts } from './Hud';
+import { Objectives } from './MapView';
 
 const RADIO = ['radio.1', 'radio.2', 'radio.3', 'radio.4', 'radio.5'] as const;
 const NOTE = ['note.1', 'note.2', 'note.3', 'note.4'] as const;
@@ -16,6 +17,7 @@ export function Journal() {
       <h2>Journal</h2>
       <p>{objective(story)}</p>
       <Parts />
+      <Objectives />
       {story.radioHeard && (
         <p>
           <b>Radio message.</b> “{read(RADIO)}”

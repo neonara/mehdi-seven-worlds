@@ -12,7 +12,7 @@ const TRIPS = 200;
 const FRAMES = 1800;
 
 export function benchmark(now: () => number = () => performance.now()) {
-  const doors = { churchOpen: true, escaped: false };
+  const doors = { churchOpen: true };
   const colliders = collidersFor(doors);
 
   let start = now();

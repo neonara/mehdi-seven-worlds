@@ -1,9 +1,15 @@
 /**
- * The story objects, built from simple shapes. The flashlight and radio are
- * stand-ins until their models are approved.
+ * The story objects. The flashlight, radio, fuse, key and note are stand-ins
+ * built from simple shapes until their models are approved; the canister, gear,
+ * bell rope and key fragment are the approved models.
  */
+import { useMemo } from 'react';
+import { useLoader } from '@react-three/fiber';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useGame } from './story/store';
 import { componentStatus } from './story/story';
+import { radioTurn } from './director/changes';
+import { useChanges } from './director/live';
 import { spot, type Spot } from './interactables';
 
 const Metal = ({ color = '#6d6a66', glow = 0.12 }) => (
@@ -77,40 +83,6 @@ const Fuse = () => (
   </group>
 );
 
-const Handle = () => (
-  <group position-y={0.025}>
-    <mesh rotation-z={Math.PI / 2}>
-      <cylinderGeometry args={[0.025, 0.025, 0.42, 8]} />
-      <Metal color="#8a4b30" glow={0.3} />
-    </mesh>
-    {[
-      [-0.2, 0.07],
-      [0.2, -0.07],
-    ].map(([x, z]) => (
-      <mesh key={x} position={[x, 0, z]} rotation-x={Math.PI / 2}>
-        <cylinderGeometry args={[0.03, 0.03, 0.16, 8]} />
-        <Metal color="#c9963f" glow={0.35} />
-      </mesh>
-    ))}
-  </group>
-);
-
-/** Faces +Z: a plate with a lever. */
-function Switch() {
-  return (
-    <group>
-      <mesh position-z={0.03}>
-        <boxGeometry args={[0.28, 0.38, 0.07]} />
-        <Metal color="#5a6468" glow={0.25} />
-      </mesh>
-      <mesh position={[0, 0.03, 0.14]} rotation-x={0.7}>
-        <boxGeometry args={[0.04, 0.22, 0.04]} />
-        <Metal color="#b0402c" glow={0.45} />
-      </mesh>
-    </group>
-  );
-}
-
 function Generator({ fitted, running }: { fitted: boolean[]; running: boolean }) {
   return (
     <group>
@@ -167,8 +139,23 @@ const Note = () => (
   </mesh>
 );
 
+const MODELS = {
+  canister: 'PROP_FuelCanister',
+  gear: 'PROP_Gear',
+  rope: 'PROP_BellRope',
+  fragment: 'PROP_KeyFragment',
+} as const;
+
+/** A shipped prop model, read from `public/assets/props`. A missing file stops the load loudly. */
+function Model({ file }: { file: (typeof MODELS)[keyof typeof MODELS] }) {
+  const gltf = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}assets/props/${file}.glb`);
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
+  return <primitive object={scene} />;
+}
+
 export function VillageItems() {
   const story = useGame((s) => s.story);
+  const changes = useChanges((s) => s.changes);
   const parts = componentStatus(story);
   const missing = (id: string) => parts.find((p) => p.id === id)!.status === 'missing';
 
@@ -179,7 +166,8 @@ export function VillageItems() {
           <Flashlight />
         </group>
       )}
-      <group {...at(spot('radio'))}>
+      {/* The radio may have been turned while the player was away (see director/changes). */}
+      <group {...at({ ...spot('radio'), yaw: spot('radio').yaw + radioTurn(changes) })}>
         <Radio live={story.radioHeard} />
       </group>
       {missing('fuse') && (
@@ -187,14 +175,14 @@ export function VillageItems() {
           <Fuse />
         </group>
       )}
-      {missing('handle') && (
-        <group {...at(spot('handle'))}>
-          <Handle />
+      {missing('canister') && (
+        <group {...at(spot('canister'))}>
+          <Model file={MODELS.canister} />
         </group>
       )}
-      {missing('switch') && (
-        <group {...at(spot('switch'))}>
-          <Switch />
+      {missing('gear') && (
+        <group {...at(spot('gear'))}>
+          <Model file={MODELS.gear} />
         </group>
       )}
       <group {...at(spot('generator'))}>
@@ -203,6 +191,15 @@ export function VillageItems() {
       {story.generatorOn && !story.items.includes('key') && (
         <group {...at(spot('key'))}>
           <Key />
+        </group>
+      )}
+      {/* The rope hangs from its spot's height to the floor, whatever has been done. */}
+      <group {...at({ ...spot('bell'), y: 0 })}>
+        <Model file={MODELS.rope} />
+      </group>
+      {story.bellRung && !story.items.includes('fragment') && (
+        <group {...at(spot('fragment'))}>
+          <Model file={MODELS.fragment} />
         </group>
       )}
       <group {...at(spot('note'))}>

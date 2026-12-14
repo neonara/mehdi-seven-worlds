@@ -37,5 +37,9 @@
   "note.4": { "speaker": "Note", "text": "When the lights go out, do not stay." },
   "basement": { "speaker": "Mehdi", "text": "I don't think I should stay here.", "sound": "basement" },
   "escape.1": { "speaker": "Mehdi", "text": "That was too close..." },
-  "escape.2": { "speaker": "Mehdi", "text": "At least I'm out." }
+  "escape.2": { "speaker": "Mehdi", "text": "At least I'm out." },
+  "end.1": { "speaker": "title", "text": "She is still alive." },
+  "end.2": { "speaker": "title", "text": "Seven worlds separate you." },
+  "end.3": { "speaker": "title", "text": "Find the seven fragments, Mehdi." },
+  "end.4": { "speaker": "title", "text": "But the Keeper knows you're coming." }
 }

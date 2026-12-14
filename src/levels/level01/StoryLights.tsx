@@ -2,10 +2,8 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { Object3D, Vector3, type SpotLight } from 'three';
 import { useGame } from './story/store';
+import { fx } from './director/live';
 import { torchBeam } from './torchBeam';
-
-/** The light beyond the gate that the ending turns towards. */
-export const FAR_LIGHT = { x: 27, y: 1.9, z: -37.5 };
 
 /**
  * The flashlight stays in the scene and only changes brightness, so switching it
@@ -28,7 +26,8 @@ function FlashlightBeam() {
       target.position.copy(camera.position).addScaledVector(forward, 6);
     }
     target.updateMatrixWorld();
-    light.current!.intensity = useGame.getState().story.flashlightOn ? 55 : 0;
+    // The director may make the torch stutter and die for a few seconds; the player's switch is untouched.
+    light.current!.intensity = useGame.getState().story.flashlightOn ? 55 * fx.torch : 0;
   });
 
   return (
@@ -37,20 +36,9 @@ function FlashlightBeam() {
 }
 
 export function StoryLights() {
-  const escaped = useGame((s) => s.story.escaped);
   return (
     <>
       <FlashlightBeam />
-      <group position={[FAR_LIGHT.x, FAR_LIGHT.y, FAR_LIGHT.z]} visible={escaped}>
-        <mesh>
-          <sphereGeometry args={[0.35, 16, 12]} />
-          <meshBasicMaterial color="#cfe4ff" fog={false} />
-        </mesh>
-        <mesh>
-          <sphereGeometry args={[0.9, 16, 12]} />
-          <meshBasicMaterial color="#8fb4ff" transparent opacity={0.22} depthWrite={false} fog={false} />
-        </mesh>
-      </group>
     </>
   );
 }

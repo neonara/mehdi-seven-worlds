@@ -5,6 +5,7 @@ import {
   breathVolume,
   createExertion,
   createFootsteps,
+  createMoves,
   createOccasional,
   indoors,
   sceneLoops,
@@ -26,7 +27,7 @@ const scene = (patch: Partial<Scene> = {}): Scene => ({
   stage: 'absent',
   generatorOn: false,
   generatorFor: 0,
-  escaped: false,
+  complete: false,
   exertion: 0,
   chase: false,
   danger: 0,
@@ -77,6 +78,23 @@ describe('footsteps', () => {
   });
 });
 
+describe('the other moves', () => {
+  it('are each heard once, when they happen', () => {
+    const moves = createMoves();
+    const frames: [number, number, number][] = [
+      [0, 0, 0], [0.2, 0, 0], [0.4, 0, 0], [0, 0, 0], [0, 0.3, 0], [0, 0.9, 0], [0, 1, 0], [0, 0, 0], [0, 0, 0.2], [0, 0, 0.1],
+    ];
+    expect(frames.flatMap(([y, crouch, dash]) => moves.update(y, crouch, dash))).toEqual(['jump', 'land', 'crouch', 'stand', 'dodge']);
+  });
+
+  it('say nothing about where it finds the player after a reset', () => {
+    const moves = createMoves();
+    moves.update(0, 0, 0);
+    moves.reset();
+    expect(moves.update(0.3, 1, 0.1)).toEqual([]);
+  });
+});
+
 describe('the soundscape', () => {
   it('always rains, muffled under a roof', () => {
     const outside = sceneLoops(scene());
@@ -107,7 +125,7 @@ describe('the soundscape', () => {
     expect(music({ stage: 'hunting' })).toBe('music.suspense');
     expect(music({ stage: 'hunting', chase: true })).toBe('music.chase');
     expect(music({ stage: 'repelled' })).toBeUndefined();
-    expect(music({ escaped: true, chase: true })).toBe('music.ending');
+    expect(music({ complete: true, chase: true })).toBe('music.ending');
   });
 
   it('beats the heart only near danger, and breathes hard only when winded', () => {

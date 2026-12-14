@@ -1,8 +1,12 @@
 import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
+import { takePipe } from '../levels/level01/melee';
 import { inIntro, useGame } from '../levels/level01/story/store';
+import { PIPE_ENABLED } from './arms/preview';
 import { PLAYER } from './player.config';
+import { useMap } from '../ui/mapStore';
+import { isMapKey } from './shortcuts';
 import { justOpened, openJournal, pause, requestPointerLock, resume } from './session';
 
 const GAME_KEYS = new Set([
@@ -49,13 +53,15 @@ export function useDesktopInput() {
       // Crouched, E, F and the rest must play the game and not the browser.
       if (e.ctrlKey) e.preventDefault();
       syncShift(e.shiftKey);
+      if (e.code === 'KeyE') input.use = true;
       // Actions happen once per press, never by holding a key down while walking.
       if (press) {
         const game = useGame.getState();
-        if (e.code === 'KeyE') return game.act();
+        if (e.code === 'KeyE') return void (takePipe() || game.act());
         if (e.code === 'KeyF') return game.torch();
         if (e.code === 'KeyH') return game.heal();
         if (e.code === 'KeyV') return void (input.dodge = true);
+        if (isMapKey(e)) return useMap.getState().toggle();
         if (e.code === 'KeyJ') return openJournal();
         // During the opening, Space and Enter skip it. Afterwards Space jumps.
         if (e.code === 'Space' || e.code === 'Enter') {
@@ -70,6 +76,7 @@ export function useDesktopInput() {
       input.keys.add(e.code);
     };
     const keyUp = (e: KeyboardEvent) => {
+      if (e.code === 'KeyE') input.use = false;
       input.keys.delete(e.code);
       syncShift(e.shiftKey);
     };
@@ -77,7 +84,10 @@ export function useDesktopInput() {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
       if (!document.pointerLockElement) requestPointerLock();
+      // Left swings, right swings hard.
+      if (PIPE_ENABLED && (e.button === 0 || e.button === 2)) input.attack = e.button === 0 ? 'light' : 'heavy';
     };
+    const menu = (e: MouseEvent) => PIPE_ENABLED && playing() && e.preventDefault();
     const mouseUp = () => (dragging = false);
     const mouseMove = (e: MouseEvent) => {
       if (!playing()) return;
@@ -100,6 +110,7 @@ export function useDesktopInput() {
     window.addEventListener('mousedown', mouseDown);
     window.addEventListener('mouseup', mouseUp);
     window.addEventListener('mousemove', mouseMove);
+    window.addEventListener('contextmenu', menu);
     window.addEventListener('blur', pause);
     document.addEventListener('pointerlockchange', lockChange);
     document.addEventListener('visibilitychange', hidden);
@@ -110,6 +121,7 @@ export function useDesktopInput() {
       window.removeEventListener('mousedown', mouseDown);
       window.removeEventListener('mouseup', mouseUp);
       window.removeEventListener('mousemove', mouseMove);
+      window.removeEventListener('contextmenu', menu);
       window.removeEventListener('blur', pause);
       document.removeEventListener('pointerlockchange', lockChange);
       document.removeEventListener('visibilitychange', hidden);

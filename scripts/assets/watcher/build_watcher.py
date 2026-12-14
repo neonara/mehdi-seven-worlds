@@ -202,9 +202,9 @@ def body_weights(x, y, z):
         t = smooth(1.14, 1.38, z)
         w['spine'], w['hips'] = t, 1 - t
     else:
-        leg = 0.82 * smooth(1.12, 0.66, z)
-        left = smooth(-0.11, 0.11, x)
-        low = 0.5 * smooth(0.66, 0.40, z)
+        leg = 0.97 * smooth(1.14, 0.84, z)
+        left = smooth(-0.07, 0.07, x)
+        low = 0.8 * smooth(0.72, 0.46, z)
         w['hips'] = 1 - leg
         for side, share in (('L', left), ('R', 1 - left)):
             w[f'thigh.{side}'] = leg * share * (1 - low)
@@ -265,7 +265,7 @@ def strip(anchor, length, width, sway, w, seed, mat='cloth', segments=5):
 
 ROBE = [(1.90, 0.075, 0.070, -0.005), (1.82, 0.215, 0.125, 0.005), (1.70, 0.200, 0.140, 0.025),
         (1.50, 0.148, 0.112, 0.035), (1.28, 0.140, 0.110, 0.022), (1.02, 0.190, 0.158, 0.020),
-        (0.72, 0.240, 0.205, 0.025), (0.30, 0.315, 0.280, 0.040)]
+        (0.72, 0.255, 0.235, 0.020), (0.30, 0.320, 0.295, 0.035)]
 
 
 def robe_hem(a):
@@ -852,7 +852,7 @@ def run(t):
             'neck': (0.04, 0, 0), 'head': (-0.62, 0.14, 0.03 * s2)}
     for s, k in SIDES.items():
         pump = math.cos(TAU * p) * k
-        arm(pose, s, swing=-0.95 + 0.55 * pump, out=0.22, elbow=-0.55 - 0.25 * pump, wrist=-0.2,
+        arm(pose, s, swing=-0.45 + 0.40 * pump, out=0.14, elbow=-0.70 - 0.25 * pump, wrist=-0.2,
             curl=0.02 + 0.10 * max(0, pump))
     hips = {'y': -0.02, 'z': -0.15 + 0.05 * math.cos(2 * TAU * p + 0.9)}
     return pose, hips, gait(p, speed, period, duty, 0.26)
@@ -869,7 +869,7 @@ def alert(t):
     pose['neck'] = (0.10 - 0.02 * head, 0, 0)
     pose['head'] = (-0.18 + 0.10 * head, 0.10 + 0.34 * head + shake, 0)
     for s in SIDES:
-        arm(pose, s, swing=-0.07 + 0.10 * body_up, out=0.07 + 0.22 * body_up, elbow=-0.14 - 0.14 * body_up,
+        arm(pose, s, swing=-0.07 + 0.10 * body_up, out=0.07 + 0.14 * body_up, elbow=-0.14 - 0.14 * body_up,
             curl=0.28 - 0.30 * body_up)
     hips = {'y': 0.0, 'z': -0.035 + 0.03 * body_up}
     return pose, hips, feet
@@ -892,9 +892,9 @@ def search(t):
     """Stooped, turning its whole upper body, one hand feeling ahead."""
     look = math.sin(TAU * t / 4)
     reach = smooth(0.4, 1.4, t) - smooth(2.6, 3.6, t)
-    pose = {'hips': (0.16, 0, 0.16 * look), 'spine': (0.26, 0, 0.24 * look), 'chest': (0.30, 0, 0.30 * look),
-            'neck': (0.06, 0, 0.24 * look), 'head': (-0.50, 0.28 * math.sin(TAU * t / 2), 0.34 * look)}
-    arm(pose, 'L', swing=-0.20 - 1.15 * reach, out=0.14, elbow=-0.30 - 0.20 * reach, wrist=-0.35 * reach,
+    pose = {'hips': (0.16, 0, 0.07 * look), 'spine': (0.26, 0, 0.11 * look), 'chest': (0.30, 0, 0.13 * look),
+            'neck': (0.06, 0, 0.36 * look), 'head': (-0.50, 0.28 * math.sin(TAU * t / 2), 0.56 * look)}
+    arm(pose, 'L', swing=-0.20 - 0.45 * reach, out=0.02, elbow=-0.30 - 0.60 * reach, wrist=-0.35 * reach,
         curl=0.30 - 0.25 * reach)
     arm(pose, 'R', swing=-0.22, out=0.12, elbow=-0.40, curl=0.45 + 0.20 * math.sin(TAU * t))
     return pose, {'y': 0.02 * look, 'z': -0.20}, {'L': (0.16, 0.09, 0), 'R': (-0.18, 0.09, 0)}
@@ -920,51 +920,73 @@ def aimed(pose, s, upper, fore):
 
 
 def attack(t):
-    """0.6 s of warning with both claws drawn back wide, a fast rake in, then a slow recovery."""
-    up = smooth(0.0, 0.46, t)
-    strike = smooth(0.57, 0.72, t)
-    back = smooth(1.05, 1.80, t)
+    """0.8 s of warning with both claws raised beside its head, a fast rake down, then a slow recovery.
+    It stays narrower than a house door (1.6 m) and below its lintel (2.4 m)."""
+    up = smooth(0.0, 0.50, t)
+    strike = smooth(0.77, 0.92, t)
+    back = smooth(1.25, 2.00, t)
     base, _, _ = stance(0)
-    tremor = 0.05 * math.sin(t * 48) * smooth(0.30, 0.55, t) * (1 - strike)
-    lean = -0.16 * up * (1 - strike) + 0.34 * strike
+    tremor = 0.05 * math.sin(t * 48) * smooth(0.35, 0.65, t) * (1 - strike)
+    lean = -0.16 * up * (1 - strike) + 0.15 * strike
     pose = {'hips': (0.03 + lean * 0.4, 0, 0), 'spine': (0.12 + lean * 0.8, 0, 0), 'chest': (0.17 + lean, 0, 0),
             'neck': (0.10, 0, 0), 'head': (-0.18 - 0.20 * up - 0.28 * strike, 0.10 + tremor * 2, 0)}
-    ahead = {}
-    for s, k in SIDES.items():
-        arm(ahead, s, swing=-0.80 - 0.06 * k, out=-0.02, elbow=-0.24)
+    for s in SIDES:
         arm(pose, s, wrist=-0.30 * up + 0.45 * strike, curl=lerp(lerp(0.28, -0.18, up), 0.62, strike))
     for name in pose:
         if not name.startswith(('upperarm', 'forearm')):
             rest = base.get(name, (0, 0, 0))
             pose[name] = tuple(lerp(a, b, back) for a, b in zip(pose[name], rest))
     for s, k in SIDES.items():
-        drawn = aimed(pose, s, (0.85 * k, 0.30, 0.12 + tremor), (0.42 * k, -0.45, 0.80))
+        # The arms are blended as directions, not as joint rotations: rotations would
+        # carry them out sideways on the way, wider than the doorway.
+        hang = (Vector((0.10 * k, 0.02, -1.0)), Vector((0.07 * k, -0.14, -1.0)))
+        drawn = (Vector((0.34 * k, 0.78, -0.22 + tremor)), Vector((0.04 * k, -0.80, 0.58)))
+        raked = (Vector((0.10 * k, -0.42, -0.90)), Vector((0.03 * k, -0.55, -0.83)))
+        upper, fore = (
+            h.normalized().lerp(d.normalized(), up).lerp(r.normalized(), strike).lerp(h.normalized(), back)
+            for h, d, r in zip(hang, drawn, raked))
+        posed = aimed(pose, s, upper, fore)
+        weight = smooth(0.0, 0.3, up) * (1 - smooth(0.7, 1.0, back))
         for name in (f'upperarm.{s}', f'forearm.{s}'):
-            resting = rot(*base[name])
-            q = resting.slerp(drawn[name], up).slerp(rot(*ahead[name]), strike)
-            pose[name] = q.slerp(resting, back)
-    hips = {'y': lerp(0.05 * up * (1 - strike) - 0.16 * strike, 0.0, back),
-            'z': lerp(-0.035 - 0.14 * strike, -0.035, back)}
+            pose[name] = rot(*base[name]).slerp(posed[name], weight)
+    hips = {'y': lerp(0.05 * up * (1 - strike) - 0.12 * strike, 0.0, back),
+            'z': lerp(-0.035 - 0.07 * strike, -0.035, back)}
     step = strike * (1 - back)
     return pose, hips, {'L': (0.03 + 0.34 * step, 0.09 + 0.10 * math.sin(math.pi * step), 0), 'R': PLANTED['R']}
 
 
 def stunned(t):
-    """It reels, throws its hands over its face and shakes its head."""
-    hit = smooth(0.0, 0.22, t)
-    settle = smooth(0.35, 1.0, t)
-    shake = math.sin(t * 21) * math.exp(-max(0.0, t - 0.2) * 0.9)
+    """Knocked back off the blow, its arms flung loose behind it, then it gathers itself, stooped,
+    shaking its head. The first half second is what a light hit shows."""
+    hit = smooth(0.0, 0.13, t)
+    settle = smooth(0.30, 0.95, t)
+    reel = hit * (1 - settle)
+    shake = math.sin(t * 24) * math.exp(-max(0.0, t - 0.5) * 1.6) * settle
     sway = math.sin(TAU * t / 1.5)
-    lean = -0.30 * hit * (1 - settle) + 0.26 * settle
-    pose = {'hips': (0.03 + lean * 0.4, 0.06 * sway * settle, 0), 'spine': (0.12 + lean, 0.08 * sway * settle, 0),
-            'chest': (0.17 + lean, 0, 0.10 * sway), 'neck': (0.10 + 0.15 * settle, 0, 0),
-            'head': (-0.18 - 0.25 * hit * (1 - settle) + 0.20 * settle, 0.10, 0.36 * shake)}
+    lean = -0.24 * reel + 0.07 * settle
+    pose = {'hips': (0.03 + lean * 0.4, 0.05 * sway * settle, 0.16 * reel),
+            'spine': (0.12 + lean * 0.8, 0.14 * reel + 0.07 * sway * settle, 0.22 * reel),
+            'chest': (0.17 + lean, 0.10 * reel, 0.34 * reel + 0.08 * sway * settle),
+            'neck': (0.10 - 0.08 * reel + 0.04 * settle, 0.24 * reel, 0.22 * reel),
+            'head': (-0.18 - 0.10 * reel + 0.10 * settle, 0.10 + 0.50 * reel, 0.48 * reel + 0.24 * shake)}
+    base, _, _ = stance(0)
     for s, k in SIDES.items():
-        arm(pose, s, swing=lerp(-0.07, -0.95 - 0.08 * k, hit), out=lerp(0.07, 0.10, hit),
-            elbow=lerp(-0.14, -1.95 + 0.10 * shake, hit), wrist=-0.25 * hit, curl=lerp(0.28, 0.42, hit),
-            twist=-0.62 * hit)
-    hips = {'y': 0.09 * hit * (1 - settle), 'z': -0.035 - 0.16 * hit}
-    return pose, hips, {'L': (0.05, 0.09, 0), 'R': (-0.20 * hit, 0.09, 0)}
+        arm(pose, s, wrist=0.35 * reel, curl=lerp(0.28, -0.10, reel) + 0.20 * settle)
+        # The arm on the side that was hit flies furthest. Blended as directions, so that
+        # neither swings out wider than a doorway on the way.
+        far = 1.0 if k < 0 else 0.55
+        hang = (Vector((0.10 * k, 0.02, -1.0)), Vector((0.07 * k, -0.14, -1.0)))
+        flung = (Vector((0.30 * k, 0.45 + 0.40 * far, -0.80 + 0.35 * far)),
+                 Vector((0.20 * k, 0.20 + 0.30 * far, -0.90)))
+        loose = (Vector((0.12 * k, -0.22, -1.0)), Vector((0.05 * k, -0.42, -0.90)))
+        upper, fore = (h.normalized().lerp(f.normalized(), hit).lerp(low.normalized(), settle)
+                       for h, f, low in zip(hang, flung, loose))
+        posed = aimed(pose, s, upper, fore)
+        weight = smooth(0.0, 0.12, t)
+        for name in (f'upperarm.{s}', f'forearm.{s}'):
+            pose[name] = rot(*base[name]).slerp(posed[name], weight)
+    hips = {'y': 0.17 * reel + 0.04 * settle, 'z': -0.035 - 0.07 * reel - 0.07 * settle}
+    return pose, hips, {'L': (0.08, 0.09, 0), 'R': (-0.30 * hit + 0.08 * settle, 0.09, 0)}
 
 
 def drift(t):
@@ -987,7 +1009,7 @@ CLIPS = {
     'run': (run, 0.64, True, 4.2),
     'alert': (alert, 1.2, False, 0),
     'investigate': (investigate, 1.7, True, 2.2),
-    'attack': (attack, 1.8, False, 0),
+    'attack': (attack, 2.0, False, 0),
     'stunned': (stunned, 3.0, False, 0),
     'search': (search, 4.0, True, 0),
     'return': (drift, 1.0, True, 1.5),

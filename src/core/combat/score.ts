@@ -3,7 +3,10 @@
  * ceiling, so nothing can be farmed by doing it again.
  */
 export const POINTS = {
-  item: 50,
+  /** An important find: the flashlight, a generator part, the pipe, the key, the fragment. */
+  item: 100,
+  /** A bandage. */
+  supply: 50,
   secret: 100,
   objective: 200,
   photograph: 100,

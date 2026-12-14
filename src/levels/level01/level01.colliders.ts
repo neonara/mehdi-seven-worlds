@@ -27,19 +27,18 @@ const FIXED: Collider[] = [
 
 interface Doors {
   churchOpen: boolean;
-  escaped: boolean;
 }
 
-/** What blocks movement, given which of the two doors are open. */
-export const collidersFor = ({ churchOpen, escaped }: Doors): Collider[] => [
+/** What blocks movement, given whether the church door is open. The rear gate never is. */
+export const collidersFor = ({ churchOpen }: Doors): Collider[] => [
   ...FIXED,
   ...(churchOpen ? DOOR_OPEN_COLLIDERS : [DOOR_CLOSED_COLLIDER]),
-  ...(escaped ? [] : [GATE_COLLIDER]),
+  GATE_COLLIDER,
 ];
 
 /** What blocks reaching and seeing. */
 export const wallsFor = ({ churchOpen }: Doors) =>
   churchOpen ? BUILDING_BOXES : [...BUILDING_BOXES, DOOR_CLOSED_COLLIDER];
 
-/** The village with the church open and the way out still shut. */
-export const COLLIDERS: Collider[] = collidersFor({ churchOpen: true, escaped: false });
+/** The village with the church open. */
+export const COLLIDERS: Collider[] = collidersFor({ churchOpen: true });

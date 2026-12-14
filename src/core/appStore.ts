@@ -8,7 +8,7 @@ export type Phase =
   | 'playing'
   | 'paused'
   | 'journal'
-  | 'dead'
+  | 'over'
   | 'complete'
   | 'error';
 

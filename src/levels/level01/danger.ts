@@ -4,7 +4,6 @@
  */
 import { useApp } from '../../core/appStore';
 import type { Blow } from '../../core/combat/vitals';
-import { resetInput } from '../../core/input';
 import { useVitals } from '../../player/vitals';
 import { useScore } from './score';
 import { useGame } from './story/store';
@@ -14,11 +13,6 @@ export function strikePlayer(damage: number, attack: string): Blow {
   if (useApp.getState().phase !== 'playing') return 'ignored';
   const blow = useVitals.getState().strike(damage);
   if (blow === 'dodged') useScore.getState().add('dodge', attack);
-  if (blow === 'killed') {
-    resetInput();
-    // Saved at once, so leaving the page now resumes there too.
-    useGame.getState().fall();
-    useApp.getState().setPhase('dead');
-  }
+  if (blow === 'killed') useGame.getState().gameOver('health');
   return blow;
 }

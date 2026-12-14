@@ -2,7 +2,8 @@ export const PLAYER = {
   eyeHeight: 1.65,
   radius: 0.35,
   walkSpeed: 3.2,
-  sprintSpeed: 5.4,
+  /** Metres per second at a run. The Watcher chases at 4.2 (watcher.config.ts), so a runner outpaces it while stamina lasts. */
+  sprintSpeed: 6.5,
   /** Metres the eyes rise at the top of a jump. Doorways are 2.4 m: eyes stay under them. */
   jumpHeight: 0.55,
   /** Eye height and speed while crouched, and how quickly the body gets there. */

@@ -45,6 +45,7 @@ export function clipFor(state: WatcherState, speed: number, retreating = false):
     case 'search':
       return still ? 'search' : 'investigate';
     case 'chase':
+    case 'withdraw':
       return still ? 'idle' : 'run';
     case 'alert':
     case 'attack':

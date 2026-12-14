@@ -1,6 +1,6 @@
 /** The player's live health and stamina, for the controller and the HUD. */
 import { create } from 'zustand';
-import { heal, newVitals, strike, tickVitals, tryDodge, type Blow, type Vitals } from '../core/combat/vitals';
+import { heal, newVitals, spend, strike, tickVitals, tryDodge, type Blow, type Vitals } from '../core/combat/vitals';
 
 interface Store {
   v: Vitals;
@@ -9,6 +9,7 @@ interface Store {
   reset: (health?: number) => void;
   tick: (dt: number, running: boolean) => void;
   dodge: () => boolean;
+  spend: (cost: number) => boolean;
   strike: (damage: number) => Blow;
   heal: () => boolean;
 }
@@ -23,6 +24,11 @@ export const useVitals = create<Store>((set, get) => ({
   },
   dodge: () => {
     const v = tryDodge(get().v);
+    if (v) set({ v });
+    return !!v;
+  },
+  spend: (cost) => {
+    const v = spend(get().v, cost);
     if (v) set({ v });
     return !!v;
   },

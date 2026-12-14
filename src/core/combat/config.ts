@@ -20,3 +20,16 @@ export const COMBAT = {
   dodgeEvade: 0.35,
   dodgeCooldown: 0.55,
 } as const;
+
+/**
+ * Swinging the pipe. `seconds` and `contact` match the arm clips
+ * (scripts/assets/pipe/pipe_arms.py): the blow lands on the frame that shows it.
+ */
+export const MELEE = {
+  light: { seconds: 17 / 30, contact: 0.26, range: 2, halfAngle: (45 * Math.PI) / 180, stamina: 8, stun: 1 },
+  heavy: { seconds: 27 / 30, contact: 0.45, range: 2, halfAngle: (30 * Math.PI) / 180, stamina: 22, stun: 1.8 },
+  /** A click this close to the end of a swing starts the next one. */
+  buffer: 0.2,
+  /** The arms stop this long when the pipe meets something, so it feels solid. */
+  hitStop: 0.08,
+} as const;

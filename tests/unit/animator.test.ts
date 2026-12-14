@@ -11,11 +11,13 @@ const clips = (Object.keys(CLIPS) as ClipName[]).map(
 
 describe('which animation plays', () => {
   it('has one for every state, moving or still', () => {
-    const states: WatcherState[] = ['idle', 'patrol', 'alert', 'investigate', 'search', 'chase', 'attack', 'stunned', 'return'];
+    const states: WatcherState[] = ['idle', 'patrol', 'alert', 'investigate', 'search', 'chase', 'attack', 'stunned', 'withdraw', 'return'];
     for (const state of states) for (const speed of [0, 2]) expect(CLIPS[clipFor(state, speed)]).toBeDefined();
     expect(clipFor('patrol', 0)).toBe('idle');
     expect(clipFor('search', 0)).toBe('search');
     expect(clipFor('return', 3.4, true)).toBe('run');
+    expect(clipFor('withdraw', 3.4)).toBe('run');
+    expect(clipFor('withdraw', 0)).toBe('idle');
   });
 
   it('keeps the feet in step with each speed it moves at', () => {
@@ -28,9 +30,9 @@ describe('which animation plays', () => {
   });
 
   it('lands the strike when the behaviour does', () => {
-    // The clip's hands come down between 0.57 and 0.72 seconds.
-    expect(WATCHER.attack.windup).toBeGreaterThanOrEqual(0.57);
-    expect(WATCHER.attack.windup).toBeLessThanOrEqual(0.72);
+    // The clip's hands come down between 0.77 and 0.92 seconds.
+    expect(WATCHER.attack.windup).toBeGreaterThanOrEqual(0.77);
+    expect(WATCHER.attack.windup).toBeLessThanOrEqual(0.92);
   });
 
   it('cross-fades from one clip to the next', () => {

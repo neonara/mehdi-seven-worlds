@@ -21,6 +21,8 @@ export interface Placement {
   scale?: number;
   /** Defaults to true for anything standing on the floor. */
   solid?: boolean;
+  /** A name for a prop the director may move, such as `house-a.chair`. */
+  tag?: string;
 }
 
 export interface Placed {
@@ -31,6 +33,7 @@ export interface Placed {
   yaw: number;
   scale: number;
   solid: boolean;
+  tag?: string;
 }
 
 const QUARTER = Math.PI / 2;
@@ -65,7 +68,7 @@ const ALTAR_TOP = 1.09;
 const INTERIORS: Placement[] = [
   // House A: the radio goes on the table, the fuse near the cabinet.
   houseA('PROP_Table', -2.4, -1.2),
-  houseA('PROP_Chair', -2.4, -2.1),
+  houseA('PROP_Chair', -2.4, -2.1, { tag: 'house-a.chair' }),
   houseA('PROP_Chair', -3.45, -1.2, { yaw: QUARTER }),
   houseA('PROP_Lantern', -2.75, -1.15, { y: TABLE_TOP }),
   houseA('PROP_Cabinet', -0.4, -3.32),
@@ -76,7 +79,7 @@ const INTERIORS: Placement[] = [
 
   // House B: the right wall stays clear for the power switch.
   houseB('PROP_Table', 1.6, -1.1),
-  houseB('PROP_Chair', 1.6, -2),
+  houseB('PROP_Chair', 1.6, -2, { tag: 'house-b.chair' }),
   houseB('PROP_Lantern', 1.9, -1.1, { y: TABLE_TOP }),
   houseB('PROP_Shelf', -3.33, -0.6, { yaw: QUARTER }),
   houseB('PROP_CrateA', 2.95, -2.45),
@@ -149,11 +152,11 @@ const REAR: Placement[] = [
   ...[-1.8, 1.8].map((x) => at('gate-rear')('PROP_Lantern', x, 0, { y: 3.55, solid: false })),
 ];
 
-function resolve({ on, x, y = 0, z, yaw = 0, scale = 1, solid, model }: Placement): Placed {
+function resolve({ on, x, y = 0, z, yaw = 0, scale = 1, solid, model, tag }: Placement): Placed {
   const structure = on ? STRUCTURES.find((s) => s.id === on) : undefined;
   if (on && !structure) throw new Error(`Unknown structure: ${on}`);
   const p = structure ? toWorld(structure, x, z) : { x, z };
-  return { model, x: p.x, y, z: p.z, yaw: (structure?.rotation ?? 0) + yaw, scale, solid: solid ?? y === 0 };
+  return { model, x: p.x, y, z: p.z, yaw: (structure?.rotation ?? 0) + yaw, scale, solid: solid ?? y === 0, ...(tag && { tag }) };
 }
 
 export const PROPS: Placed[] = [...INTERIORS, ...STREETS, ...WALL_LAMPS, ...POSTS, ...REAR].map(resolve);
@@ -214,6 +217,8 @@ export const GATE_COLLIDER = footprint(PROPS.find((p) => p.model === 'PROP_GateR
 export const PROP_COLLIDERS: Collider[] = PROPS.filter((p) => p.solid && p.model !== 'PROP_GateRear').map(footprint);
 
 export interface LightSource {
+  /** Position in LIGHT_SOURCES: the street lamps come first, in the order of LAMPS. */
+  id: number;
   x: number;
   y: number;
   z: number;
@@ -223,7 +228,7 @@ export interface LightSource {
 }
 
 /** The few lamps still burning before the power is restored: enough to find the way. */
-const EMERGENCY_POSTS = [0, 1, 3];
+export const EMERGENCY_POSTS = [0, 1, 3];
 
 /** Whether a lamp placed at this spot is one that waits for the generator. */
 export function needsPower(x: number, z: number) {
@@ -243,7 +248,7 @@ export const LIGHT_SOURCES: LightSource[] = [
     const lantern = toWorld({ x: p.x, z: p.z, rotation: p.yaw }, 0, 0.28);
     return { ...lantern, y: p.y + 1.15, intensity: 16, needsPower: needsPower(p.x, p.z) };
   }),
-];
+].map((source, id) => ({ id, ...source }));
 
 export const lightsOn = (power: boolean) => LIGHT_SOURCES.filter((l) => power || !l.needsPower);
 

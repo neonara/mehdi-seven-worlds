@@ -1,6 +1,11 @@
 /** Every number that shapes how the Watcher behaves. Tune here. */
 export const WATCHER = {
-  radius: 0.35,
+  /** Kept this far from walls, so its shoulders stay out of them. */
+  radius: 0.45,
+  /** How much of it the player cannot walk through. */
+  bodyRadius: 0.45,
+  /** Seconds it stays away after a new start, so getting up is safe. */
+  grace: 6,
   speed: { patrol: 1.3, investigate: 2.2, chase: 4.2, retreat: 3.4, return: 1.5 },
   /** Radians per second. */
   turnRate: 6,
@@ -34,11 +39,28 @@ export const WATCHER = {
   push: { range: 1.8, stun: 1.5, cooldown: 40 },
   melee: { range: 2, stun: 1 },
   flinch: 0.5,
-  /** After any stun, it cannot be stunned again for this long. */
-  stunImmunity: 4,
+  /**
+   * How it is shaded in the game: 1 is as modelled. `skin` is its hands, left a
+   * little lighter so that raised claws read; `face` is its face, nails and the
+   * inside of the hood; `eyes` is how hard they glint.
+   */
+  look: { cloth: 0.22, skin: 0.4, face: 0.2, sheen: 0.15, eyes: 1.6 },
+  /**
+   * After any stun, it cannot be stunned again for this long. A heavy blow that
+   * catches its claws raised stops it regardless.
+   */
+  stunImmunity: 2,
+  /**
+   * Once a stun wears off it pulls back to a dark edge of the village instead of
+   * pressing on. It walks for at most `walk` seconds, then stands out of the way
+   * for `hold` seconds, deaf and blind to you, before going back to its round.
+   */
+  withdraw: { walk: 12, hold: 9 },
 
-  attack: { range: 1.3, reach: 1.6, windup: 0.6, recover: 1.2 },
+  attack: { range: 1.3, reach: 1.6, windup: 0.8, recover: 1.2, damage: 35 },
   alertHold: 1.5,
+  /** The first sighting stands until you have looked at it this long, or gives up waiting. */
+  glimpse: { nearest: 18, farthest: 34, watched: 1.2, wait: 20, halfAngle: (40 * Math.PI) / 180, again: 10 },
   /** Without sight of you for this long, a chase turns into a search. */
   loseAfter: 8,
   search: { duration: 20, radius: 6, points: 3, pause: 1.5, hidingChance: 0.5 },

@@ -26,7 +26,7 @@ Nothing is replaced and no dependency is added.
 | Action | Proposal | Keyboard and mouse | Touch |
 |---|---|---|---|
 | Walk | 3.2 m/s (as now) | WASD or arrows | Left joystick |
-| Sprint | 5.4 m/s, uses stamina | Hold Shift | Push the joystick past its ring (replaces Run) |
+| Sprint | 6.5 m/s (was 5.4), uses stamina | Hold Shift | Push the joystick past its ring (replaces Run) |
 | Jump | about 0.55 m high | Space | Jump button |
 | Crouch | 1.6 m/s, eye height 1.65 → 1.0 m, quieter and harder to see | C to toggle | Crouch button |
 | Look | as now | Mouse | Swipe on the right |

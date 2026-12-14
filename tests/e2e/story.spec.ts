@@ -46,7 +46,14 @@ async function standAt(page: Page, id: Target) {
 async function playThrough(
   page: Page,
   info: TestInfo,
-  controls: { use: () => Promise<void>; torch: () => Promise<void>; skip: () => Promise<void> },
+  controls: {
+    use: () => Promise<void>;
+    /** Presses and keeps hold of the use button; the bell is rung by holding. */
+    holdDown: () => Promise<void>;
+    holdUp: () => Promise<void>;
+    torch: () => Promise<void>;
+    skip: () => Promise<void>;
+  },
   start: string,
 ) {
   const problems: string[] = [];
@@ -97,8 +104,8 @@ async function playThrough(
   expect((await story(page)).items).toEqual(['flashlight', 'fuse']);
   await expect(page.locator('.objective')).toContainText('(1/3)');
 
-  await act('handle');
-  await act('switch');
+  await act('canister');
+  await act('gear');
   await expect.poll(async () => (await story(page)).items.length).toBe(4);
   await shot(page, info, '05-components');
 
@@ -126,26 +133,51 @@ async function playThrough(
   await expect(page.locator('.subtitle')).toContainText('Note:', { timeout: 60_000 });
   await shot(page, info, '09-note');
 
-  await act('rear-gate');
-  await expect.poll(async () => (await story(page)).escaped).toBe(true);
+  // The bell is not rung by a press: it has to be held, and the bar fills as it is.
+  await standAt(page, 'bell');
+  await expect(page.locator('.objective')).toContainText('Ring the bell');
+  await controls.use();
+  expect((await story(page)).bellProgress, 'a tap must not ring the bell').toBe(0);
+  expect((await story(page)).bellRung).toBe(false);
+  await controls.holdDown();
+  await expect(page.locator('.bell-bar')).toContainText('Ringing', { timeout: 10_000 });
   await page.waitForTimeout(2500);
-  await shot(page, info, '10-escape');
+  await shot(page, info, '10-bell-ringing');
+  const partway = (await page.evaluate(() => window.__bell!.getState().progress));
+  expect(partway).toBeGreaterThan(0.1);
+  expect(partway).toBeLessThan(1);
+  await expect.poll(async () => (await story(page)).bellRung, { timeout: 30_000 }).toBe(true);
+  await controls.holdUp();
+  await expect(page.locator('.notice')).toContainText('The bell tolls');
+  await shot(page, info, '11-bell-rung');
+  await expect(page.locator('.objective')).toContainText('Take the key fragment');
+
+  await act('fragment');
+  await expect.poll(async () => (await story(page)).complete).toBe(true);
+  // The message, a card at a time, word for word.
+  for (const line of ['She is still alive.', 'Seven worlds separate you.', 'Find the seven fragments, Mehdi.', "But the Keeper knows you're coming."]) {
+    await expect(page.locator('.cinematic.ending')).toContainText(line, { timeout: 15_000 });
+    await page.waitForTimeout(1500);
+    await shot(page, info, `12-ending-${line.slice(0, 4).trim().toLowerCase()}`);
+  }
   await expect(page.getByRole('heading', { name: 'LEVEL COMPLETE' })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText('3 / 3')).toBeVisible();
   await expect(page.getByText('Discovered')).toBeVisible();
-  // Five things picked up, the radio, three objectives and the level.
-  await expect(page.getByText('Best score').locator('xpath=preceding-sibling::dd[1]')).toHaveText('1450');
+  // Six finds at 100, the radio and the note at 100, four objectives at 200, and the level at 500.
+  await expect(page.getByText('Best score').locator('xpath=preceding-sibling::dd[1]')).toHaveText('2100');
   await page.waitForTimeout(2100);
-  await shot(page, info, '11-complete');
+  await shot(page, info, '13-complete');
   // The mouse was locked while playing; it has to be free again to press this.
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull();
   await page.getByRole('button', { name: 'Continue' }).click({ timeout: 15_000 });
   await expect(page.getByText('More worlds await.')).toBeVisible();
   await page.getByRole('button', { name: 'World selection' }).click();
   await expect(page.locator('.worlds li')).toHaveCount(7);
+  // World 2 is unlocked, but it is not built yet, so nothing can be entered but the first.
   await expect(page.locator('.worlds button:disabled')).toHaveCount(6);
   await expect(page.locator('.worlds li').first()).toContainText('Completed');
-  await shot(page, info, '12-worlds');
+  await expect(page.locator('.worlds li').nth(1)).toContainText('Unlocked');
+  await shot(page, info, '14-worlds');
   expect(problems).toEqual([]);
 }
 
@@ -156,6 +188,8 @@ test('the story can be finished with keyboard and mouse', async ({ page }, info)
     info,
     {
       use: () => page.keyboard.press('KeyE'),
+      holdDown: () => page.keyboard.down('KeyE'),
+      holdUp: () => page.keyboard.up('KeyE'),
       torch: () => page.keyboard.press('KeyF'),
       skip: () => page.keyboard.press('Space'),
     },
@@ -206,6 +240,14 @@ for (const [label, viewport] of [
             if (presses++ % 2) await secondFinger(page, cdp, 'Use');
             else await page.getByRole('button', { name: 'Use', exact: true }).tap();
           },
+          holdDown: async () => {
+            const box = (await page.getByRole('button', { name: 'Use', exact: true }).boundingBox())!;
+            await cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }],
+            });
+          },
+          holdUp: () => cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }).then(() => undefined),
           torch: () => secondFinger(page, cdp, 'Light'),
           skip: () => page.getByRole('button', { name: 'Skip' }).tap(),
         },

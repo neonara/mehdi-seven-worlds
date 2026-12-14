@@ -1,7 +1,6 @@
 /**
  * Health, stamina, dodging, healing, falling and score in the production build,
- * by keyboard and by emulated touch. Also that the game is silent while no
- * sound is approved.
+ * by keyboard and by emulated touch. Also that the only sounds are Mehdi moving.
  */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { COMBAT } from '../../src/core/combat/config';
@@ -70,22 +69,69 @@ async function dodged(page: Page, press: () => Promise<void>) {
   return { dx: at.x - 6, dz: at.z };
 }
 
-test('the normal game is silent until a sound is approved', async ({ page }) => {
+test('the normal game sounds Mehdi moving, and nothing else', async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
   const audio: string[] = [];
-  page.on('request', (r) => /assets\/audio\//.test(r.url()) && audio.push(r.url()));
+  page.on('request', (r) => /assets\/audio\//.test(r.url()) && audio.push(r.url().split('/').pop()!));
   await enter(page);
+  await page.waitForFunction(() => window.__audio);
+  await page.evaluate(() => {
+    const engine = window.__audio!;
+    const play = engine.play;
+    const played: string[] = [];
+    Object.assign(window, { __played: played });
+    engine.play = (id, options) => {
+      played.push(id);
+      return play(id, options);
+    };
+  });
+  const played = () => page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+  const heard = async (id: RegExp) => expect.poll(async () => (await played()).some((p) => id.test(p)), { message: String(id) }).toBe(true);
+  const forget = () => page.evaluate(() => void ((window as unknown as { __played: string[] }).__played.length = 0));
+
+  // Open ground.
+  await pose(page, -20, 4, EAST);
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(2500);
+  await heard(/^step\./);
+  // Long enough at a run to be out of breath.
+  await page.keyboard.down('ShiftLeft');
+  for (let leg = 0; leg < 3; leg++) {
+    await pose(page, -20, 4, EAST);
+    await page.waitForTimeout(1800);
+  }
+  await expect.poll(() => page.evaluate(() => window.__audio!.stats().playing)).toContain('player.breath');
+  await page.keyboard.up('ShiftLeft');
   await page.keyboard.up('KeyW');
+
+  await pose(page, -20, 4, EAST);
+  await page.waitForTimeout(500);
+  await forget();
+  await page.keyboard.press('Space');
+  await heard(/^player\.cloth$/);
+  await heard(/^player\.land$/);
+
+  await forget();
+  await page.keyboard.down('KeyC');
+  await heard(/^player\.cloth$/);
+  await forget();
+  await page.keyboard.up('KeyC');
+  await heard(/^player\.cloth$/);
+
+  await forget();
+  await page.keyboard.press('KeyV');
+  await heard(/^player\.cloth$/);
+
+  // Everything else is still muted: it is never even downloaded.
   await standAt(page, 'flashlight');
   await page.keyboard.press('KeyE');
   await page.waitForTimeout(1000);
+  expect(audio.length).toBeGreaterThan(0);
+  expect(audio.filter((file) => !/^(step-(cobble|stone|wood|mud)|player-(land|cloth|breath))\b/.test(file))).toEqual([]);
   const stats = await page.evaluate(() => window.__audio!.stats());
-  expect(stats.playing).toEqual([]);
-  expect(stats.voices).toBe(0);
-  expect(audio, 'no audio file was even downloaded').toEqual([]);
-  await page.keyboard.press('Escape');
-  await expect(page.getByText('No sound yet')).toBeVisible();
+  expect(stats.failed).toEqual([]);
+  expect(stats.playing.filter((id) => !/^(step|player)\./.test(id))).toEqual([]);
+  expect(problems).toEqual([]);
 });
 
 test.describe('keyboard', () => {
@@ -188,7 +234,7 @@ test.describe('keyboard', () => {
     await page.keyboard.press('KeyE');
     await expect.poll(async () => (await story(page)).supplies).toEqual(['supplies-house-a']);
     await expect(page.locator('.kits')).toContainText('Bandages 1');
-    await expect(page.locator('.score')).toContainText(`Score ${POINTS.item}`);
+    await expect(page.locator('.score')).toContainText(`Score ${POINTS.supply}`);
     await page.keyboard.press('KeyH');
     expect((await story(page)).healsUsed, 'not used at full health').toBe(0);
 
@@ -213,54 +259,49 @@ test.describe('keyboard', () => {
     });
     expect(blow).toBe('dodged');
     expect((await vitals(page)).health).toBe(40 + COMBAT.healAmount);
-    await expect(page.locator('.score')).toContainText(`Score ${POINTS.item + POINTS.dodge}`);
+    await expect(page.locator('.score')).toContainText(`Score ${POINTS.supply + POINTS.dodge}`);
     expect(problems).toEqual([]);
   });
 
-  test('falling returns you to where progress was made, with what you found', async ({ page }, info) => {
+  test('losing all health ends the run, and Retry starts World 1 again', async ({ page }, info) => {
     test.setTimeout(300_000);
     const problems = watch(page);
     await enter(page);
     await standAt(page, 'flashlight');
     await page.keyboard.press('KeyE');
     await expect.poll(async () => (await story(page)).items).toEqual(['flashlight']);
-    const found = await player(page);
 
     await pose(page, 6, 0, EAST);
     expect(await strike(page, COMBAT.maxHealth)).toBe('killed');
-    await expect(page.getByRole('heading', { name: 'You fell' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'YOU FELL' })).toBeVisible();
+    const summary = page.locator('.summary');
+    for (const label of ['Score', 'Survived', 'Monsters defeated', 'Objectives completed', 'Best score']) {
+      await expect(summary).toContainText(label);
+    }
+    await page.waitForTimeout(1800);
     await shot(page, info, 'fallen');
     // Nothing moves or gets hurt behind the screen.
     expect(await strike(page, 10)).toBe('ignored');
     await page.keyboard.down('KeyW');
     await page.waitForTimeout(500);
     await page.keyboard.up('KeyW');
+    // The run is over: it cannot be continued.
+    expect(await page.evaluate(() => localStorage.getItem('mehdi.level01'))).toBeNull();
 
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect.poll(async () => (await player(page)).phase).toBe('playing');
-    const up = await player(page);
-    expect(Math.hypot(up.x - found.x, up.z - found.z)).toBeLessThan(0.5);
-    expect((await vitals(page)).health).toBe(COMBAT.maxHealth);
-    expect(await story(page)).toMatchObject({ items: ['flashlight'], timesCaught: 1 });
-
-    // Falling and then leaving resumes on your feet, not dead.
-    await strike(page, COMBAT.maxHealth);
-    await page.reload();
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Retry' }).click();
     await page.getByRole('button', { name: 'Click to enter' }).click();
-    await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && window.__vitals);
-    expect((await vitals(page)).health).toBe(COMBAT.maxHealth);
-    await expect(page.locator('.score')).toContainText(`Score ${POINTS.item}`);
-    expect(await story(page)).toMatchObject({ items: ['flashlight'], timesCaught: 2 });
-
-    // A new game starts clean.
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Restart level' }).click();
-    await page.getByRole('button', { name: 'Lose progress?' }).click();
-    await page.getByRole('button', { name: 'Click to enter' }).click();
+    await page.waitForFunction(() => window.__game?.getState().phase === 'playing');
     await expect.poll(async () => (await story(page)).items).toEqual([]);
     expect((await vitals(page)).health).toBe(COMBAT.maxHealth);
     await expect(page.locator('.score')).toContainText('Score 0');
+    expect(await page.evaluate(() => window.__story!.getState().left)).toBe(600);
+
+    // Leaving after a Game Over offers no Continue.
+    await strike(page, COMBAT.maxHealth);
+    await expect(page.getByRole('heading', { name: 'YOU FELL' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'New Game' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 
@@ -322,9 +363,12 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
       await expect(button(/^Heal/)).toHaveCount(0);
 
       await strike(page, 100);
-      await expect(page.getByRole('heading', { name: 'You fell' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'YOU FELL' })).toBeVisible();
       await shot(page, info, `touch-fallen-${label}`);
-      await button('Try again').tap();
+      await button('Retry').tap();
+      await button('Tap to begin').tap();
+      await page.waitForFunction(() => window.__game?.getState().phase === 'playing');
+      await button('Skip').tap();
       await expect(button('Dodge')).toBeVisible();
       expect((await vitals(page)).health).toBe(COMBAT.maxHealth);
       expect(problems).toEqual([]);

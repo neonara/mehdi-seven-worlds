@@ -3,6 +3,7 @@ import { COMBAT } from '../core/combat/config';
 import { useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { bandages } from '../levels/level01/story/story';
+import { PIPE_ENABLED } from '../player/arms/preview';
 import { useVitals } from '../player/vitals';
 
 function Bar({ name, label, value, max, state }: { name: string; label: string; value: number; max: number; state: string }) {
@@ -23,6 +24,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
   const total = useScore((s) => s.score.total);
   const last = useScore((s) => s.last);
   const kits = useGame((s) => bandages(s.story));
+  const armed = useGame((s) => s.story.weapon);
   return (
     <div className="vitals">
       <Bar name="health" label="Health" value={health} max={COMBAT.maxHealth} state={health <= 30 ? 'low' : ''} />
@@ -32,6 +34,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
           Score {total}
           {last > 0 && <b key={total}>+{last}</b>}
         </span>
+        {PIPE_ENABLED && <span className="weapon">{armed ? 'Steel pipe' : 'Unarmed'}</span>}
         <span className="kits">
           Bandages {kits}
           {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}

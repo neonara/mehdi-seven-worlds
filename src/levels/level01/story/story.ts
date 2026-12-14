@@ -4,12 +4,13 @@
  * No three.js or React: every change is a pure function, tested in Node.
  */
 import type script from '../../../data/level01.dialogue.json';
+import { BOSS } from '../boss.config';
 
 export type LineId = keyof typeof script;
 
-export const COMPONENTS = ['fuse', 'handle', 'switch'] as const;
+export const COMPONENTS = ['fuse', 'canister', 'gear'] as const;
 export type Component = (typeof COMPONENTS)[number];
-export type Item = 'flashlight' | Component | 'key';
+export type Item = 'flashlight' | Component | 'key' | 'fragment';
 
 /** Bandages, found by searching shelves. */
 export const SUPPLIES = ['supplies-house-a', 'supplies-house-b', 'supplies-garage'] as const;
@@ -17,8 +18,8 @@ export type Supply = (typeof SUPPLIES)[number];
 
 export const COMPONENT_NAMES: Record<Component, string> = {
   fuse: 'fuse',
-  handle: 'generator handle',
-  switch: 'power switch',
+  canister: 'fuel canister',
+  gear: 'mechanical gear',
 };
 
 export type Target =
@@ -30,10 +31,11 @@ export type Target =
   | 'key'
   | 'church-door'
   | 'note'
-  | 'rear-gate';
+  | 'bell'
+  | 'fragment';
 
 /** What the presentation layer should play or animate. */
-export type StoryEvent = 'pickup' | 'radio-static' | 'install' | 'power-on' | 'locked' | 'door-open' | 'gate-open';
+export type StoryEvent = 'pickup' | 'radio-static' | 'install' | 'power-on' | 'locked' | 'door-open' | 'bell-rung';
 
 export interface StoryState {
   items: readonly Item[];
@@ -42,15 +44,26 @@ export interface StoryState {
   generatorOn: boolean;
   churchOpen: boolean;
   noteRead: boolean;
-  escaped: boolean;
+  /** How much of the bell has been rung, 0 to 1. Rung once it reaches 1, and not before. */
+  bellProgress: number;
+  bellRung: boolean;
+  /** The monster that rises once the bell has rung. Nothing sets it before Stage E. */
+  bossDefeated: boolean;
+  /** The fragment is taken and the ending is showing: World 1 is done. */
+  complete: boolean;
   flashlightOn: boolean;
+  /** Whether the steel pipe has been taken from the garage floor. */
+  weapon: boolean;
   /** Shelves already searched, and how many bandages have been used. */
   supplies: readonly Supply[];
   healsUsed: number;
   /** Time spent playing; paused time is not added. */
   playSeconds: number;
   timesSpotted: number;
-  timesCaught: number;
+  /** Enterable buildings the player has been inside, by id: what the map may show. */
+  explored: readonly string[];
+  /** Monsters brought down, by id. Nothing in the game adds to it yet. */
+  foesDown: readonly string[];
 }
 
 export const newStory = (): StoryState => ({
@@ -60,13 +73,18 @@ export const newStory = (): StoryState => ({
   generatorOn: false,
   churchOpen: false,
   noteRead: false,
-  escaped: false,
+  bellProgress: 0,
+  bellRung: false,
+  bossDefeated: false,
+  complete: false,
   flashlightOn: false,
+  weapon: false,
   supplies: [],
   healsUsed: 0,
   playSeconds: 0,
   timesSpotted: 0,
-  timesCaught: 0,
+  explored: [],
+  foesDown: [],
 });
 
 export interface Outcome {
@@ -93,9 +111,12 @@ export function componentStatus(s: StoryState) {
   }));
 }
 
+/** Whether the fragment may be taken: the bell has rung and, once it exists, the monster is down. */
+const fragmentReady = (s: StoryState) => s.bellRung && (!BOSS.enabled || s.bossDefeated) && !has(s, 'fragment');
+
 /** The interaction prompt for a target, or null when there is nothing to do there. */
 export function prompt(s: StoryState, target: Target): string | null {
-  if (s.escaped) return null;
+  if (s.complete) return null;
   if (isSupply(target)) return s.supplies.includes(target) ? null : 'Search the shelf';
   if (isComponent(target)) return has(s, target) ? null : `Take the ${COMPONENT_NAMES[target]}`;
   switch (target) {
@@ -116,8 +137,10 @@ export function prompt(s: StoryState, target: Target): string | null {
       return has(s, 'key') ? 'Unlock the church' : 'Open the door';
     case 'note':
       return s.churchOpen && !s.noteRead ? 'Read the note' : null;
-    case 'rear-gate':
-      return 'Open the gate';
+    case 'bell':
+      return s.churchOpen && s.generatorOn && !s.bellRung ? 'Ring the bell' : null;
+    case 'fragment':
+      return fragmentReady(s) ? 'Take the key fragment' : null;
   }
 }
 
@@ -170,11 +193,47 @@ export function interact(s: StoryState, target: Target): Outcome {
       return has(s, 'key') ? out({ churchOpen: true }, [], ['door-open']) : out({}, ['church.locked'], ['locked']);
     case 'note':
       return out({ noteRead: true }, ['note.1', 'note.2', 'note.3', 'note.4', 'basement']);
-    case 'rear-gate':
-      if (!has(s, 'key')) return out({}, ['church.locked'], ['locked']);
-      if (!s.noteRead) return out({}, [], ['locked'], 'Search the church before you leave.');
-      return out({ escaped: true }, ['escape.1', 'escape.2'], ['gate-open']);
+    // The bell is worked by holding, a little at a time: see `ringBell`. Pressing does nothing.
+    case 'bell':
+      return out({});
+    case 'fragment':
+      return out({ ...take('fragment'), complete: true }, ENDING, ['pickup']);
   }
+}
+
+/** The ending message, word for word, one title card to a sentence. */
+export const ENDING: LineId[] = ['end.1', 'end.2', 'end.3', 'end.4'];
+
+/**
+ * Pulls the bell rope up to `progress` (0 to 1). It never goes back, so being
+ * driven off the rope loses nothing; at 1 the bell has rung.
+ */
+export function ringBell(s: StoryState, progress: number): Outcome {
+  if (prompt(s, 'bell') === null) return { state: s, lines: [], events: [] };
+  const bellProgress = Math.min(1, Math.max(s.bellProgress, progress));
+  if (bellProgress >= 1) return { state: { ...s, bellProgress, bellRung: true }, lines: [], events: ['bell-rung'] };
+  return { state: { ...s, bellProgress }, lines: [], events: [] };
+}
+
+/**
+ * The objectives in order, each with whether it is done. Derived from the same
+ * facts as `objective`, so the two cannot disagree. Only the done ones and the
+ * current one are shown to the player: the rest would give the story away.
+ */
+export function objectiveLog(s: StoryState): { id: string; label: string; done: boolean }[] {
+  const found = componentsFound(s);
+  return [
+    { id: 'light', label: 'Find a light', done: has(s, 'flashlight') },
+    { id: 'houses', label: 'Search the houses', done: s.radioHeard || found > 0 },
+    { id: 'parts', label: 'Find the generator components', done: found === COMPONENTS.length },
+    { id: 'install', label: 'Install the components in the church generator', done: allInstalled(s) },
+    { id: 'power', label: 'Start the generator', done: s.generatorOn },
+    { id: 'key', label: 'Take the church key', done: has(s, 'key') },
+    { id: 'door', label: 'Unlock the church', done: s.churchOpen },
+    { id: 'bell', label: 'Ring the bell', done: s.bellRung },
+    ...(BOSS.enabled ? [{ id: 'boss', label: 'Defeat the monster', done: s.bossDefeated }] : []),
+    { id: 'fragment', label: 'Take the key fragment', done: has(s, 'fragment') },
+  ];
 }
 
 export function toggleFlashlight(s: StoryState): StoryState {
@@ -182,7 +241,7 @@ export function toggleFlashlight(s: StoryState): StoryState {
 }
 
 export function objective(s: StoryState): string | null {
-  if (s.escaped) return null;
+  if (s.complete) return null;
   if (!s.generatorOn) {
     const found = componentsFound(s);
     if (!has(s, 'flashlight')) return 'Find a light';
@@ -193,20 +252,21 @@ export function objective(s: StoryState): string | null {
   }
   if (!has(s, 'key')) return 'Take the church key';
   if (!s.churchOpen) return 'Unlock the church';
-  if (!s.noteRead) return 'Search the church';
-  return 'Leave through the rear gate';
+  if (!s.bellRung) return 'Ring the bell';
+  if (BOSS.enabled && !s.bossDefeated) return 'Defeat the monster';
+  return 'Take the key fragment';
 }
 
 /**
  * How present the Watcher is: a distant glimpse after the first component, a
- * hunter after the second, driven off by the bell, and a last far sighting once
- * the player is ready to leave.
+ * hunter after the second, driven off by the bell. (`farewell`, a last far
+ * sighting, is still in its brain but no story step asks for it any more.)
  */
 export type WatcherStage = 'absent' | 'glimpse' | 'hunting' | 'repelled' | 'farewell';
 
 export function watcherStage(s: StoryState): WatcherStage {
-  if (s.noteRead) return 'farewell';
-  if (s.generatorOn) return 'repelled';
+  // The bell drives it away, and nothing else does.
+  if (s.bellRung) return 'repelled';
   const found = componentsFound(s);
   return found === 0 ? 'absent' : found === 1 ? 'glimpse' : 'hunting';
 }
@@ -218,6 +278,5 @@ export function completionSummary(s: StoryState) {
     components: `${componentsFound(s)} / 3`,
     radioHeard: s.radioHeard,
     timesSpotted: s.timesSpotted,
-    timesCaught: s.timesCaught,
   };
 }

@@ -1,14 +1,25 @@
 # World 1 audio: report
 
 12 December 2026. The audit that came first is in [audio-audit.md](audio-audit.md). Nothing is
-committed. **The engine is accepted. No sound is approved yet, and it has not run on a real phone.**
+committed. **The engine is accepted. It has not run on a real phone.**
 
-CC0 makes a sound usable, not approved: each one needs your approval.
+CC0 makes a sound usable, not approved.
 
-**Since 14 December the game is silent.** It loads and plays only the ids listed in
-`src/levels/level01/audio/approved.ts`, which is empty. To approve a sound, add its id there. The
-listening page still plays every one of them. "In the game" below means wired to an event, so that it
-is heard once approved. The audio files are still copied into a build, unused.
+**Since 14 December Mehdi's movement is heard, and nothing else.** You asked for it before anyone had
+judged the recordings by ear. The game loads and plays only the ids listed in
+`src/levels/level01/audio/approved.ts`:
+
+| Move | Sound |
+|---|---|
+| Walking, running | Footsteps on cobbles, stone, floorboards or mud; faster and louder running, quiet crouched |
+| Jumping | A rustle of clothing on take-off (there is no jump recording), a thud on landing |
+| Crouching, standing up | A softer rustle |
+| Dodging | A quicker rustle |
+| After a long sprint | Heavy breathing |
+
+Everything else is still muted. To turn a sound on, add its id to that file. The listening page plays
+every one of them. "In the game" below means wired to an event, so that it is heard once turned on.
+All the audio files are copied into a build, including the unused ones.
 
 ## Listening
 
@@ -42,7 +53,7 @@ sound fading out could come back after a pause, and pausing could click.
 - Environment: rain (muffled under roofs), wind, fountain, dripping water, wood
   creaking.
 - Player: footsteps on cobbles, stone, floorboards and mud, faster and louder when running; heavy
-  breathing after a long sprint.
+  breathing after a long sprint. Landing, and clothing rustle for jumping, crouching and dodging.
 - Interaction: flashlight on and off, picking up, keys, journal, church door, locked rattle, rear
   gate, fitting parts.
 - Story: radio, generator start and hum, sparks, church bell.
@@ -52,8 +63,6 @@ sound fading out could come back after a pause, and pausing could click.
 
 | Sounds | Waiting for |
 |---|---|
-| Landing | Your audio review (the jump itself now exists) |
-| Clothing while crouching | Crouch |
 | Hurt, death | Health and restart |
 | Swing or throw, impact, push | Those actions (melee is not approved) |
 | Church door closing | A door that closes |
@@ -70,7 +79,7 @@ The rules for the Watcher's sounds are written and unit tested (`audio/watcherSo
   each after its line (`radio.1.wav`), put them in `game_media/voice/` and run
   `node scripts/audio/build.mjs`. No machine voices were used.
 - Thunder: removed. The recording used was public domain, not CC0.
-- A jump take-off, and a separate inventory sound beyond the journal.
+- A recording of a jump take-off, and a separate inventory sound beyond the journal.
 
 ## Mix
 

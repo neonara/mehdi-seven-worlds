@@ -39,8 +39,8 @@ export const MIX: Record<SoundId, Mix> = {
   'step.stone': step(0.32),
   'step.wood': step(0.42),
   'step.mud': step(0.4),
-  'player.cloth': later(0.3, { vary: 0.08 }),
-  'player.land': later(0.6),
+  'player.cloth': fx(0.3, 'essential', { vary: 0.08 }),
+  'player.land': fx(0.6, 'essential'),
   'player.breath': fx(0.4, 'early'),
   'player.heartbeat': later(0.6),
   'player.hurt': later(0.8, { voices: 1, vary: 0.05 }),
@@ -55,7 +55,8 @@ export const MIX: Record<SoundId, Mix> = {
   'door.open': fx(0.85, 'early', { spatial: { ref: 3, rolloff: 1, max: 40 } }),
   'door.close': later(0.7, { spatial: { ref: 3, rolloff: 1, max: 40 } }),
   'door.locked': fx(0.7, 'early', { spatial: { ref: 2, rolloff: 1, max: 20 } }),
-  'gate.open': fx(0.85, 'early', { spatial: { ref: 4, rolloff: 1, max: 40 } }),
+  // No gate opens any more: the way on is the key fragment. Kept for a later world.
+  'gate.open': later(0.85, { spatial: { ref: 4, rolloff: 1, max: 40 } }),
   'part.install': fx(0.75, 'early', { spatial: { ref: 2, rolloff: 1, max: 30 } }),
   'action.swing': later(0.6, { vary: 0.08 }),
   'action.impact': later(0.75, { vary: 0.08 }),
@@ -91,6 +92,18 @@ export const SOUNDS: Record<string, SoundDef> = Object.fromEntries(
     return [id, { ...MIX[id], files }];
   }),
 );
+
+/**
+ * Footfalls that are not Mehdi's: the same four approved step recordings, played from a place in
+ * the world instead of from the player (the director's "Footsteps Behind You"). They are separate
+ * ids only because a spatial sound needs a position; `behindOf` says which approved sound each
+ * one is, and the game plays one only while that sound is approved.
+ */
+export const BEHIND = { ref: 2, rolloff: 1.2, max: 30 };
+export const behindOf = (id: string) => (id.startsWith('behind.') ? `step.${id.slice(7)}` : null);
+for (const surface of ['cobble', 'stone', 'wood', 'mud']) {
+  SOUNDS[`behind.${surface}`] = { ...SOUNDS[`step.${surface}`], spatial: BEHIND, voices: 2 };
+}
 
 export interface VoiceLine {
   url: string;

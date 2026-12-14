@@ -11,6 +11,14 @@ export const torchBeam = { held: false, origin: new Vector3(), target: new Vecto
 type Box = Extract<Collider, { kind: 'box' }>;
 
 /**
+ * The same drawing back for something alive standing right in front of you.
+ */
+export function closeReach(eye: Vec2, thing: Vec2) {
+  // Full reach from 3.5 m out; from the eye at 1.2 m, or the cone would be a spot on its chest.
+  return Math.max(0, Math.min(1, (Math.hypot(thing.x - eye.x, thing.z - eye.z) - 1.2) / 2.3));
+}
+
+/**
  * How far along the way from the eye to the lens the light may start, 0 to 1. The
  * torch reaches further than the body, so against a wall its lens would be on the
  * far side, lighting the outside of the room instead. The margin also keeps the

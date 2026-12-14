@@ -1,6 +1,7 @@
 /** Checkpoint save: the story facts plus where to put the player. Rejects anything impossible. */
 import { COMBAT } from '../../../core/combat/config';
 import type { Score } from '../../../core/combat/score';
+import { validDirector, type DirectorSave } from '../director/save';
 import { COMPONENTS, newStory, SUPPLIES, type StoryState } from './story';
 
 interface Place {
@@ -13,10 +14,10 @@ export interface Save {
   version: 1;
   story: StoryState;
   checkpoint: Place;
-  /** Where to get up again after being caught: where progress was last made. */
-  safe?: Place;
   health?: number;
   score?: Score;
+  /** The event director: its seed, what has happened and the rooms it has changed. Absent in older saves. */
+  director?: DirectorSave;
 }
 
 const placed = (at: Place | undefined) => [at?.x, at?.z, at?.yaw].every((v) => Number.isFinite(v));
@@ -27,7 +28,7 @@ const scored = (s: Score) =>
 
 export const SAVE_KEY = 'mehdi.level01';
 
-const ITEMS = ['flashlight', ...COMPONENTS, 'key'];
+const ITEMS = ['flashlight', ...COMPONENTS, 'key', 'fragment'];
 
 const unique = (list: unknown, allowed: readonly string[]) =>
   Array.isArray(list) && new Set(list).size === list.length && list.every((v) => allowed.includes(v));
@@ -41,6 +42,8 @@ function valid(s: StoryState) {
   });
   if (!shape || !unique(s.items, ITEMS) || !unique(s.installed, COMPONENTS)) return false;
   if (!unique(s.supplies, SUPPLIES) || s.healsUsed > s.supplies.length) return false;
+  if (!s.explored.every((id) => typeof id === 'string') || new Set(s.explored).size !== s.explored.length) return false;
+  if (!s.foesDown.every((id) => typeof id === 'string') || new Set(s.foesDown).size !== s.foesDown.length) return false;
 
   // Each step needs the one before it.
   const has = (item: string) => (s.items as readonly string[]).includes(item);
@@ -50,7 +53,12 @@ function valid(s: StoryState) {
     (!has('key') || s.generatorOn) &&
     (!s.churchOpen || has('key')) &&
     (!s.noteRead || s.churchOpen) &&
-    (!s.escaped || s.noteRead) &&
+    (s.bellProgress >= 0 && s.bellProgress <= 1) &&
+    (s.bellProgress === 0 || (s.churchOpen && s.generatorOn)) &&
+    (s.bellRung === (s.bellProgress === 1)) &&
+    (!s.bossDefeated || s.bellRung) &&
+    (!has('fragment') || s.bellRung) &&
+    (!s.complete || has('fragment')) &&
     (!s.flashlightOn || has('flashlight'))
   );
 }
@@ -59,13 +67,13 @@ export function parseSave(raw: string | null): Save | null {
   if (!raw) return null;
   try {
     const save = JSON.parse(raw) as Save;
-    const { health, score, safe } = save;
+    const { health, score } = save;
     if (save.version !== 1 || !placed(save.checkpoint) || !save.story) return null;
     // Saves from before a fact existed get its starting value.
     const story = { ...newStory(), ...save.story };
-    if (safe !== undefined && !placed(safe)) return null;
     if (health !== undefined && !(health > 0 && health <= COMBAT.maxHealth)) return null;
     if (score !== undefined && !scored(score)) return null;
+    if (save.director !== undefined && !validDirector(save.director)) return null;
     return valid(story) ? { ...save, story } : null;
   } catch {
     return null;

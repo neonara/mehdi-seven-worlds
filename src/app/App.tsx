@@ -10,12 +10,15 @@ import { readSave, useGame } from '../levels/level01/story/store';
 import { goFullscreen, requestPointerLock, resume } from '../player/session';
 import { useDesktopInput } from '../player/useDesktopInput';
 import { useVitals } from '../player/vitals';
+import { useBell } from '../levels/level01/bell';
+import { directorDebug } from '../levels/level01/director/debug';
 import { Ending } from '../ui/Ending';
 import { FpsMeter } from '../ui/FpsMeter';
 import { Hud } from '../ui/Hud';
 import { Journal } from '../ui/Journal';
-import { DeathScreen, ErrorScreen, LoadingScreen, PauseMenu, ReadyScreen, TitleScreen, WorldsScreen } from '../ui/Screens';
+import { ErrorScreen, GameOver, LoadingScreen, PauseMenu, ReadyScreen, TitleScreen, WorldsScreen } from '../ui/Screens';
 import { RotatePrompt, TouchControls } from '../ui/TouchControls';
+import { useMap } from '../ui/mapStore';
 import { useIsTouch } from '../ui/useMediaQuery';
 import { HitFlash } from '../ui/Vitals';
 
@@ -99,6 +102,8 @@ export function App() {
     window.__story = useGame;
     window.__vitals = useVitals;
     window.__strike = strikePlayer;
+    window.__bell = useBell;
+    window.__director = directorDebug();
   }, []);
 
   const save = phase === 'title' ? readSave() : null;
@@ -130,20 +135,16 @@ export function App() {
         <PauseMenu
           isTouch={isTouch}
           onResume={resume}
+          onMap={() => {
+            useMap.getState().show();
+            resume();
+          }}
           onRestart={() => begin()}
           onMenu={() => useApp.getState().setPhase('title')}
         />
       )}
       {phase === 'journal' && <Journal />}
-      {phase === 'dead' && (
-        <DeathScreen
-          onRetry={() => {
-            useVitals.getState().reset();
-            resume();
-          }}
-          onMenu={() => useApp.getState().setPhase('title')}
-        />
-      )}
+      {phase === 'over' && <GameOver onRetry={() => begin()} onMenu={() => useApp.getState().setPhase('title')} />}
       {query.has('practice') && (
         <Suspense fallback={null}>
           <Practice />

@@ -14,7 +14,10 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MODEL_IDS, modelPath, type ModelId } from '../../core/assets';
-import { CHURCH_DOOR_PROP, fernPositions, needsPower, PROPS } from './props';
+import { changedProp } from './director/changes';
+import { fx, useChanges } from './director/live';
+import { CHURCH_DOOR_PROP, EMERGENCY_POSTS, fernPositions, needsPower, PROPS } from './props';
+import { LAMPS } from './level01.config';
 import { useGame } from './story/store';
 import { REAR_GATE } from './structures';
 
@@ -91,15 +94,16 @@ function unlit(part: Part): Part {
 }
 
 /** A part that turns about a vertical hinge, easing to its new angle when the story opens it. */
-function Swing({ part, base, hinge, angle }: { part: Part; base: Matrix4; hinge: number; angle: number }) {
+function Swing({ part, base, hinge, angle, knock = 0 }: { part: Part; base: Matrix4; hinge: number; angle: number; knock?: number }) {
   const mesh = useRef<Mesh>(null);
   const current = useRef(angle);
   useFrame((_, delta) => {
     current.current += (angle - current.current) * (1 - Math.exp(-3 * Math.min(delta, 0.25)));
+    // `knock` is 1 or -1 for a door leaf that someone is knocking on from outside: the director's shudder rides on top.
     mesh.current!.matrix
       .copy(base)
       .multiply(new Matrix4().makeTranslation(hinge, 0, 0))
-      .multiply(new Matrix4().makeRotationY(current.current))
+      .multiply(new Matrix4().makeRotationY(current.current + knock * fx.door))
       .multiply(new Matrix4().makeTranslation(-hinge, 0, 0))
       .multiply(part.matrix);
     mesh.current!.matrixWorldNeedsUpdate = true;
@@ -112,7 +116,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
   const gltfs = useLoader(GLTFLoader, URLS, (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
   const power = useGame((s) => s.story.generatorOn);
   const churchOpen = useGame((s) => s.story.churchOpen);
-  const escaped = useGame((s) => s.story.escaped);
+  const changes = useChanges((s) => s.changes);
 
   const parts = useMemo(
     () =>
@@ -136,11 +140,15 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
   );
   useEffect(() => () => parts.forEach((list) => list.forEach((p) => p.material.dispose())), [parts]);
 
+  /** The glowing parts of the lamp posts the director may dim, with how bright each is when steady. */
+  const lamps = useRef<{ id: number; material: Part['material']; base: number }[]>([]);
   const groups = useMemo(() => {
     const out: { key: string; part: Part; transforms: Matrix4[] }[] = [];
+    const bulbs: typeof lamps.current = [];
+    lamps.current = bulbs;
     for (const [model, list] of parts) {
       if (model === 'ENV_Fern' || model === 'PROP_DoorChurch' || model === 'PROP_GateRear') continue;
-      const placed = PROPS.filter((p) => p.model === model);
+      const placed = PROPS.filter((p) => p.model === model).map((p) => changedProp(p, changes));
       const isLamp = model.startsWith('PROP_StreetLamp');
       const sets = [
         { tag: 'on', props: placed.filter((p) => power || !isLamp || !needsPower(p.x, p.z)), dark: false },
@@ -148,6 +156,20 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
       ];
       for (const { tag, props, dark } of sets) {
         if (!props.length) continue;
+        // The lamps the director may make stutter each get their own material, so a dip can dim the bulb too.
+        if (model === 'PROP_StreetLampPost' && !dark) {
+          const stuttering = props.filter((p) => EMERGENCY_POSTS.includes(LAMPS.findIndex(([x, z]) => x === p.x && z === p.z)));
+          for (const p of stuttering) {
+            const id = LAMPS.findIndex(([x, z]) => x === p.x && z === p.z);
+            list.forEach((part, i) => {
+              const own = { ...part, material: part.material.clone() };
+              if (own.material.emissive.getHex()) bulbs.push({ id, material: own.material, base: own.material.emissiveIntensity });
+              out.push({ key: `${model}-${i}-lamp${id}`, part: own, transforms: [placement(p.x, p.y, p.z, p.yaw, p.scale)] });
+            });
+          }
+          props.splice(0, props.length, ...props.filter((p) => !stuttering.includes(p)));
+          if (!props.length) continue;
+        }
         const transforms = props.map((p) => placement(p.x, p.y, p.z, p.yaw, p.scale));
         list.forEach((part, i) => out.push({ key: `${model}-${i}-${tag}`, part: dark ? unlit(part) : part, transforms }));
       }
@@ -166,7 +188,16 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
       if (transforms.length) out.push({ key: `fern-${variant}`, part, transforms });
     });
     return out;
-  }, [parts, ferns, power]);
+  }, [parts, ferns, power, changes]);
+
+  const dimmed = useRef(false);
+  useFrame(() => {
+    // A stuttering lamp's bulb goes down with its light and halo (see director/effects).
+    const active = fx.lamps.size > 0;
+    if (!active && !dimmed.current) return;
+    dimmed.current = active;
+    for (const b of lamps.current) b.material.emissiveIntensity = b.base * (fx.lamps.get(b.id) ?? 1);
+  });
 
   const door = CHURCH_DOOR_PROP;
   const doorBase = useMemo(() => placement(door.x, 0, door.z, door.yaw, door.scale), [door]);
@@ -187,6 +218,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
             base={doorBase}
             hinge={leaf?.hinge ?? 0}
             angle={leaf && churchOpen ? leaf.angle : 0}
+            knock={leaf && !churchOpen ? Math.sign(leaf.angle) : 0}
           />
         );
       })}
@@ -196,7 +228,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
           part={part}
           base={gateBase}
           hinge={-REAR_GATE.width / 2}
-          angle={escaped ? 1.5 : 0}
+          angle={0}
         />
       ))}
     </>

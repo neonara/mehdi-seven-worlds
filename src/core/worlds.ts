@@ -21,6 +21,10 @@ export function completedWorlds(): number[] {
   }
 }
 
+/** A world is unlocked once the one before it is complete; the first always is. */
+export const isUnlocked = (number: number, done: readonly number[] = completedWorlds()) =>
+  number === 1 || done.includes(number - 1);
+
 export function completeWorld(number: number) {
   try {
     localStorage.setItem(KEY, JSON.stringify([...new Set([...completedWorlds(), number])]));

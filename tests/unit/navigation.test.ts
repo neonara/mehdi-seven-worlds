@@ -12,8 +12,8 @@ const R = WATCHER.radius;
 const FIELD: Bounds = { minX: -10, maxX: 10, minZ: -10, maxZ: 10 };
 const wall: Collider = { kind: 'box', x: 0, z: 0, width: 8, depth: 0.4, rotation: 0 };
 
-const open = collidersFor({ churchOpen: true, escaped: false });
-const shut = collidersFor({ churchOpen: false, escaped: false });
+const open = collidersFor({ churchOpen: true });
+const shut = collidersFor({ churchOpen: false });
 const grid = buildNavGrid(open, BOUNDS, R);
 const shutGrid = buildNavGrid(shut, BOUNDS, R);
 
@@ -49,8 +49,9 @@ describe('clearance', () => {
     expect(isClear({ x: -3, z: 0 }, { x: 3, z: 0 }, R, [turned], FIELD)).toBe(false);
     expect(isClear({ x: -3, z: 5 }, { x: 3, z: 5 }, R, [turned], FIELD)).toBe(true);
     const post: Collider = { kind: 'circle', x: 0, z: 0, radius: 0.5 };
-    expect(isClear({ x: -3, z: 0.84 }, { x: 3, z: 0.84 }, R, [post], FIELD)).toBe(false);
-    expect(isClear({ x: -3, z: 0.86 }, { x: 3, z: 0.86 }, R, [post], FIELD)).toBe(true);
+    const edge = 0.5 + R;
+    expect(isClear({ x: -3, z: edge - 0.01 }, { x: 3, z: edge - 0.01 }, R, [post], FIELD)).toBe(false);
+    expect(isClear({ x: -3, z: edge + 0.01 }, { x: 3, z: edge + 0.01 }, R, [post], FIELD)).toBe(true);
   });
 });
 
@@ -90,7 +91,7 @@ describe('the village', () => {
   });
 
   it('keeps every post clear and connected', () => {
-    const posts = [...PATROL, ...EDGES, ...FAREWELL, ...WAYPOINTS, ...GLIMPSES.flatMap((g) => [g.from, g.show, g.exit])];
+    const posts = [...PATROL, ...EDGES, ...FAREWELL, ...WAYPOINTS, ...GLIMPSES];
     for (const p of posts) {
       expect({ p, clear: isClear(p, p, R, open, BOUNDS) }).toEqual({ p, clear: true });
       expectWalkable(PATROL[0], findPath(grid, PATROL[0], p), open);

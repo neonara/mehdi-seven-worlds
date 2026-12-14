@@ -32,8 +32,6 @@ export function Ending() {
         <dd>{summary.components}</dd>
         <dt>Radio message</dt>
         <dd>{summary.radioHeard ? 'Discovered' : 'Missed'}</dd>
-        <dt>Times fallen</dt>
-        <dd>{summary.timesCaught}</dd>
         <dt>Score</dt>
         <dd>{score}</dd>
         <dt>Best score</dt>

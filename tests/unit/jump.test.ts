@@ -115,9 +115,8 @@ describe('running into things', () => {
   };
 
   it.each([
-    ['door shut, gate shut', collidersFor({ churchOpen: false, escaped: false })],
+    ['door shut, gate shut', collidersFor({ churchOpen: false })],
     ['door open, gate shut', COLLIDERS],
-    ['door open, gate open', collidersFor({ churchOpen: true, escaped: true })],
   ])('never passes through anything: %s', (_label, colliders) => {
     let worst = 0;
     let crossed = 0;

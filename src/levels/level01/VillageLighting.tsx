@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import type { PointLight } from 'three';
+import { fx } from './director/live';
 import { assignLights } from './lightPool';
 import { lightsOn } from './props';
 import { useGame } from './story/store';
@@ -19,7 +20,8 @@ export function VillageLighting({ lights }: { lights: number }) {
     pool.current.forEach((light, i) => {
       if (!light) return;
       const next = assigned[i];
-      light.intensity = next?.intensity ?? 0;
+      // The director's flicker: a lamp that stutters is dimmed here, and nowhere else.
+      light.intensity = next ? next.intensity * (fx.lamps.get(next.source.id) ?? 1) : 0;
       if (next) light.position.set(next.source.x, next.source.y, next.source.z);
     });
   });

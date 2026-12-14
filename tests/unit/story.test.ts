@@ -1,28 +1,34 @@
 import { describe, expect, test } from 'vitest';
 import { advance, say, SILENCE, type DialogueState } from '../../src/core/dialogue';
 import script from '../../src/data/level01.dialogue.json';
+import { BOSS } from '../../src/levels/level01/boss.config';
 import { parseSave, type Save } from '../../src/levels/level01/story/save';
 import {
   COMPONENTS,
   completionSummary,
   componentStatus,
+  ENDING,
   interact,
   newStory,
   objective,
+  objectiveLog,
   prompt,
+  ringBell,
   toggleFlashlight,
   watcherStage,
   type StoryState,
   type Target,
 } from '../../src/levels/level01/story/story';
 
+/** The bell is held, not pressed, so a full pull stands in for it here. */
 const run = (targets: Target[], from = newStory()) =>
-  targets.reduce((s, t) => interact(s, t).state, from);
+  targets.reduce((s, t) => (t === 'bell' ? ringBell(s, 1).state : interact(s, t).state), from);
 
 const PARTS: Target[] = [...COMPONENTS];
 const INSTALLED: Target[] = [...PARTS, 'generator', 'generator', 'generator'];
 const POWERED: Target[] = [...INSTALLED, 'generator'];
-const FULL: Target[] = ['flashlight', 'radio', ...POWERED, 'key', 'church-door', 'note', 'rear-gate'];
+const OPEN: Target[] = [...POWERED, 'key', 'church-door'];
+const FULL: Target[] = ['flashlight', 'radio', ...OPEN, 'note', 'bell', 'fragment'];
 
 test('a new game starts empty, with a first objective', () => {
   const s = newStory();
@@ -56,12 +62,12 @@ test('the radio delivers the message, and Mehdi reacts only the first time', () 
 });
 
 describe.each([
-  ['fuse', 'handle', 'switch'],
-  ['fuse', 'switch', 'handle'],
-  ['handle', 'fuse', 'switch'],
-  ['handle', 'switch', 'fuse'],
-  ['switch', 'fuse', 'handle'],
-  ['switch', 'handle', 'fuse'],
+  ['fuse', 'canister', 'gear'],
+  ['fuse', 'gear', 'canister'],
+  ['canister', 'fuse', 'gear'],
+  ['canister', 'gear', 'fuse'],
+  ['gear', 'fuse', 'canister'],
+  ['gear', 'canister', 'fuse'],
 ] as Target[][])('collecting %s, %s, %s', (a, b, c) => {
   test('counts up, works without the radio, and never duplicates', () => {
     let s = run(['flashlight']);
@@ -115,15 +121,90 @@ test('the note is found once, inside the church', () => {
   expect(run(['note'], run(POWERED)).noteRead).toBe(false);
   const read = interact(run([...POWERED, 'key', 'church-door']), 'note');
   expect(read.lines).toEqual(['note.1', 'note.2', 'note.3', 'note.4', 'basement']);
-  expect(watcherStage(read.state)).toBe('farewell');
+  expect(watcherStage(read.state)).toBe('hunting');
   expect(interact(read.state, 'note').lines).toEqual([]);
 });
 
-test('the rear gate needs the key and the note', () => {
-  expect(interact(run(['flashlight']), 'rear-gate').state.escaped).toBe(false);
-  const early = interact(run([...POWERED, 'key']), 'rear-gate');
-  expect(early.state.escaped).toBe(false);
-  expect(early.notice).toBeTruthy();
+describe('the bell', () => {
+  test('is not offered before the church is open, and pressing never rings it', () => {
+    expect(prompt(run(POWERED), 'bell')).toBeNull();
+    expect(prompt(run(['key'], run(POWERED)), 'bell')).toBeNull();
+    const open = run(OPEN);
+    expect(prompt(open, 'bell')).toBe('Ring the bell');
+    expect(objective(open)).toBe('Ring the bell');
+    expect(interact(open, 'bell').state).toEqual(open);
+    expect(open.bellRung).toBe(false);
+  });
+
+  test('ringBell before the church is open changes nothing', () => {
+    const early = run(POWERED);
+    expect(ringBell(early, 1).state).toEqual(early);
+  });
+
+  test('progress is kept, never goes back, and only a full pull rings it', () => {
+    const open = run(OPEN);
+    const half = ringBell(open, 0.5);
+    expect(half.state.bellProgress).toBe(0.5);
+    expect(half.state.bellRung).toBe(false);
+    expect(half.events).toEqual([]);
+    expect(ringBell(half.state, 0.2).state.bellProgress).toBe(0.5);
+    const rung = ringBell(half.state, 1);
+    expect(rung.state).toMatchObject({ bellProgress: 1, bellRung: true });
+    expect(rung.events).toEqual(['bell-rung']);
+    expect(ringBell(ringBell(open, 7).state, 1).state.bellProgress).toBe(1);
+    // Once rung, it is over: nothing more to ring.
+    expect(prompt(rung.state, 'bell')).toBeNull();
+    expect(ringBell(rung.state, 1).events).toEqual([]);
+  });
+
+  test('the Watcher is driven away by the bell, and by nothing before it', () => {
+    const open = run(OPEN);
+    expect(watcherStage(open)).toBe('hunting');
+    expect(watcherStage(ringBell(open, 0.99).state)).toBe('hunting');
+    expect(watcherStage(run(['bell'], open))).toBe('repelled');
+  });
+});
+
+describe('the key fragment and the ending', () => {
+  const rung = () => run([...OPEN, 'bell']);
+
+  test('cannot be taken before the bell has rung', () => {
+    expect(prompt(run(OPEN), 'fragment')).toBeNull();
+    expect(interact(run(OPEN), 'fragment').state.complete).toBe(false);
+    expect(prompt(rung(), 'fragment')).toBe('Take the key fragment');
+    expect(objective(rung())).toBe('Take the key fragment');
+  });
+
+  test('taking it completes the level and queues the message, word for word', () => {
+    const out = interact(rung(), 'fragment');
+    expect(out.state).toMatchObject({ complete: true });
+    expect(out.state.items).toContain('fragment');
+    expect(out.lines).toEqual(ENDING);
+    expect(out.lines.map((id) => script[id].text).join(' ')).toBe(
+      "She is still alive. Seven worlds separate you. Find the seven fragments, Mehdi. But the Keeper knows you're coming.",
+    );
+    expect(interact(out.state, 'fragment').lines).toEqual([]);
+  });
+
+  test('with the monster enabled (Stage E), it must be defeated first', () => {
+    BOSS.enabled = true;
+    try {
+      const s = rung();
+      expect(objective(s)).toBe('Defeat the monster');
+      expect(prompt(s, 'fragment')).toBeNull();
+      expect(objectiveLog(s).map((o) => o.id)).toContain('boss');
+      const down = { ...s, bossDefeated: true };
+      expect(objective(down)).toBe('Take the key fragment');
+      expect(interact(down, 'fragment').state.complete).toBe(true);
+    } finally {
+      BOSS.enabled = false;
+    }
+  });
+
+  test('the log lists the bell and the fragment, and the monster only when it exists', () => {
+    expect(objectiveLog(newStory()).map((o) => o.id).slice(-2)).toEqual(['bell', 'fragment']);
+    expect(objectiveLog(newStory()).map((o) => o.id)).not.toContain('boss');
+  });
 });
 
 test('a full story runs from a fresh start to the ending', () => {
@@ -131,12 +212,12 @@ test('a full story runs from a fresh start to the ending', () => {
   const stages = [watcherStage(s)];
   for (const target of FULL) {
     expect(prompt(s, target), target).not.toBeNull();
-    s = interact(s, target).state;
+    s = target === 'bell' ? ringBell(s, 1).state : interact(s, target).state;
     if (stages.at(-1) !== watcherStage(s)) stages.push(watcherStage(s));
   }
-  expect(s.escaped).toBe(true);
+  expect(s.complete).toBe(true);
   expect(objective(s)).toBeNull();
-  expect(stages).toEqual(['absent', 'glimpse', 'hunting', 'repelled', 'farewell']);
+  expect(stages).toEqual(['absent', 'glimpse', 'hunting', 'repelled']);
   expect(completionSummary({ ...s, playSeconds: 367.9 })).toMatchObject({
     time: '6:07',
     components: '3 / 3',
@@ -145,8 +226,8 @@ test('a full story runs from a fresh start to the ending', () => {
 });
 
 test('the story can be finished without the radio or the flashlight', () => {
-  const s = run([...POWERED, 'key', 'church-door', 'note', 'rear-gate']);
-  expect(s.escaped).toBe(true);
+  const s = run([...OPEN, 'bell', 'fragment']);
+  expect(s.complete).toBe(true);
   expect(completionSummary(s).radioHeard).toBe(false);
 });
 
@@ -156,9 +237,18 @@ describe('saving', () => {
   test('every step of the story survives a round trip', () => {
     let s = newStory();
     for (const target of FULL) {
-      s = interact(s, target).state;
+      s = target === 'bell' ? ringBell(s, 1).state : interact(s, target).state;
       expect(parseSave(JSON.stringify(save(s)))).toEqual(save(s));
     }
+  });
+
+  test('having taken the pipe is saved, and a save from before it existed has not', () => {
+    const armed = { ...newStory(), weapon: true };
+    expect(parseSave(JSON.stringify(save(armed)))!.story.weapon).toBe(true);
+    const old = JSON.parse(JSON.stringify(save(newStory())));
+    delete old.story.weapon;
+    expect(parseSave(JSON.stringify(old))!.story.weapon).toBe(false);
+    expect(parseSave(JSON.stringify(save({ ...newStory(), weapon: 'yes' as unknown as boolean })))).toBeNull();
   });
 
   test('rejects impossible, damaged or foreign data', () => {
@@ -169,7 +259,12 @@ describe('saving', () => {
       { items: ['fuse', 'fuse'] },
       { churchOpen: true },
       { noteRead: true },
-      { escaped: true },
+      { complete: true },
+      { bellProgress: 0.5 },
+      { bellProgress: 2 },
+      { bellRung: true },
+      { bossDefeated: true },
+      { items: ['fragment'] },
       { flashlightOn: true },
       { playSeconds: -1 },
     ];
@@ -215,7 +310,7 @@ describe('dialogue', () => {
     const spoken = new Set<string>();
     let s = newStory();
     for (const target of ['church-door', 'generator', ...FULL] as Target[]) {
-      const out = interact(s, target);
+      const out = target === 'bell' ? { state: ringBell(s, 1).state, lines: [] as string[] } : interact(s, target);
       out.lines.forEach((id) => spoken.add(id));
       s = out.state;
     }

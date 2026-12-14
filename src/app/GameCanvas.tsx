@@ -1,7 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useRef } from 'react';
+import { Suspense, useRef, useState } from 'react';
+import { useApp } from '../core/appStore';
+import { QUALITY } from '../core/quality';
+import { useQuality } from '../core/qualityStore';
 import { VillageScene } from '../levels/level01/VillageScene';
 import { PLAYER } from '../player/player.config';
+import { AutoQuality } from './AutoQuality';
+import { DebugStats } from './DebugStats';
 
 /** Calls back once shaders are compiled and a frame has been drawn. */
 function FirstFrame({ onReady }: { onReady: () => void }) {
@@ -17,16 +22,27 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 }
 
 export default function GameCanvas({ onReady }: { onReady: () => void }) {
-  const lowQuality = window.matchMedia('(pointer: coarse)').matches;
+  const quality = useQuality((s) => s.quality);
+  const profile = QUALITY[quality];
+  // Behind a menu the village is a still picture, which saves a phone's battery.
+  const live = useApp((s) => s.phase === 'loading' || s.phase === 'ready' || s.phase === 'playing');
+  // Anti-aliasing is fixed once the WebGL context exists.
+  const [antialias] = useState(profile.antialias);
   return (
     <Canvas
       className="game-canvas"
-      dpr={[1, lowQuality ? 1.5 : 2]}
-      gl={{ antialias: !lowQuality, powerPreference: 'high-performance' }}
+      frameloop={live ? 'always' : 'demand'}
+      dpr={Math.min(window.devicePixelRatio, profile.pixelRatio)}
+      gl={{ antialias, powerPreference: 'high-performance' }}
       camera={{ fov: PLAYER.fov, near: 0.1, far: 200 }}
     >
-      <VillageScene lowQuality={lowQuality} />
-      <FirstFrame onReady={onReady} />
+      {/* One boundary, so "ready" is only reported once textures and models are in. */}
+      <Suspense fallback={null}>
+        <VillageScene quality={quality} />
+        <FirstFrame onReady={onReady} />
+      </Suspense>
+      <AutoQuality />
+      <DebugStats />
     </Canvas>
   );
 }

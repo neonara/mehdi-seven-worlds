@@ -2,7 +2,26 @@
 
 ## What exists
 
-37 PNGs in `game_media/`. **No 3D models, textures, audio or fonts.** Full list of needs: `design/level-01/assets.csv`.
+Source art: 37 PNGs in `game_media/`. Third-party: CC0 models and textures from Poly Haven, listed in
+`public/assets/PROVENANCE.md`. Still missing: characters, audio, the custom props. Full list of needs:
+`design/level-01/assets.csv`.
+
+## Pipeline
+
+```bash
+node scripts/assets/fetch.mjs      # download approved sources, verify md5 → game_media/downloads/
+node scripts/assets/optimise.mjs   # simplify, WebP, meshopt → public/assets/, report.json, provenance
+npm run dev                        # then /tools/viewer.html?models=/path.glb
+node tools/render-compare.mjs out  # source vs optimised sheets (dev server on port 5199)
+npm run build && node tools/measure.mjs out   # screenshots, draw calls, fps, payload, load time
+node tools/truck-trial.mjs         # truck under trial; preview on the dev server with ?trial=truck
+```
+
+`scripts/assets/manifest.mjs` is the allow-list: add an entry only after the asset is approved. A model
+over its budget is written to `game_media/review/` instead of `public/`. Blender is needed only to
+regenerate the two models marked `decimator: 'blender'` (override the path with `BLENDER=`).
+
+## Reference art
 
 | Use | Reference files |
 |---|---|
@@ -25,22 +44,15 @@ village where 1930s–50s technology was added later, as the garage and gate art
 
 - Y-up, metres, pivot at the base centre (props: at the grab point).
 - One material per surface type; textures ≤ 1024 px (hero props ≤ 2048).
-- Triangle budget: building ≤ 8k, prop ≤ 2k, character ≤ 15k, FP arms ≤ 8k.
+- Triangle budget: building ≤ 8k, prop ≤ 2k (up to 15k only for a held or hero asset approved by name),
+  character ≤ 15k, FP arms ≤ 8k.
 - Characters rigged, clips named `Idle`, `Walk`, `Run`, `Hold`, `Interact`.
 - Licence and source recorded in `public/assets/PROVENANCE.md`.
 
-Drop files into `public/assets/<category>/` with the names in the CSV. From M2 the registry loads them
-and reports any that are missing; until then nothing reads GLBs.
+Files live in `public/assets/<category>/`. The unit tests fail if a registered or approved file is
+missing or over budget.
 
-## Ways to get the models
+## Model sources
 
-| Route | Cost | Result | Good for |
-|---|---|---|---|
-| Image-to-3D (Meshy, Tripo, Rodin) from the references | paid account, yours | closest to the art; needs cleanup and auto-rig | Mehdi's arms, Watcher, hero props |
-| CC0 libraries (Poly Haven, ambientCG, Quaternius) | free | consistent PBR textures; limited medieval variety | ground and walls, barrels, furniture |
-| Procedural geometry written in code | free | controlled and light, stylised-realistic at best | buildings, gate, fountain, forest |
-
-Recommended mix: procedural buildings with CC0 PBR textures, image-to-3D for arms, Watcher and hero props.
-The painted concept art is beyond what a mobile browser will render; night, fog and rain narrow the gap.
-
-A first-person arm mesh with fingers is the hardest item to fake. Code geometry will look wrong there.
+Free CC0 only. No paid services. Buildings are code geometry with CC0 PBR textures; props are CC0
+libraries or custom. No placeholder geometry for the first-person arms or the Watcher in the final game.

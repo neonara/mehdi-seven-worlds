@@ -1,13 +1,31 @@
-import { Component, lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../core/appStore';
 import { assetUrl, loadImage } from '../core/assets';
-import { requestPointerLock, useDesktopInput } from '../player/useDesktopInput';
-import { ErrorScreen, LoadingScreen, PauseMenu, ReadyScreen, TitleScreen } from '../ui/Screens';
+import { installAudioUnlock } from '../core/audio/context';
+import { strikePlayer } from '../levels/level01/danger';
+import { NO_WEBGL_MESSAGE, probeGpu } from '../core/gpu';
+import { resetInput } from '../core/input';
+import type { Save } from '../levels/level01/story/save';
+import { readSave, useGame } from '../levels/level01/story/store';
+import { goFullscreen, requestPointerLock, resume } from '../player/session';
+import { useDesktopInput } from '../player/useDesktopInput';
+import { useVitals } from '../player/vitals';
+import { Ending } from '../ui/Ending';
+import { FpsMeter } from '../ui/FpsMeter';
+import { Hud } from '../ui/Hud';
+import { Journal } from '../ui/Journal';
+import { DeathScreen, ErrorScreen, LoadingScreen, PauseMenu, ReadyScreen, TitleScreen, WorldsScreen } from '../ui/Screens';
 import { RotatePrompt, TouchControls } from '../ui/TouchControls';
 import { useIsTouch } from '../ui/useMediaQuery';
+import { HitFlash } from '../ui/Vitals';
 
 const importGame = () => import('./GameCanvas');
 const GameCanvas = lazy(importGame);
+
+const query = new URLSearchParams(location.search);
+const NavBench = lazy(() => import('../ui/NavBench'));
+const AudioDebug = lazy(() => import('../ui/AudioDebug'));
+const Practice = lazy(() => import('../ui/Practice'));
 
 /** Catches a failed chunk download, a missing WebGL context or a render crash. */
 class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -24,12 +42,24 @@ class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
 export function App() {
   const phase = useApp((s) => s.phase);
   const [started, setStarted] = useState(false);
+  const sceneReady = useRef(false);
+  const loadStart = useRef(0);
   const isTouch = useIsTouch();
   useDesktopInput();
+  // Sound may only start once the player has touched the page.
+  useEffect(installAudioUnlock, []);
 
-  const newGame = useCallback(async () => {
+  /** Starts the level from a checkpoint, or from the beginning. */
+  const begin = useCallback(async (save?: Save | null) => {
     const { setPhase, setProgress, fail } = useApp.getState();
+    // Say so up front rather than failing inside the renderer after a download.
+    if (probeGpu() === null) return fail(NO_WEBGL_MESSAGE);
+    resetInput();
+    if (save) useGame.getState().resume(save);
+    else useGame.getState().newGame();
+    if (sceneReady.current) return setPhase('ready');
     setPhase('loading');
+    loadStart.current = performance.now();
     try {
       // Three real steps: game code, images, then the first rendered frame.
       let done = 0;
@@ -42,17 +72,39 @@ export function App() {
   }, []);
 
   const onReady = useCallback(() => {
+    sceneReady.current = true;
+    useApp.setState({ loadMs: performance.now() - loadStart.current });
     useApp.getState().setProgress(1);
     useApp.getState().setPhase('ready');
   }, []);
 
   const play = useCallback(() => {
+    goFullscreen();
     useApp.getState().setPhase('playing');
     requestPointerLock();
   }, []);
 
+  // A locked mouse cannot press buttons, so every screen but the game gives it back.
+  useEffect(() => {
+    if (phase !== 'playing' && document.pointerLockElement) document.exitPointerLock();
+  }, [phase]);
+
+  // Keep the place and play time when the player pauses or leaves the page.
+  useEffect(() => {
+    if (phase === 'paused' || phase === 'journal') useGame.getState().checkpoint();
+  }, [phase]);
+
+  useEffect(() => {
+    if (!query.has('debug')) return;
+    window.__story = useGame;
+    window.__vitals = useVitals;
+    window.__strike = strikePlayer;
+  }, []);
+
+  const save = phase === 'title' ? readSave() : null;
+
   return (
-    <main className="app">
+    <main className={isTouch ? 'app touch-ui' : 'app'}>
       {started && (
         <GameErrorBoundary>
           <Suspense fallback={null}>
@@ -60,15 +112,56 @@ export function App() {
           </Suspense>
         </GameErrorBoundary>
       )}
-      {phase === 'title' && <TitleScreen backdrop={assetUrl('UI_BACKDROP')} onNewGame={newGame} />}
+      {phase === 'title' && (
+        <TitleScreen
+          backdrop={assetUrl('UI_BACKDROP')}
+          isTouch={isTouch}
+          onNewGame={() => begin()}
+          onContinue={save ? () => begin(save) : undefined}
+        />
+      )}
+      {phase === 'worlds' && <WorldsScreen onPlay={() => begin(readSave())} />}
       {phase === 'loading' && <LoadingScreen />}
       {phase === 'ready' && <ReadyScreen isTouch={isTouch} onStart={play} />}
+      <HitFlash />
+      <Hud isTouch={isTouch} />
       {phase === 'playing' && isTouch && <TouchControls />}
-      {phase === 'playing' && !isTouch && (
-        <p className="hint">WASD / ZQSD to move · Shift to run · Esc to pause</p>
+      {phase === 'paused' && (
+        <PauseMenu
+          isTouch={isTouch}
+          onResume={resume}
+          onRestart={() => begin()}
+          onMenu={() => useApp.getState().setPhase('title')}
+        />
       )}
-      {phase === 'paused' && <PauseMenu isTouch={isTouch} onResume={play} />}
+      {phase === 'journal' && <Journal />}
+      {phase === 'dead' && (
+        <DeathScreen
+          onRetry={() => {
+            useVitals.getState().reset();
+            resume();
+          }}
+          onMenu={() => useApp.getState().setPhase('title')}
+        />
+      )}
+      {query.has('practice') && (
+        <Suspense fallback={null}>
+          <Practice />
+        </Suspense>
+      )}
+      {phase === 'complete' && <Ending />}
       {phase === 'error' && <ErrorScreen />}
+      {query.has('fps') && <FpsMeter />}
+      {query.has('navbench') && (
+        <Suspense fallback={null}>
+          <NavBench />
+        </Suspense>
+      )}
+      {query.has('audiodebug') && (
+        <Suspense fallback={null}>
+          <AudioDebug />
+        </Suspense>
+      )}
       <RotatePrompt />
     </main>
   );

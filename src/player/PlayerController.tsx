@@ -1,56 +1,117 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import type { PerspectiveCamera } from 'three';
 import { useApp } from '../core/appStore';
+import { COMBAT } from '../core/combat/config';
+import { MAX_FRAME, simulate } from '../core/clock';
 import { moveWithCollision, type Bounds, type Collider } from '../core/collision';
-import { input, moveAxes, sprintHeld } from '../core/input';
-import { approach, targetVelocity } from './movement';
+import { crouchHeld, input, moveAxes, sprintHeld } from '../core/input';
+import { body, placePlayer } from './body';
+import { approach, crouchAmount, eyeAt, fall, jumpSpeed, targetVelocity } from './movement';
 import { PLAYER } from './player.config';
+import { createViewMotion } from './viewMotion';
+import { useVitals } from './vitals';
 
 interface Props {
-  spawn: { x: number; z: number; yaw: number };
   colliders: readonly Collider[];
   bounds: Bounds;
+  /** Runs once per played frame before movement. Returning true holds the player still. */
+  onFrame: (player: typeof body, dt: number) => boolean;
 }
 
-export function PlayerController({ spawn, colliders, bounds }: Props) {
-  const body = useRef({ x: spawn.x, z: spawn.z, yaw: spawn.yaw, pitch: 0, vx: 0, vz: 0 });
+export function PlayerController({ colliders, bounds, onFrame }: Props) {
+  const get = useThree((s) => s.get);
+  const view = useMemo(createViewMotion, []);
+  // Head bob and the wider running view are left out for people who ask for less motion.
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
 
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('debug')) return;
     window.__game = {
-      getState: () => ({ ...body.current, phase: useApp.getState().phase }),
-      setPose: (x, z, yaw) => Object.assign(body.current, { x, z, yaw, pitch: 0, vx: 0, vz: 0 }),
+      getState: () => {
+        const camera = get().camera as PerspectiveCamera;
+        const clear = moveWithCollision(body, { x: 0, z: 0 }, PLAYER.radius, colliders, bounds);
+        return { ...body, phase: useApp.getState().phase, eye: camera.position.y, fov: camera.fov, overlap: Math.hypot(clear.x - body.x, clear.z - body.z) };
+      },
+      setPose: (x, z, yaw, pitch = 0) => placePlayer(x, z, yaw, pitch),
     };
     return () => {
       delete window.__game;
     };
-  }, []);
+  }, [get, colliders, bounds]);
 
   useFrame(({ camera }, delta) => {
-    const b = body.current;
-    const dt = Math.min(delta, 0.05);
-
+    let motion: { offset: number; fov: number } | null = null;
     if (useApp.getState().phase === 'playing') {
-      b.yaw += input.yawDelta;
-      b.pitch = Math.max(-PLAYER.maxPitch, Math.min(PLAYER.maxPitch, b.pitch + input.pitchDelta));
+      const dt = Math.min(delta, MAX_FRAME);
+      const locked = onFrame(body, dt);
+      let target = { x: 0, z: 0 };
+      if (locked) {
+        body.vx = body.vz = 0;
+      } else {
+        body.yaw += input.yawDelta;
+        body.pitch = Math.max(-PLAYER.maxPitch, Math.min(PLAYER.maxPitch, body.pitch + input.pitchDelta));
 
-      const { right, forward } = moveAxes();
-      const speed = sprintHeld() ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
-      const v = approach(
-        { x: b.vx, z: b.vz },
-        targetVelocity(right, forward, b.yaw, speed),
-        PLAYER.acceleration,
-        dt,
-      );
-      const p = moveWithCollision(b, { x: v.x * dt, z: v.z * dt }, PLAYER.radius, colliders, bounds);
-      Object.assign(b, { x: p.x, z: p.z, vx: v.x, vz: v.z });
+        const { right, forward } = moveAxes();
+        const moving = right !== 0 || forward !== 0;
+        const crouching = crouchHeld();
+        body.crouch = crouchAmount(body.crouch, crouching, PLAYER.crouchRate, dt);
+        // A dodge goes the way the player is steering, or straight back.
+        if (input.dodge && body.y === 0 && !crouching && useVitals.getState().dodge()) {
+          const way = targetVelocity(right, moving ? forward : -1, body.yaw, 1);
+          const length = Math.hypot(way.x, way.z);
+          body.dash = { left: COMBAT.dodgeTime, x: way.x / length, z: way.z / length };
+        }
+        const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted;
+        useVitals.getState().tick(dt, running);
+        const speed = crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+        target = targetVelocity(right, forward, body.yaw, speed);
+        // Only from the ground, so there is no double jump. A press in the air is dropped.
+        if (input.jump && body.y === 0 && !crouching && body.dash.left <= 0) {
+          body.vy = jumpSpeed(PLAYER.jumpHeight, PLAYER.gravity);
+        }
+      }
+      input.jump = false;
+      input.dodge = false;
+
+      let landed = false;
+      simulate(delta, (step) => {
+        if (!locked) {
+          let v = approach({ x: body.vx, z: body.vz }, target, PLAYER.acceleration, step);
+          let move = { x: v.x * step, z: v.z * step };
+          const dash = body.dash;
+          if (dash.left > 0) {
+            // Exactly the dodge's distance, however the frames fall.
+            const t = Math.min(step, dash.left);
+            dash.left -= step;
+            move = { x: dash.x * COMBAT.dodgeSpeed * t, z: dash.z * COMBAT.dodgeSpeed * t };
+            v = target;
+          }
+          const p = moveWithCollision(body, move, PLAYER.radius, colliders, bounds);
+          Object.assign(body, { x: p.x, z: p.z, vx: v.x, vz: v.z });
+        }
+        const jump = fall(body.y, body.vy, PLAYER.gravity, step);
+        body.y = jump.y;
+        body.vy = jump.vy;
+        landed ||= jump.landed;
+      });
+      motion = view.update(body.x, body.z, dt, body.y === 0, landed);
     }
     input.yawDelta = 0;
     input.pitchDelta = 0;
 
-    camera.position.set(b.x, PLAYER.eyeHeight, b.z);
-    camera.rotation.set(b.pitch, b.yaw, 0, 'YXZ');
-  });
+    // While paused there is no motion, and the view keeps the width it had.
+    const lens = camera as PerspectiveCamera;
+    const offset = motion && !still.matches ? motion.offset : 0;
+    const fov = PLAYER.fov + (motion && !still.matches ? motion.fov : 0);
+    camera.position.set(body.x, eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
+    camera.rotation.set(body.pitch, body.yaw, 0, 'YXZ');
+    if (motion && Math.abs(lens.fov - fov) > 0.01) {
+      lens.fov = fov;
+      lens.updateProjectionMatrix();
+    }
+    // First in the frame: the arms, the beam and the ears all follow this camera.
+  }, -2);
 
   return null;
 }

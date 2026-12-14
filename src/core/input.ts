@@ -5,6 +5,12 @@ export const input = {
   /** +1 is forward. */
   stickY: 0,
   touchSprint: false,
+  /** The touch Crouch button is on. A keyboard crouch is a held key instead. */
+  touchCrouch: false,
+  /** A jump asked for since the last frame. One press, one request. */
+  jump: false,
+  /** A dodge asked for since the last frame. */
+  dodge: false,
   /** Look rotation accumulated since the last frame, in radians. */
   yawDelta: 0,
   pitchDelta: 0,
@@ -12,6 +18,8 @@ export const input = {
 
 export function resetInput() {
   input.keys.clear();
+  input.jump = false;
+  input.dodge = false;
   input.stickX = 0;
   input.stickY = 0;
   input.yawDelta = 0;
@@ -38,6 +46,9 @@ export function moveAxes(state: Pick<typeof input, 'keys' | 'stickX' | 'stickY'>
   }
   return { right, forward };
 }
+
+export const crouchHeld = () =>
+  input.touchCrouch || input.keys.has('KeyC') || input.keys.has('ControlLeft') || input.keys.has('ControlRight');
 
 export const sprintHeld = () =>
   input.touchSprint || input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');

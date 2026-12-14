@@ -3,15 +3,17 @@
 Speakers: **Mehdi** (journal and short lines), **Caretaker** (radio, calm and worried), **Watcher** (silent).
 Do not reveal the other worlds or the birthday ending.
 
-This script becomes `src/data/level01.dialogue.json` in M3. From then on the JSON is the source of truth.
+The spoken lines now live in `src/data/level01.dialogue.json`, which is the source of truth.
+The opening follows the story brief of 2026-12-12: title cards first, then the narration.
 
 | ID | Trigger | Speaker | Text |
 |---|---|---|---|
-| intro.1 | level start | — | Somewhere beyond the silence... |
+| card.game | level start | — | MEHDI: THE SEVEN WORLDS |
+| card.world | after card.game | — | WORLD 1 — FORGOTTEN VILLAGE |
+| intro.1 | after card.world | — | Somewhere beyond the silence... |
 | intro.2 | after intro.1 | — | Somewhere between yesterday and tomorrow... |
 | intro.3 | after intro.2 | — | One forgotten village was waiting. |
-| intro.title | after intro.3 | — | FORGOTTEN VILLAGE / Level 01 — The Last Signal |
-| arrive.1 | title gone | Mehdi | Where am I? |
+| arrive.1 | after intro.3 | Mehdi | Where am I? |
 | arrive.2 | | Mehdi | There's no way back... |
 | arrive.3 | | Mehdi | I need to find somewhere safe. |
 | flashlight.got | pickup | — | Flashlight acquired. |

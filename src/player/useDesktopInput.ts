@@ -1,27 +1,18 @@
 import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
+import { inIntro, useGame } from '../levels/level01/story/store';
 import { PLAYER } from './player.config';
+import { justOpened, openJournal, pause, requestPointerLock, resume } from './session';
 
 const GAME_KEYS = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'ShiftLeft', 'ShiftRight',
+  // C crouches. Ctrl does too, but the browser keeps Ctrl+W for itself.
+  'KeyC', 'ControlLeft', 'ControlRight',
 ]);
 
 const gameCanvas = () => document.querySelector<HTMLCanvasElement>('.game-canvas canvas');
-
-/** Must be called from a click or key press. Browsers may refuse; drag-to-look still works then. */
-export function requestPointerLock() {
-  if (window.matchMedia('(pointer: coarse)').matches) return;
-  const request: unknown = gameCanvas()?.requestPointerLock?.();
-  if (request instanceof Promise) request.catch(() => {});
-}
-
-function pause() {
-  resetInput();
-  if (useApp.getState().phase === 'playing') useApp.getState().setPhase('paused');
-  if (document.pointerLockElement) document.exitPointerLock();
-}
 
 export function useDesktopInput() {
   useEffect(() => {
@@ -29,14 +20,59 @@ export function useDesktopInput() {
     let dragging = false;
     let wasLocked = false;
 
+    // Every key and mouse event says whether Shift is down. Trusting that rather
+    // than its own key press keeps running when Shift was already held as play
+    // began, or all through a pause.
+    const syncShift = (held: boolean) => {
+      if (held) input.keys.add('ShiftLeft');
+      else {
+        input.keys.delete('ShiftLeft');
+        input.keys.delete('ShiftRight');
+      }
+    };
+
+    // Ctrl crouches, and Ctrl+W closes the tab: walking forward while crouched
+    // must ask before it throws the game away.
+    const guard = (e: BeforeUnloadEvent) => {
+      if (input.keys.has('ControlLeft') || input.keys.has('ControlRight')) e.preventDefault();
+    };
+
     const keyDown = (e: KeyboardEvent) => {
+      const { phase } = useApp.getState();
+      const press = !e.repeat;
       // Escape while locked is consumed by the browser and arrives as pointerlockchange.
-      if (e.code === 'Escape' && playing()) return pause();
-      if (!playing() || !GAME_KEYS.has(e.code)) return;
+      const escape = e.code === 'Escape' || e.code === 'KeyP';
+      const closes = (phase === 'paused' && escape) || (phase === 'journal' && (escape || e.code === 'KeyJ'));
+      if (closes && press && !justOpened()) return resume();
+      if (phase !== 'playing') return;
+      if (escape) return pause();
+      // Crouched, E, F and the rest must play the game and not the browser.
+      if (e.ctrlKey) e.preventDefault();
+      syncShift(e.shiftKey);
+      // Actions happen once per press, never by holding a key down while walking.
+      if (press) {
+        const game = useGame.getState();
+        if (e.code === 'KeyE') return game.act();
+        if (e.code === 'KeyF') return game.torch();
+        if (e.code === 'KeyH') return game.heal();
+        if (e.code === 'KeyV') return void (input.dodge = true);
+        if (e.code === 'KeyJ') return openJournal();
+        // During the opening, Space and Enter skip it. Afterwards Space jumps.
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          if (inIntro(game.dialogue)) return game.skipIntro();
+          if (e.code === 'Space') input.jump = true;
+          return;
+        }
+      }
+      if (!GAME_KEYS.has(e.code)) return;
       e.preventDefault();
       input.keys.add(e.code);
     };
-    const keyUp = (e: KeyboardEvent) => input.keys.delete(e.code);
+    const keyUp = (e: KeyboardEvent) => {
+      input.keys.delete(e.code);
+      syncShift(e.shiftKey);
+    };
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
@@ -44,7 +80,9 @@ export function useDesktopInput() {
     };
     const mouseUp = () => (dragging = false);
     const mouseMove = (e: MouseEvent) => {
-      if (!playing() || !(document.pointerLockElement || dragging)) return;
+      if (!playing()) return;
+      syncShift(e.shiftKey);
+      if (!(document.pointerLockElement || dragging)) return;
       addLook(e.movementX, e.movementY, PLAYER.mouseSensitivity);
     };
     const lockChange = () => {
@@ -56,6 +94,7 @@ export function useDesktopInput() {
     };
     const hidden = () => document.hidden && pause();
 
+    window.addEventListener('beforeunload', guard);
     window.addEventListener('keydown', keyDown);
     window.addEventListener('keyup', keyUp);
     window.addEventListener('mousedown', mouseDown);
@@ -65,6 +104,7 @@ export function useDesktopInput() {
     document.addEventListener('pointerlockchange', lockChange);
     document.addEventListener('visibilitychange', hidden);
     return () => {
+      window.removeEventListener('beforeunload', guard);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('mousedown', mouseDown);

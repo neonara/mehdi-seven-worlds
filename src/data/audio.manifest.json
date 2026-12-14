@@ -1,0 +1,1024 @@
+{
+ "sounds": {
+  "amb.rain": {
+   "title": "Rain",
+   "sources": [
+    "amb-rain-loop-1"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 32.25,
+     "duration": 32,
+     "url": "assets/audio/amb-rain.mp3",
+     "bytes": 390940
+    }
+   ]
+  },
+  "amb.wind": {
+   "title": "Wind",
+   "sources": [
+    "wind1"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 29.25,
+     "duration": 29,
+     "url": "assets/audio/amb-wind.mp3",
+     "bytes": 295750
+    }
+   ]
+  },
+  "amb.fountain": {
+   "title": "Fountain water",
+   "sources": [
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 9.157,
+     "duration": 8.907,
+     "url": "assets/audio/amb-fountain.mp3",
+     "bytes": 75902
+    }
+   ]
+  },
+  "amb.drip": {
+   "title": "Water dripping",
+   "sources": [
+    "dripping-water-loop"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 19.313,
+     "duration": 19.063,
+     "url": "assets/audio/amb-drip.mp3",
+     "bytes": 156986
+    }
+   ]
+  },
+  "amb.creak": {
+   "title": "Wood creaking",
+   "sources": [
+    "tree-creaking",
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 6.581,
+     "url": "assets/audio/amb-creak-1.mp3",
+     "bytes": 53123
+    },
+    {
+     "duration": 0.661,
+     "url": "assets/audio/amb-creak-2.mp3",
+     "bytes": 5894
+    },
+    {
+     "duration": 0.83,
+     "url": "assets/audio/amb-creak-3.mp3",
+     "bytes": 7148
+    },
+    {
+     "duration": 0.338,
+     "url": "assets/audio/amb-creak-4.mp3",
+     "bytes": 3177
+    }
+   ]
+  },
+  "step.cobble": {
+   "title": "Footsteps on cobbles",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.249,
+     "url": "assets/audio/step-cobble-1.mp3",
+     "bytes": 2550
+    },
+    {
+     "duration": 0.242,
+     "url": "assets/audio/step-cobble-2.mp3",
+     "bytes": 2550
+    },
+    {
+     "duration": 0.323,
+     "url": "assets/audio/step-cobble-3.mp3",
+     "bytes": 3177
+    },
+    {
+     "duration": 0.242,
+     "url": "assets/audio/step-cobble-4.mp3",
+     "bytes": 2550
+    },
+    {
+     "duration": 0.215,
+     "url": "assets/audio/step-cobble-5.mp3",
+     "bytes": 2341
+    }
+   ]
+  },
+  "step.stone": {
+   "title": "Footsteps on stone floors",
+   "sources": [
+    "different-steps",
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.293,
+     "url": "assets/audio/step-stone-1.mp3",
+     "bytes": 2968
+    },
+    {
+     "duration": 0.415,
+     "url": "assets/audio/step-stone-2.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.353,
+     "url": "assets/audio/step-stone-3.mp3",
+     "bytes": 3386
+    }
+   ]
+  },
+  "step.wood": {
+   "title": "Footsteps on floorboards",
+   "sources": [
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.284,
+     "url": "assets/audio/step-wood-1.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.244,
+     "url": "assets/audio/step-wood-2.mp3",
+     "bytes": 2550
+    },
+    {
+     "duration": 0.253,
+     "url": "assets/audio/step-wood-3.mp3",
+     "bytes": 2550
+    },
+    {
+     "duration": 0.37,
+     "url": "assets/audio/step-wood-4.mp3",
+     "bytes": 3595
+    }
+   ]
+  },
+  "step.mud": {
+   "title": "Footsteps in wet mud",
+   "sources": [
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.28,
+     "url": "assets/audio/step-mud-1.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.402,
+     "url": "assets/audio/step-mud-2.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.385,
+     "url": "assets/audio/step-mud-3.mp3",
+     "bytes": 3595
+    }
+   ]
+  },
+  "player.cloth": {
+   "title": "Clothing movement (crouching)",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.661,
+     "url": "assets/audio/player-cloth-1.mp3",
+     "bytes": 5894
+    },
+    {
+     "duration": 0.415,
+     "url": "assets/audio/player-cloth-2.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.477,
+     "url": "assets/audio/player-cloth-3.mp3",
+     "bytes": 4431
+    }
+   ]
+  },
+  "player.land": {
+   "title": "Landing from a jump",
+   "sources": [
+    "jump-landing-sound"
+   ],
+   "files": [
+    {
+     "duration": 0.408,
+     "url": "assets/audio/player-land.mp3",
+     "bytes": 3804
+    }
+   ]
+  },
+  "player.breath": {
+   "title": "Heavy breathing after running",
+   "sources": [
+    "breathing-tired"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 3.17,
+     "duration": 2.92,
+     "url": "assets/audio/player-breath.mp3",
+     "bytes": 27837
+    }
+   ]
+  },
+  "player.heartbeat": {
+   "title": "Heartbeat",
+   "sources": [
+    "heartbeat-sounds"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 2.05,
+     "duration": 1.8,
+     "url": "assets/audio/player-heartbeat.mp3",
+     "bytes": 19060
+    }
+   ]
+  },
+  "player.hurt": {
+   "title": "Taking damage",
+   "sources": [
+    "grunts-male-death-and-pain"
+   ],
+   "files": [
+    {
+     "duration": 0.5,
+     "url": "assets/audio/player-hurt-1.mp3",
+     "bytes": 4640
+    },
+    {
+     "duration": 0.85,
+     "url": "assets/audio/player-hurt-2.mp3",
+     "bytes": 7357
+    },
+    {
+     "duration": 0.51,
+     "url": "assets/audio/player-hurt-3.mp3",
+     "bytes": 4640
+    }
+   ]
+  },
+  "player.death": {
+   "title": "Death",
+   "sources": [
+    "grunts-male-death-and-pain"
+   ],
+   "files": [
+    {
+     "duration": 2.17,
+     "url": "assets/audio/player-death-1.mp3",
+     "bytes": 18015
+    },
+    {
+     "duration": 2.49,
+     "url": "assets/audio/player-death-2.mp3",
+     "bytes": 20523
+    }
+   ]
+  },
+  "torch.on": {
+   "title": "Flashlight on",
+   "sources": [
+    "light-switch"
+   ],
+   "files": [
+    {
+     "duration": 0.289,
+     "url": "assets/audio/torch-on.mp3",
+     "bytes": 2968
+    }
+   ]
+  },
+  "torch.off": {
+   "title": "Flashlight off",
+   "sources": [
+    "light-switch"
+   ],
+   "files": [
+    {
+     "duration": 0.289,
+     "url": "assets/audio/torch-off.mp3",
+     "bytes": 2968
+    }
+   ]
+  },
+  "item.pickup": {
+   "title": "Picking something up",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.338,
+     "url": "assets/audio/item-pickup-1.mp3",
+     "bytes": 3177
+    },
+    {
+     "duration": 0.307,
+     "url": "assets/audio/item-pickup-2.mp3",
+     "bytes": 2968
+    }
+   ]
+  },
+  "item.key": {
+   "title": "Keys",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.41,
+     "url": "assets/audio/item-key-1.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.482,
+     "url": "assets/audio/item-key-2.mp3",
+     "bytes": 4431
+    }
+   ]
+  },
+  "journal.open": {
+   "title": "Journal opening",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.151,
+     "url": "assets/audio/journal-open.mp3",
+     "bytes": 1714
+    }
+   ]
+  },
+  "journal.close": {
+   "title": "Journal closing",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.231,
+     "url": "assets/audio/journal-close.mp3",
+     "bytes": 2341
+    }
+   ]
+  },
+  "door.open": {
+   "title": "Church door opening",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 1.413,
+     "url": "assets/audio/door-open.mp3",
+     "bytes": 11954
+    }
+   ]
+  },
+  "door.close": {
+   "title": "Door closing",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.675,
+     "url": "assets/audio/door-close.mp3",
+     "bytes": 5894
+    }
+   ]
+  },
+  "door.locked": {
+   "title": "Locked door rattling",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.261,
+     "url": "assets/audio/door-locked-1.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.446,
+     "url": "assets/audio/door-locked-2.mp3",
+     "bytes": 4222
+    }
+   ]
+  },
+  "gate.open": {
+   "title": "Rear gate opening",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 1.15,
+     "url": "assets/audio/gate-open.mp3",
+     "bytes": 9865
+    }
+   ]
+  },
+  "part.install": {
+   "title": "Fitting a generator part",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.269,
+     "url": "assets/audio/part-install-1.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.737,
+     "url": "assets/audio/part-install-2.mp3",
+     "bytes": 6521
+    }
+   ]
+  },
+  "action.swing": {
+   "title": "Swing or throw",
+   "sources": [
+    "swishes-sound-pack"
+   ],
+   "files": [
+    {
+     "duration": 0.126,
+     "url": "assets/audio/action-swing-1.mp3",
+     "bytes": 1505
+    },
+    {
+     "duration": 0.146,
+     "url": "assets/audio/action-swing-2.mp3",
+     "bytes": 1714
+    },
+    {
+     "duration": 0.187,
+     "url": "assets/audio/action-swing-3.mp3",
+     "bytes": 2132
+    }
+   ]
+  },
+  "action.impact": {
+   "title": "Melee impact",
+   "sources": [
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.478,
+     "url": "assets/audio/action-impact-1.mp3",
+     "bytes": 4431
+    },
+    {
+     "duration": 0.455,
+     "url": "assets/audio/action-impact-2.mp3",
+     "bytes": 4222
+    },
+    {
+     "duration": 0.221,
+     "url": "assets/audio/action-impact-3.mp3",
+     "bytes": 2341
+    }
+   ]
+  },
+  "action.push": {
+   "title": "Defensive push",
+   "sources": [
+    "50-rpg-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.415,
+     "url": "assets/audio/action-push-1.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.277,
+     "url": "assets/audio/action-push-2.mp3",
+     "bytes": 2759
+    }
+   ]
+  },
+  "watcher.growl": {
+   "title": "Watcher: distant growl",
+   "sources": [
+    "silent-beast-growls4",
+    "monster-snarls"
+   ],
+   "files": [
+    {
+     "duration": 2.638,
+     "url": "assets/audio/watcher-growl-1.mp3",
+     "bytes": 21567
+    },
+    {
+     "duration": 1.3,
+     "url": "assets/audio/watcher-growl-2.mp3",
+     "bytes": 10909
+    },
+    {
+     "duration": 0.95,
+     "url": "assets/audio/watcher-growl-3.mp3",
+     "bytes": 8193
+    }
+   ]
+  },
+  "watcher.step": {
+   "title": "Watcher: footsteps",
+   "sources": [
+    "80-cc0-creture-sfx-2",
+    "100-cc0-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.554,
+     "url": "assets/audio/watcher-step-1.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.55,
+     "url": "assets/audio/watcher-step-2.mp3",
+     "bytes": 5058
+    }
+   ]
+  },
+  "watcher.breath": {
+   "title": "Watcher: breathing",
+   "sources": [
+    "horror-breathing"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 6.104,
+     "duration": 5.854,
+     "url": "assets/audio/watcher-breath.mp3",
+     "bytes": 51452
+    }
+   ]
+  },
+  "watcher.investigate": {
+   "title": "Watcher: investigating",
+   "sources": [
+    "80-cc0-creature-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.933,
+     "url": "assets/audio/watcher-investigate-1.mp3",
+     "bytes": 7984
+    },
+    {
+     "duration": 0.666,
+     "url": "assets/audio/watcher-investigate-2.mp3",
+     "bytes": 5894
+    },
+    {
+     "duration": 0.65,
+     "url": "assets/audio/watcher-investigate-3.mp3",
+     "bytes": 5685
+    }
+   ]
+  },
+  "watcher.chase": {
+   "title": "Watcher: chasing",
+   "sources": [
+    "80-cc0-creature-sfx",
+    "monster-snarls"
+   ],
+   "files": [
+    {
+     "duration": 0.903,
+     "url": "assets/audio/watcher-chase-1.mp3",
+     "bytes": 7775
+    },
+    {
+     "duration": 1.372,
+     "url": "assets/audio/watcher-chase-2.mp3",
+     "bytes": 11536
+    },
+    {
+     "duration": 1.2,
+     "url": "assets/audio/watcher-chase-3.mp3",
+     "bytes": 10074
+    }
+   ]
+  },
+  "watcher.attack": {
+   "title": "Watcher: attack",
+   "sources": [
+    "80-cc0-creture-sfx-2",
+    "monster-snarls"
+   ],
+   "files": [
+    {
+     "duration": 0.51,
+     "url": "assets/audio/watcher-attack-1.mp3",
+     "bytes": 4640
+    },
+    {
+     "duration": 1.019,
+     "url": "assets/audio/watcher-attack-2.mp3",
+     "bytes": 8820
+    },
+    {
+     "duration": 1.106,
+     "url": "assets/audio/watcher-attack-3.mp3",
+     "bytes": 9447
+    }
+   ]
+  },
+  "watcher.stunned": {
+   "title": "Watcher: stunned",
+   "sources": [
+    "80-cc0-creature-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.495,
+     "url": "assets/audio/watcher-stunned-1.mp3",
+     "bytes": 4431
+    },
+    {
+     "duration": 0.48,
+     "url": "assets/audio/watcher-stunned-2.mp3",
+     "bytes": 4431
+    },
+    {
+     "duration": 0.717,
+     "url": "assets/audio/watcher-stunned-3.mp3",
+     "bytes": 6312
+    }
+   ]
+  },
+  "watcher.hit": {
+   "title": "Watcher: being hit",
+   "sources": [
+    "80-cc0-creature-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.458,
+     "url": "assets/audio/watcher-hit-1.mp3",
+     "bytes": 4222
+    },
+    {
+     "duration": 0.349,
+     "url": "assets/audio/watcher-hit-2.mp3",
+     "bytes": 3386
+    },
+    {
+     "duration": 0.45,
+     "url": "assets/audio/watcher-hit-3.mp3",
+     "bytes": 4222
+    }
+   ]
+  },
+  "watcher.retreat": {
+   "title": "Watcher: fleeing the bell",
+   "sources": [
+    "80-cc0-creature-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.717,
+     "url": "assets/audio/watcher-retreat-1.mp3",
+     "bytes": 6312
+    },
+    {
+     "duration": 0.96,
+     "url": "assets/audio/watcher-retreat-2.mp3",
+     "bytes": 8193
+    }
+   ]
+  },
+  "radio.static": {
+   "title": "Radio static",
+   "sources": [
+    "static"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 8.75,
+     "duration": 8.5,
+     "url": "assets/audio/radio-static.mp3",
+     "bytes": 72558
+    }
+   ]
+  },
+  "radio.burst": {
+   "title": "Radio switching on",
+   "sources": [
+    "static"
+   ],
+   "files": [
+    {
+     "duration": 0.7,
+     "url": "assets/audio/radio-burst.mp3",
+     "bytes": 6103
+    }
+   ]
+  },
+  "generator.run": {
+   "title": "Generator running",
+   "sources": [
+    "generator-loop"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 5.386,
+     "duration": 5.136,
+     "url": "assets/audio/generator-run.mp3",
+     "bytes": 45600
+    }
+   ]
+  },
+  "generator.spark": {
+   "title": "Electrical sparks",
+   "sources": [
+    "electricity-sound-effects"
+   ],
+   "files": [
+    {
+     "duration": 0.337,
+     "url": "assets/audio/generator-spark.mp3",
+     "bytes": 3177
+    }
+   ]
+  },
+  "church.bell": {
+   "title": "Church bell",
+   "sources": [
+    "bell-batignolles"
+   ],
+   "files": [
+    {
+     "duration": 22,
+     "url": "assets/audio/church-bell.mp3",
+     "bytes": 264925
+    }
+   ]
+  },
+  "music.opening": {
+   "title": "Opening",
+   "sources": [
+    "unsolved-investigation"
+   ],
+   "files": [
+    {
+     "duration": 48,
+     "url": "assets/audio/music-opening.mp3",
+     "bytes": 576827
+    }
+   ]
+  },
+  "music.suspense": {
+   "title": "Suspense",
+   "sources": [
+    "horror-atmosphere"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 38.25,
+     "duration": 38,
+     "url": "assets/audio/music-suspense.mp3",
+     "bytes": 462724
+    }
+   ]
+  },
+  "music.chase": {
+   "title": "Chase",
+   "sources": [
+    "chase-wolfgang"
+   ],
+   "files": [
+    {
+     "loopStart": 0.25,
+     "loopEnd": 38.6,
+     "duration": 38.35,
+     "url": "assets/audio/music-chase.mp3",
+     "bytes": 467113
+    }
+   ]
+  },
+  "music.ending": {
+   "title": "Ending",
+   "sources": [
+    "what-is-left"
+   ],
+   "files": [
+    {
+     "duration": 62,
+     "url": "assets/audio/music-ending.mp3",
+     "bytes": 744847
+    }
+   ]
+  }
+ },
+ "voices": {},
+ "sources": {
+  "amb-rain-loop-1": {
+   "title": "AMB Rain Loop 1",
+   "author": "Kresiek The Furry",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/amb-rain-loop-1"
+  },
+  "wind1": {
+   "title": "wind1",
+   "author": "Luke.RUSTLTD",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/wind1"
+  },
+  "dripping-water-loop": {
+   "title": "Dripping water loop",
+   "author": "qubodup",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/dripping-water-loop"
+  },
+  "tree-creaking": {
+   "title": "Tree Creaking",
+   "author": "AntumDeluge (from Department64)",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/tree-creaking"
+  },
+  "bell-batignolles": {
+   "title": "Bells of Sainte-Marie-des-Batignolles",
+   "author": "milo",
+   "licence": "CC0",
+   "page": "https://commons.wikimedia.org/wiki/File:Cloche_de_l%27Eglise_de_Sainte-Marie-des-Batignolles.ogg"
+  },
+  "50-rpg-sound-effects": {
+   "title": "50 RPG sound effects",
+   "author": "Kenney",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/50-rpg-sound-effects"
+  },
+  "100-cc0-sfx-2": {
+   "title": "100 CC0 SFX #2",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/100-cc0-sfx-2"
+  },
+  "100-cc0-metal-and-wood-sfx": {
+   "title": "100 CC0 metal and wood SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/100-cc0-metal-and-wood-sfx"
+  },
+  "interface-sounds": {
+   "title": "Interface Sounds",
+   "author": "Kenney",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/interface-sounds"
+  },
+  "different-steps": {
+   "title": "Different steps",
+   "author": "TinyWorlds",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud"
+  },
+  "jump-landing-sound": {
+   "title": "Jump Landing Sound",
+   "author": "qubodup (from MentalSanityOff)",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/jump-landing-sound"
+  },
+  "light-switch": {
+   "title": "Light switch on and off",
+   "author": "FunnyDude",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/light-switch-turn-on-and-off-sfx-0"
+  },
+  "breathing-tired": {
+   "title": "Breathing Tired",
+   "author": "mikeask",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/breathing-tired"
+  },
+  "heartbeat-sounds": {
+   "title": "Heartbeat sounds",
+   "author": "bart",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/heartbeat-sounds"
+  },
+  "grunts-male-death-and-pain": {
+   "title": "Grunts of male death and pain",
+   "author": "thebardofblasphemy",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/grunts-male-death-and-pain"
+  },
+  "swishes-sound-pack": {
+   "title": "Swishes Sound Pack",
+   "author": "artisticdude",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/swishes-sound-pack"
+  },
+  "horror-breathing": {
+   "title": "Horror breathing",
+   "author": "primbal",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/horror-breathing"
+  },
+  "silent-beast-growls4": {
+   "title": "Silent beast growls",
+   "author": "pauliuw",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/silent-beast-growls4"
+  },
+  "monster-snarls": {
+   "title": "Monster snarls",
+   "author": "Darsycho",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/monster-snarls"
+  },
+  "80-cc0-creature-sfx": {
+   "title": "80 CC0 creature SFX",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/80-cc0-creature-sfx"
+  },
+  "80-cc0-creture-sfx-2": {
+   "title": "80 CC0 creature SFX 2",
+   "author": "rubberduck",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/80-cc0-creture-sfx-2"
+  },
+  "static": {
+   "title": "Static",
+   "author": "xhunterko",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/static"
+  },
+  "generator-loop": {
+   "title": "Generator (loop)",
+   "author": "YCbCr",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/generator-loop"
+  },
+  "electricity-sound-effects": {
+   "title": "Electricity Sound Effects",
+   "author": "BMacZero",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/electricity-sound-effects-0"
+  },
+  "unsolved-investigation": {
+   "title": "Unsolved Investigation",
+   "author": "isaiah658",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/unsolved-investigation"
+  },
+  "horror-atmosphere": {
+   "title": "Post Apocalyptic Wastelands",
+   "author": "Juhani Junkala (SubspaceAudio)",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/horror-atmosphere"
+  },
+  "chase-wolfgang": {
+   "title": "Chase!",
+   "author": "Wolfgang_",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/chase"
+  },
+  "what-is-left": {
+   "title": "What is Left",
+   "author": "SeKa",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/sad-scene-music-what-is-left"
+  }
+ }
+}

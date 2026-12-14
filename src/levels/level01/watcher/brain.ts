@@ -1,0 +1,616 @@
+/**
+ * How the Watcher behaves. No three.js or React: drawing it is someone else's job.
+ *
+ * Fairness rules that the tests hold it to:
+ * - its position only changes by walking, at the speed of its current state;
+ * - it enters the world far from the player and out of view;
+ * - it acts on what `senses.ts` reports and on nothing else.
+ */
+import { MAX_FRAME } from '../../../core/clock';
+import { moveWithCollision, type Bounds, type Collider, type Vec2 } from '../../../core/collision';
+import type { Navigator } from '../../../core/navigator';
+import type { WatcherStage } from '../story/story';
+import { EDGES, FAREWELL, GLIMPSES, PATROL } from './posts';
+import {
+  angleTo,
+  blocked,
+  canHear,
+  canSee,
+  distance,
+  inBeam,
+  sightRange,
+  yawTowards,
+  type Noise,
+  type PlayerSense,
+  type Sightlines,
+} from './senses';
+import { WATCHER } from './watcher.config';
+
+const TICK = 1 / 60;
+/** Beyond the player's widest view, half angle. */
+const OUT_OF_VIEW = (65 * Math.PI) / 180;
+
+export type WatcherState =
+  | 'idle'
+  | 'patrol'
+  | 'alert'
+  | 'investigate'
+  | 'search'
+  | 'chase'
+  | 'attack'
+  | 'stunned'
+  | 'return';
+
+/** Things the player does to it. Range is checked here, not by the caller. */
+export type Stimulus = { kind: 'push' } | { kind: 'melee' } | { kind: 'thrown'; from: Vec2 };
+
+export type WatcherEvent =
+  | 'noticed'
+  | 'spotted'
+  | 'lost'
+  | 'windup'
+  | 'hit'
+  | 'stunned'
+  | 'check-hiding'
+  | 'found-hiding'
+  | 'retreating'
+  | 'gone';
+
+export interface HidingSpot {
+  id: string;
+  /** Where it stands to open it. */
+  x: number;
+  z: number;
+}
+
+export interface World {
+  navigator: Navigator;
+  colliders: readonly Collider[];
+  bounds: Bounds;
+  lines: Sightlines;
+  hiding: readonly HidingSpot[];
+}
+
+export interface WatcherInput {
+  player: PlayerSense;
+  stage: WatcherStage;
+  /** Sounds made since the last update. One per footfall, not one per frame. */
+  noises?: readonly Noise[];
+  stimuli?: readonly Stimulus[];
+}
+
+interface SearchPoint extends Vec2 {
+  hiding?: string;
+}
+
+export interface Watcher {
+  x: number;
+  z: number;
+  /** As the camera: 0 faces -Z. */
+  yaw: number;
+  /** Whether it is in the world at all. */
+  present: boolean;
+  state: WatcherState;
+  stage: WatcherStage;
+  /** Seconds in the current state. */
+  time: number;
+  awareness: number;
+  lastKnown: Vec2 | null;
+  /** Seconds since it last saw the player. */
+  unseen: number;
+  /** Seconds since it last saw, lit or heard anything of the player. */
+  lost: number;
+  /** The hiding place it watched the player get into. */
+  sawEntry: string | null;
+  wasHidden: boolean;
+  goal: Vec2 | null;
+  path: Vec2[];
+  pathGoal: Vec2 | null;
+  pathWait: number;
+  stuck: number;
+  stunFor: number;
+  immune: number;
+  flareCharge: number;
+  flareReady: number;
+  pushReady: number;
+  struck: boolean;
+  patrolAt: number;
+  search: SearchPoint[];
+  searchFor: number;
+  pause: number;
+  /** Scripted walk for a glimpse or a retreat. */
+  route: Vec2[];
+  glimpsed: boolean;
+  seed: number;
+  clock: number;
+  noises: Noise[];
+  stimuli: Stimulus[];
+}
+
+export const createWatcher = (seed = 1): Watcher => ({
+  x: 0,
+  z: 0,
+  yaw: 0,
+  present: false,
+  state: 'idle',
+  stage: 'absent',
+  time: 0,
+  awareness: 0,
+  lastKnown: null,
+  unseen: Infinity,
+  lost: 0,
+  sawEntry: null,
+  wasHidden: false,
+  goal: null,
+  path: [],
+  pathGoal: null,
+  pathWait: 0,
+  stuck: 0,
+  stunFor: 0,
+  immune: 0,
+  flareCharge: 0,
+  flareReady: 0,
+  pushReady: 0,
+  struck: false,
+  patrolAt: 0,
+  search: [],
+  searchFor: 0,
+  pause: 0,
+  route: [],
+  glimpsed: false,
+  seed,
+  clock: 0,
+  noises: [],
+  stimuli: [],
+});
+
+/** Advances by one frame and returns what happened, for sound, animation and damage. */
+export function updateWatcher(w: Watcher, input: WatcherInput, world: World, frameDt: number): WatcherEvent[] {
+  const events: WatcherEvent[] = [];
+  w.noises.push(...(input.noises ?? []));
+  w.stimuli.push(...(input.stimuli ?? []));
+  w.clock += Math.max(0, Math.min(frameDt, MAX_FRAME));
+  while (w.clock >= TICK - 1e-9) {
+    w.clock -= TICK;
+    tick(w, input, world, TICK, w.noises.splice(0), w.stimuli.splice(0), events);
+  }
+  return events;
+}
+
+function enter(w: Watcher, state: WatcherState) {
+  w.state = state;
+  w.time = 0;
+  w.path = [];
+  w.pathGoal = null;
+  w.struck = false;
+}
+
+function random(w: Watcher) {
+  w.seed = (w.seed * 48271) % 2147483647;
+  return w.seed / 2147483647;
+}
+
+const hiddenFrom = (p: Vec2, player: PlayerSense, lines: Sightlines) =>
+  angleTo(player, player.yaw, p) > OUT_OF_VIEW || blocked(player, p, lines.walls);
+
+const canAppearAt = (p: Vec2, player: PlayerSense, lines: Sightlines) =>
+  distance(p, player) >= WATCHER.spawnDistance && hiddenFrom(p, player, lines);
+
+function place(w: Watcher, at: Vec2, facing: Vec2) {
+  w.x = at.x;
+  w.z = at.z;
+  w.yaw = yawTowards(at, facing);
+  w.present = true;
+}
+
+function leave(w: Watcher) {
+  w.present = false;
+  w.awareness = 0;
+  w.lastKnown = null;
+  w.unseen = Infinity;
+  w.route = [];
+  enter(w, 'idle');
+}
+
+/** Puts it into the world when its stage calls for it and there is somewhere unseen to come from. */
+function appear(w: Watcher, player: PlayerSense, lines: Sightlines) {
+  if (w.stage === 'glimpse' && !w.glimpsed) {
+    const scene = GLIMPSES.find((g) => canAppearAt(g.from, player, lines) && distance(g.show, player) <= 30);
+    if (!scene) return;
+    place(w, scene.from, scene.show);
+    w.route = [scene.show, scene.exit];
+    enter(w, 'patrol');
+  } else if (w.stage === 'hunting') {
+    const posts = [...PATROL, ...EDGES].filter((p) => canAppearAt(p, player, lines));
+    // The closest of the fair places, so the hunt starts soon.
+    posts.sort((a, b) => distance(a, player) - distance(b, player));
+    if (!posts.length) return;
+    place(w, posts[0], player);
+    enter(w, 'return');
+  } else if (w.stage === 'farewell') {
+    const post = FAREWELL.find((p) => canAppearAt(p, player, lines));
+    if (!post) return;
+    place(w, post, player);
+    enter(w, 'idle');
+  }
+}
+
+function changeStage(w: Watcher, stage: WatcherStage, player: PlayerSense, events: WatcherEvent[]) {
+  w.stage = stage;
+  w.awareness = 0;
+  w.lastKnown = null;
+  w.sawEntry = null;
+  w.flareCharge = 0;
+  if (stage === 'absent') return leave(w);
+  if (!w.present) return;
+  if (stage === 'repelled') {
+    const edges = [...EDGES].sort((a, b) => distance(b, player) - distance(a, player));
+    w.route = [edges[0]];
+    enter(w, 'return');
+    events.push('retreating');
+  } else if (stage === 'hunting') {
+    w.route = [];
+    enter(w, 'return');
+  }
+}
+
+function tick(
+  w: Watcher,
+  input: WatcherInput,
+  world: World,
+  dt: number,
+  noises: Noise[],
+  stimuli: Stimulus[],
+  events: WatcherEvent[],
+) {
+  const { player } = input;
+  if (input.stage !== w.stage) changeStage(w, input.stage, player, events);
+
+  w.time += dt;
+  w.immune = Math.max(0, w.immune - dt);
+  w.flareReady = Math.max(0, w.flareReady - dt);
+  w.pushReady = Math.max(0, w.pushReady - dt);
+  w.pathWait = Math.max(0, w.pathWait - dt);
+
+  if (!w.present) return appear(w, player, world.lines);
+  if (w.stage === 'glimpse') return showItself(w, player, world, dt);
+  if (w.stage === 'repelled') return retreat(w, player, world, dt, events);
+  if (w.stage === 'farewell') {
+    // Still leaving from the bell; otherwise it only watches.
+    if (w.route.length) return retreat(w, player, world, dt, events);
+    turn(w, yawTowards(w, player), dt);
+    return;
+  }
+  if (w.stage !== 'hunting') return;
+
+  for (const s of stimuli) react(w, s, player, events);
+  chargeFlare(w, player, world.lines, dt, events);
+
+  if (w.state === 'stunned') {
+    w.stunFor -= dt;
+    if (w.stunFor <= 0) startSearch(w, world);
+    return;
+  }
+
+  // Perception. Below this line the player's position is only read when sensed.
+  const seen = canSee(w, player, world.lines);
+  const lit = inBeam(w, player, WATCHER.beam.exposure, world.lines);
+  const heard = noises.filter((n) => canHear(w, n, world.lines.walls)).pop() ?? null;
+
+  if (player.hiddenIn && !w.wasHidden && w.unseen < 0.5 && w.lastKnown) w.sawEntry = player.hiddenIn;
+  if (!player.hiddenIn) w.sawEntry = null;
+  w.wasHidden = player.hiddenIn !== null;
+  w.unseen = seen ? 0 : w.unseen + dt;
+  w.lost = seen || lit || heard ? 0 : w.lost + dt;
+
+  if (heard) {
+    w.lastKnown = { x: heard.x, z: heard.z };
+    w.awareness = Math.min(1, w.awareness + WATCHER.awareness.heard);
+  }
+  if (seen || lit) w.lastKnown = { x: player.x, z: player.z };
+
+  if (seen) w.awareness = Math.min(1, w.awareness + sightRate(w, player) * dt);
+  else if (lit) w.awareness = Math.min(1, w.awareness + WATCHER.awareness.exposed * dt);
+  else if (w.state === 'idle' || w.state === 'patrol' || w.state === 'return' || w.state === 'alert')
+    w.awareness = Math.max(0, w.awareness - WATCHER.awareness.decay * dt);
+
+  const sensed = seen || lit;
+  const roused = w.awareness >= 1;
+
+  switch (w.state) {
+    case 'idle':
+    case 'patrol':
+    case 'return': {
+      if (roused) return startChase(w, events);
+      if (sensed && w.awareness >= WATCHER.awareness.alertAt) {
+        events.push('noticed');
+        return enter(w, 'alert');
+      }
+      if (heard) return investigate(w, heard, events);
+      return wander(w, world, dt);
+    }
+    case 'alert': {
+      if (roused) return startChase(w, events);
+      if (w.lastKnown) turn(w, yawTowards(w, w.lastKnown), dt);
+      if (!sensed && w.time >= WATCHER.alertHold && w.lastKnown) investigate(w, w.lastKnown, events);
+      return;
+    }
+    case 'investigate': {
+      if (roused) return startChase(w, events);
+      if ((sensed || heard) && w.lastKnown) w.goal = w.lastKnown;
+      if (walk(w, w.goal!, WATCHER.speed.investigate, world, dt) && !sensed) startSearch(w, world);
+      return;
+    }
+    case 'chase':
+      return chase(w, player, world, dt, seen, events);
+    case 'attack':
+      return attack(w, player, world, dt, seen, events);
+    case 'search': {
+      if (roused) return startChase(w, events);
+      if (heard) return investigate(w, heard, events);
+      return searchAround(w, player, world, dt, sensed, events);
+    }
+  }
+}
+
+function sightRate(w: Watcher, player: PlayerSense) {
+  const a = WATCHER.awareness;
+  const d = distance(w, player);
+  if (d < 2) return 4;
+  const t = Math.max(0, Math.min(1, (d - 3) / (sightRange(player) - 3)));
+  let rate = a.near + (a.far - a.near) * t;
+  if (player.crouching) rate *= a.crouched;
+  if (player.flashlightOn) rate *= a.flashlight;
+  if (player.sprinting) rate *= a.sprinting;
+  return rate;
+}
+
+function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: WatcherEvent[]) {
+  const d = distance(w, player);
+  if (stimulus.kind === 'push') {
+    if (d > WATCHER.push.range || w.pushReady > 0 || w.immune > 0 || w.state === 'stunned') return;
+    w.pushReady = WATCHER.push.cooldown;
+    stun(w, WATCHER.push.stun, player, events);
+  } else if (stimulus.kind === 'melee') {
+    if (d > WATCHER.melee.range || w.immune > 0 || w.state === 'stunned') return;
+    stun(w, WATCHER.melee.stun, player, events);
+  } else if (w.immune === 0 && w.state !== 'stunned') {
+    stun(w, WATCHER.flinch, stimulus.from, events);
+  }
+}
+
+/** A stun buys time, not safety: it remembers where the trouble came from. */
+function stun(w: Watcher, seconds: number, from: Vec2, events: WatcherEvent[]) {
+  enter(w, 'stunned');
+  w.stunFor = seconds;
+  w.immune = seconds + WATCHER.stunImmunity;
+  w.lastKnown = { x: from.x, z: from.z };
+  w.flareCharge = 0;
+  events.push('stunned');
+}
+
+function chargeFlare(w: Watcher, player: PlayerSense, lines: Sightlines, dt: number, events: WatcherEvent[]) {
+  const flare = WATCHER.beam.flare;
+  const onTarget =
+    player.flare && w.flareReady === 0 && w.immune === 0 && w.state !== 'stunned' && inBeam(w, player, flare, lines);
+  w.flareCharge = onTarget ? w.flareCharge + dt : Math.max(0, w.flareCharge - dt * 2);
+  if (w.flareCharge < flare.hold - 1e-6) return;
+  w.flareReady = flare.cooldown;
+  stun(w, flare.stun, player, events);
+}
+
+function turn(w: Watcher, yaw: number, dt: number) {
+  const gap = Math.atan2(Math.sin(yaw - w.yaw), Math.cos(yaw - w.yaw));
+  const step = WATCHER.turnRate * dt;
+  w.yaw += Math.max(-step, Math.min(step, gap));
+}
+
+/** Walks towards `goal`; true once it is there or as close as it can get. */
+function walk(w: Watcher, goal: Vec2, speed: number, world: World, dt: number): boolean {
+  const { navigator } = world;
+  if (distance(w, goal) < 0.3) return true;
+  const nextBlocked = w.path.length > 0 && !navigator.clear(w, w.path[0]);
+  const moved = !w.pathGoal || distance(goal, w.pathGoal) > WATCHER.path.goalMoved;
+
+  if (navigator.clear(w, goal)) {
+    // Nothing in the way, so no search is needed.
+    w.path = [goal];
+    w.pathGoal = { x: goal.x, z: goal.z };
+  } else if (moved || nextBlocked || w.stuck > WATCHER.path.stuckAfter || (!w.path.length && distance(goal, w.pathGoal!) > 0.1)) {
+    if (w.pathWait > 0 && !w.path.length) return false;
+    if (w.pathWait === 0) {
+      w.path = navigator.path(w, goal) ?? [];
+      w.pathGoal = { x: goal.x, z: goal.z };
+      w.pathWait = WATCHER.path.minInterval;
+      w.stuck = 0;
+    }
+  }
+  if (!w.path.length) return true;
+
+  let budget = speed * dt;
+  const to = { x: w.x, z: w.z };
+  while (budget > 0 && w.path.length) {
+    const next = w.path[0];
+    const d = distance(to, next);
+    if (d <= budget) {
+      to.x = next.x;
+      to.z = next.z;
+      budget -= d;
+      w.path.shift();
+    } else {
+      to.x += ((next.x - to.x) / d) * budget;
+      to.z += ((next.z - to.z) / d) * budget;
+      budget = 0;
+    }
+  }
+  const at = moveWithCollision(w, { x: to.x - w.x, z: to.z - w.z }, WATCHER.radius, world.colliders, world.bounds);
+  const travelled = distance(at, w);
+  w.stuck = travelled < speed * dt * 0.25 ? w.stuck + dt : 0;
+  if (travelled > 1e-4) turn(w, yawTowards(w, at), dt);
+  w.x = at.x;
+  w.z = at.z;
+  return !w.path.length;
+}
+
+function showItself(w: Watcher, player: PlayerSense, world: World, dt: number) {
+  if (w.pause > 0) {
+    w.pause -= dt;
+    turn(w, yawTowards(w, player), dt);
+  } else if (w.route.length && walk(w, w.route[0], WATCHER.speed.patrol, world, dt)) {
+    w.route.shift();
+    if (w.route.length) w.pause = WATCHER.alertHold;
+  } else if (!w.route.length && (hiddenFrom(w, player, world.lines) || distance(w, player) > 30)) {
+    w.glimpsed = true;
+    leave(w);
+  }
+}
+
+function retreat(w: Watcher, player: PlayerSense, world: World, dt: number, events: WatcherEvent[]) {
+  if (w.route.length) {
+    if (walk(w, w.route[0], WATCHER.speed.retreat, world, dt)) w.route.shift();
+  } else if (hiddenFrom(w, player, world.lines) || distance(w, player) > 25) {
+    leave(w);
+    events.push('gone');
+  }
+}
+
+function wander(w: Watcher, world: World, dt: number) {
+  if (w.state === 'idle') {
+    if (w.time >= WATCHER.patrolPause) enter(w, 'patrol');
+  } else if (w.state === 'return') {
+    if (!w.goal || w.time <= dt) {
+      // Back to whichever post is closest.
+      w.patrolAt = PATROL.reduce((best, p, i) => (distance(w, p) < distance(w, PATROL[best]) ? i : best), 0);
+      w.goal = PATROL[w.patrolAt];
+    }
+    if (walk(w, w.goal, WATCHER.speed.return, world, dt)) enter(w, 'patrol');
+  } else if (walk(w, PATROL[w.patrolAt], WATCHER.speed.patrol, world, dt)) {
+    w.patrolAt = (w.patrolAt + 1) % PATROL.length;
+    enter(w, 'idle');
+  }
+}
+
+function investigate(w: Watcher, at: Vec2, events: WatcherEvent[]) {
+  if (w.state !== 'investigate') {
+    enter(w, 'investigate');
+    events.push('noticed');
+  }
+  w.goal = { x: at.x, z: at.z };
+}
+
+function startChase(w: Watcher, events: WatcherEvent[]) {
+  enter(w, 'chase');
+  w.awareness = 1;
+  w.lost = 0;
+  events.push('spotted');
+}
+
+function chase(
+  w: Watcher,
+  player: PlayerSense,
+  world: World,
+  dt: number,
+  seen: boolean,
+  events: WatcherEvent[],
+) {
+  const spot = world.hiding.find((h) => h.id === w.sawEntry);
+  if (spot) {
+    if (!walk(w, spot, WATCHER.speed.chase, world, dt)) return;
+    events.push('found-hiding');
+    enter(w, 'attack');
+    events.push('windup');
+    return;
+  }
+  if (seen) {
+    const d = distance(w, player);
+    if (d <= WATCHER.attack.range) {
+      enter(w, 'attack');
+      events.push('windup');
+      return;
+    }
+  }
+  const arrived = walk(w, w.lastKnown!, WATCHER.speed.chase, world, dt);
+  if (!seen && (arrived || w.lost >= WATCHER.loseAfter)) {
+    events.push('lost');
+    startSearch(w, world);
+  }
+}
+
+function attack(
+  w: Watcher,
+  player: PlayerSense,
+  world: World,
+  dt: number,
+  seen: boolean,
+  events: WatcherEvent[],
+) {
+  const { windup, recover, reach } = WATCHER.attack;
+  if (seen) turn(w, yawTowards(w, player), dt);
+  if (!w.struck && w.time >= windup) {
+    w.struck = true;
+    const reachable = !player.hiddenIn || player.hiddenIn === w.sawEntry;
+    if (reachable && distance(w, player) <= reach && !blocked(w, player, world.lines.walls)) events.push('hit');
+  }
+  if (w.time >= windup + recover) enter(w, 'chase');
+}
+
+function startSearch(w: Watcher, world: World) {
+  const centre = w.lastKnown ?? { x: w.x, z: w.z };
+  const { radius, points, hidingChance } = WATCHER.search;
+  const found: SearchPoint[] = [centre];
+  for (let tries = 0; found.length <= points && tries < 20; tries++) {
+    const angle = random(w) * Math.PI * 2;
+    const out = 2 + random(w) * (radius - 2);
+    const p = { x: centre.x + Math.cos(angle) * out, z: centre.z + Math.sin(angle) * out };
+    if (world.navigator.clear(centre, p)) found.push(p);
+  }
+  const nearby = world.hiding
+    .filter((h) => distance(h, centre) <= radius)
+    .sort((a, b) => distance(a, centre) - distance(b, centre))[0];
+  // At most one hiding place per search, and not every time.
+  if (nearby && random(w) < hidingChance) found.splice(1, 0, { x: nearby.x, z: nearby.z, hiding: nearby.id });
+  enter(w, 'search');
+  w.search = found;
+  w.searchFor = 0;
+  w.pause = 0;
+  w.awareness = Math.min(w.awareness, 0.5);
+}
+
+function searchAround(
+  w: Watcher,
+  player: PlayerSense,
+  world: World,
+  dt: number,
+  sensed: boolean,
+  events: WatcherEvent[],
+) {
+  w.searchFor += dt;
+  if (sensed && w.lastKnown) {
+    // Something is there: close in while it makes up its mind.
+    walk(w, w.lastKnown, WATCHER.speed.investigate, world, dt);
+    return;
+  }
+  if (w.searchFor >= WATCHER.search.duration || !w.search.length) {
+    w.awareness = 0;
+    w.lastKnown = null;
+    w.goal = null;
+    events.push('lost');
+    return enter(w, 'return');
+  }
+  const point = w.search[0];
+  if (w.pause > 0) {
+    w.pause -= dt;
+    turn(w, w.yaw + 1, dt / 4);
+    if (w.pause > 0) return;
+    w.search.shift();
+    if (point.hiding && player.hiddenIn === point.hiding) {
+      w.sawEntry = point.hiding;
+      w.awareness = 1;
+      enter(w, 'attack');
+      events.push('found-hiding', 'windup');
+    }
+  } else if (walk(w, point, WATCHER.speed.investigate, world, dt)) {
+    w.pause = WATCHER.search.pause;
+    if (point.hiding) events.push('check-hiding');
+  }
+}

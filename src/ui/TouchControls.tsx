@@ -1,14 +1,25 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
+import { inIntro, useGame } from '../levels/level01/story/store';
+import { COMBAT } from '../core/combat/config';
+import { bandages } from '../levels/level01/story/story';
 import { PLAYER } from '../player/player.config';
+import { openJournal, pause } from '../player/session';
+import { useVitals } from '../player/vitals';
 import { useMediaQuery } from './useMediaQuery';
 
 export function TouchControls() {
+  const locked = useGame((s) => inIntro(s.dialogue) || s.story.escaped);
+  const canUse = useGame((s) => s.target !== null);
+  const torch = useGame((s) => (s.story.items.includes('flashlight') ? s.story.flashlightOn : null));
+  const kits = useGame((s) => bandages(s.story));
+  const hurt = useVitals((s) => s.v.health < COMBAT.maxHealth);
   const move = useRef<{ id: number; x: number; y: number } | null>(null);
   const look = useRef<{ id: number; x: number; y: number } | null>(null);
   const [stick, setStick] = useState<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const [sprint, setSprint] = useState(input.touchSprint);
+  const [crouch, setCrouch] = useState(input.touchCrouch);
 
   useEffect(() => resetInput, []);
 
@@ -51,6 +62,14 @@ export function TouchControls() {
     if (look.current?.id === e.pointerId) look.current = null;
   };
 
+  // Buttons act on press: a second finger never produces a click while the other steers.
+  const pauseButton = (
+    <button className="touch-button pause" onPointerDown={pause}>
+      Pause
+    </button>
+  );
+  if (locked) return pauseButton;
+
   return (
     <div className="touch">
       <div className="touch-zone left" data-testid="move-zone" onPointerDown={down(move)}
@@ -63,12 +82,38 @@ export function TouchControls() {
         </div>
       )}
       <button className="touch-button sprint" aria-pressed={sprint}
-        onClick={() => setSprint((input.touchSprint = !sprint))}>
+        onPointerDown={() => setSprint((input.touchSprint = !input.touchSprint))}>
         Run
       </button>
-      <button className="touch-button pause" onClick={() => useApp.getState().setPhase('paused')}>
-        Pause
+      <button className="touch-button jump" onPointerDown={() => (input.jump = true)}>
+        Jump
       </button>
+      <button className="touch-button dodge" onPointerDown={() => (input.dodge = true)}>
+        Dodge
+      </button>
+      <button className="touch-button crouch" aria-pressed={crouch}
+        onPointerDown={() => setCrouch((input.touchCrouch = !input.touchCrouch))}>
+        Crouch
+      </button>
+      {kits > 0 && hurt && (
+        <button className="touch-button heal" onPointerDown={() => useGame.getState().heal()}>
+          Heal {kits}
+        </button>
+      )}
+      {canUse && (
+        <button className="touch-button use" onPointerDown={() => useGame.getState().act()}>
+          Use
+        </button>
+      )}
+      {torch !== null && (
+        <button className="touch-button light" aria-pressed={torch} onPointerDown={() => useGame.getState().torch()}>
+          Light
+        </button>
+      )}
+      <button className="touch-button journal-button" onPointerDown={openJournal}>
+        Journal
+      </button>
+      {pauseButton}
     </div>
   );
 }

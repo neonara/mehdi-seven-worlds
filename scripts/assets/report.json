@@ -1,0 +1,542 @@
+{
+  "models": [
+    {
+      "id": "large_castle_door",
+      "out": "props/PROP_DoorChurch.glb",
+      "sourceTris": 12640,
+      "tris": 1997,
+      "maxTris": 2000,
+      "simplifyError": 0.008,
+      "bytes": 665692,
+      "bounds": {
+        "min": [
+          -1.05,
+          -0.03,
+          -0.085
+        ],
+        "max": [
+          0.962,
+          2.935,
+          0.211
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "large_iron_gate",
+      "out": "props/PROP_GateRear.glb",
+      "sourceTris": 38140,
+      "tris": 1994,
+      "maxTris": 2000,
+      "simplifyError": "blender",
+      "bytes": 390044,
+      "bounds": {
+        "min": [
+          -1.475,
+          -0.008,
+          -0.035
+        ],
+        "max": [
+          1.475,
+          2.921,
+          0.06
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "street_lamp_01",
+      "out": "props/PROP_StreetLampPost.glb",
+      "sourceTris": 30610,
+      "tris": 1997,
+      "maxTris": 2000,
+      "simplifyError": 0.008,
+      "bytes": 81648,
+      "bounds": {
+        "min": [
+          -0.348,
+          0,
+          -0.188
+        ],
+        "max": [
+          0.348,
+          3.87,
+          0.188
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "street_lamp_02",
+      "out": "props/PROP_StreetLampWall.glb",
+      "sourceTris": 20338,
+      "tris": 1997,
+      "maxTris": 2000,
+      "simplifyError": 0.008,
+      "bytes": 91944,
+      "bounds": {
+        "min": [
+          -0.192,
+          0,
+          -0.403
+        ],
+        "max": [
+          0.192,
+          1.671,
+          0.403
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wine_barrel_01",
+      "out": "props/PROP_Barrel.glb",
+      "sourceTris": 10820,
+      "tris": 1990,
+      "maxTris": 2000,
+      "simplifyError": "blender",
+      "bytes": 138904,
+      "bounds": {
+        "min": [
+          -0.37,
+          0,
+          -0.377
+        ],
+        "max": [
+          0.37,
+          0.877,
+          0.377
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_crate_02",
+      "out": "props/PROP_CrateA.glb",
+      "sourceTris": 5176,
+      "tris": 1999,
+      "maxTris": 2000,
+      "simplifyError": 0.003,
+      "bytes": 127436,
+      "bounds": {
+        "min": [
+          -0.265,
+          0,
+          -0.583
+        ],
+        "max": [
+          0.265,
+          0.464,
+          0.583
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_crate_01",
+      "out": "props/PROP_CrateB.glb",
+      "sourceTris": 6576,
+      "tris": 2000,
+      "maxTris": 2000,
+      "simplifyError": 0.003,
+      "bytes": 121348,
+      "bounds": {
+        "min": [
+          -0.412,
+          0,
+          -0.204
+        ],
+        "max": [
+          0.412,
+          0.349,
+          0.204
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_table_02",
+      "out": "props/PROP_Table.glb",
+      "sourceTris": 196,
+      "tris": 196,
+      "maxTris": 2000,
+      "simplifyError": 0,
+      "bytes": 72560,
+      "bounds": {
+        "min": [
+          -0.567,
+          0,
+          -0.353
+        ],
+        "max": [
+          0.567,
+          0.8,
+          0.353
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "WoodenTable_01",
+      "out": "props/PROP_TableLong.glb",
+      "sourceTris": 952,
+      "tris": 952,
+      "maxTris": 2000,
+      "simplifyError": 0,
+      "bytes": 98464,
+      "bounds": {
+        "min": [
+          -0.9,
+          0,
+          -0.329
+        ],
+        "max": [
+          0.9,
+          0.549,
+          0.329
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "painted_wooden_chair_02",
+      "out": "props/PROP_Chair.glb",
+      "sourceTris": 1246,
+      "tris": 1246,
+      "maxTris": 2000,
+      "simplifyError": 0,
+      "bytes": 122384,
+      "bounds": {
+        "min": [
+          -0.32,
+          0,
+          -0.331
+        ],
+        "max": [
+          0.32,
+          1.264,
+          0.331
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_bookshelf_worn",
+      "out": "props/PROP_Shelf.glb",
+      "sourceTris": 10106,
+      "tris": 2000,
+      "maxTris": 2000,
+      "simplifyError": 0.001,
+      "bytes": 161228,
+      "bounds": {
+        "min": [
+          -0.687,
+          0,
+          -0.291
+        ],
+        "max": [
+          0.687,
+          2.063,
+          0.291
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "painted_wooden_cabinet",
+      "out": "props/PROP_Cabinet.glb",
+      "sourceTris": 2227,
+      "tris": 2000,
+      "maxTris": 2000,
+      "simplifyError": 0.001,
+      "bytes": 109340,
+      "bounds": {
+        "min": [
+          -0.597,
+          0,
+          -0.308
+        ],
+        "max": [
+          0.597,
+          1.182,
+          0.308
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "painted_wooden_bench",
+      "out": "props/PROP_Pew.glb",
+      "sourceTris": 630,
+      "tris": 630,
+      "maxTris": 2000,
+      "simplifyError": 0,
+      "bytes": 75060,
+      "bounds": {
+        "min": [
+          -0.582,
+          0,
+          -0.248
+        ],
+        "max": [
+          0.582,
+          0.889,
+          0.248
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_lantern_01",
+      "out": "props/PROP_Lantern.glb",
+      "sourceTris": 8321,
+      "tris": 2000,
+      "maxTris": 2000,
+      "simplifyError": 0.02,
+      "bytes": 172856,
+      "bounds": {
+        "min": [
+          -0.11,
+          0,
+          -0.117
+        ],
+        "max": [
+          0.11,
+          0.529,
+          0.117
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "standing_picture_frame_01",
+      "out": "props/PROP_Frame.glb",
+      "sourceTris": 1634,
+      "tris": 1634,
+      "maxTris": 2000,
+      "simplifyError": 0,
+      "bytes": 66468,
+      "bounds": {
+        "min": [
+          -0.05,
+          0,
+          -0.1
+        ],
+        "max": [
+          0.05,
+          0.25,
+          0.1
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "wooden_bucket_01",
+      "out": "props/PROP_Bucket.glb",
+      "sourceTris": 5116,
+      "tris": 2000,
+      "maxTris": 2000,
+      "simplifyError": 0.003,
+      "bytes": 130244,
+      "bounds": {
+        "min": [
+          -0.183,
+          0,
+          -0.17
+        ],
+        "max": [
+          0.183,
+          0.55,
+          0.17
+        ]
+      },
+      "shipped": true
+    },
+    {
+      "id": "fern_02",
+      "out": "environment/ENV_Fern.glb",
+      "sourceTris": 6232,
+      "tris": 1499,
+      "maxTris": 1500,
+      "simplifyError": 0.02,
+      "bytes": 80176,
+      "bounds": {
+        "min": [
+          -0.528,
+          -0.03,
+          -0.415
+        ],
+        "max": [
+          1.444,
+          0.397,
+          1.302
+        ]
+      },
+      "shipped": true
+    }
+  ],
+  "textures": [
+    {
+      "id": "cobblestone_floor_04",
+      "name": "Cobble",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Cobble_albedo.webp",
+          "bytes": 184190
+        },
+        "normal": {
+          "out": "textures/T_Cobble_normal.webp",
+          "bytes": 298984
+        },
+        "arm": {
+          "out": "textures/T_Cobble_arm.webp",
+          "bytes": 145072
+        }
+      }
+    },
+    {
+      "id": "rustic_stone_wall_02",
+      "name": "StoneWall",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_StoneWall_albedo.webp",
+          "bytes": 144440
+        },
+        "normal": {
+          "out": "textures/T_StoneWall_normal.webp",
+          "bytes": 432652
+        },
+        "arm": {
+          "out": "textures/T_StoneWall_arm.webp",
+          "bytes": 93066
+        }
+      }
+    },
+    {
+      "id": "stone_brick_wall_001",
+      "name": "StoneBlock",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_StoneBlock_albedo.webp",
+          "bytes": 183074
+        },
+        "normal": {
+          "out": "textures/T_StoneBlock_normal.webp",
+          "bytes": 384002
+        },
+        "arm": {
+          "out": "textures/T_StoneBlock_arm.webp",
+          "bytes": 90278
+        }
+      }
+    },
+    {
+      "id": "plastered_stone_wall",
+      "name": "Plaster",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Plaster_albedo.webp",
+          "bytes": 116404
+        },
+        "normal": {
+          "out": "textures/T_Plaster_normal.webp",
+          "bytes": 354924
+        },
+        "arm": {
+          "out": "textures/T_Plaster_arm.webp",
+          "bytes": 73684
+        }
+      }
+    },
+    {
+      "id": "roof_slates_03",
+      "name": "Slate",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Slate_albedo.webp",
+          "bytes": 102024
+        },
+        "normal": {
+          "out": "textures/T_Slate_normal.webp",
+          "bytes": 189958
+        },
+        "arm": {
+          "out": "textures/T_Slate_arm.webp",
+          "bytes": 125982
+        }
+      }
+    },
+    {
+      "id": "weathered_brown_planks",
+      "name": "Planks",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Planks_albedo.webp",
+          "bytes": 148498
+        },
+        "normal": {
+          "out": "textures/T_Planks_normal.webp",
+          "bytes": 207196
+        },
+        "arm": {
+          "out": "textures/T_Planks_arm.webp",
+          "bytes": 119430
+        }
+      }
+    },
+    {
+      "id": "brown_mud_leaves_01",
+      "name": "Mud",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Mud_albedo.webp",
+          "bytes": 351118
+        },
+        "normal": {
+          "out": "textures/T_Mud_normal.webp",
+          "bytes": 612614
+        },
+        "arm": {
+          "out": "textures/T_Mud_arm.webp",
+          "bytes": 191038
+        }
+      }
+    },
+    {
+      "id": "rusty_metal_02",
+      "name": "Rust",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Rust_albedo.webp",
+          "bytes": 50882
+        },
+        "normal": {
+          "out": "textures/T_Rust_normal.webp",
+          "bytes": 25294
+        },
+        "arm": {
+          "out": "textures/T_Rust_arm.webp",
+          "bytes": 22224
+        }
+      }
+    },
+    {
+      "id": "monastery_stone_floor",
+      "name": "Flagstone",
+      "maps": {
+        "albedo": {
+          "out": "textures/T_Flagstone_albedo.webp",
+          "bytes": 123662
+        },
+        "normal": {
+          "out": "textures/T_Flagstone_normal.webp",
+          "bytes": 363138
+        },
+        "arm": {
+          "out": "textures/T_Flagstone_arm.webp",
+          "bytes": 69906
+        }
+      }
+    }
+  ]
+}

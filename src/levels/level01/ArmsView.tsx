@@ -1,0 +1,286 @@
+/**
+ * Draws Mehdi's arms in front of the camera and plays what `player/arms/animator`
+ * asks for. It reads the game and changes nothing in it.
+ */
+import { useFrame, useLoader } from '@react-three/fiber';
+import { useEffect, useMemo, useRef } from 'react';
+import {
+  AdditiveBlending,
+  AnimationClip,
+  AnimationMixer,
+  CanvasTexture,
+  Color,
+  ShaderChunk,
+  Sprite,
+  SpriteMaterial,
+  Vector3,
+  type AnimationAction,
+  type Group,
+  type Material,
+  type Mesh,
+  type MeshStandardMaterial,
+  type PerspectiveCamera,
+  type WebGLRenderer,
+} from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useApp } from '../../core/appStore';
+import { MAX_FRAME } from '../../core/clock';
+import { CLIP_SECONDS, createArmsAnimator, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
+import { ARMS_URL } from '../../player/arms/preview';
+import { body } from '../../player/body';
+import { createGait } from '../../player/gait';
+import { createSway } from '../../player/arms/sway';
+import { armsActionFor } from './armsActions';
+import { wallsFor } from './level01.colliders';
+import { inIntro, useGame } from './story/store';
+import { reachOf, torchBeam } from './torchBeam';
+
+/** The field of view the arms were posed for; they keep this size as the world's view widens. */
+const ARMS_FOV = 58;
+/**
+ * Scaling about the eye changes nothing on screen. It only carries the arms clear
+ * of the camera's near plane, so elbows are not sliced off.
+ */
+const SCALE = 2;
+/** The slice of the depth buffer the arms are drawn in, in front of everything, so walls never cut them. */
+const IN_FRONT = 0.05;
+
+/**
+ * The only spot light in the game is the flashlight's beam. A torch does not light
+ * the hand holding it, and this close it would burn the hands out to white.
+ */
+function withoutBeam(material: Material) {
+  material.onBeforeCompile = (shader) => {
+    const lights = ShaderChunk.lights_fragment_begin.replace(
+      '( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )',
+      '0',
+    );
+    if (lights === ShaderChunk.lights_fragment_begin) throw new Error('Arms: the lighting shader has changed');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lights);
+  };
+  material.customProgramCacheKey = () => 'arms';
+}
+
+/** The way the torch points in its holding pose (build_arms.py), in the view: right, up, back. */
+const TORCH_REST = new Vector3(-0.24, 0.34, -0.91).normalize();
+/** How much of the torch's swing the beam follows, and how far off centre it may go, in metres at BEAM_AT. */
+const BEAM_SWING = 0.35;
+const BEAM_AT = 7;
+const BEAM_MOST = 0.8;
+
+/** The bright ring round the lens, seen from behind the torch: it shows where the beam leaves. */
+function lensGlow() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d')!;
+  const fade = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  fade.addColorStop(0, 'rgba(255,244,214,1)');
+  fade.addColorStop(0.45, 'rgba(255,232,184,0.55)');
+  fade.addColorStop(1, 'rgba(255,220,160,0)');
+  context.fillStyle = fade;
+  context.fillRect(0, 0, 64, 64);
+  const glow = new Sprite(
+    new SpriteMaterial({ map: new CanvasTexture(canvas), opacity: 0.75, blending: AdditiveBlending, depthWrite: false, fog: false }),
+  );
+  glow.scale.setScalar(0.064);
+  glow.onBeforeRender = narrow;
+  glow.onAfterRender = restore;
+  return glow;
+}
+
+const CLOTH_TINT = new Color(7, 3, 0.85);
+
+const SUFFIX: Record<Side, string> = { left: 'L', right: 'R' };
+const narrow = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, IN_FRONT);
+const restore = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, 1);
+
+function prepare(gltf: GLTF) {
+  const scene = gltf.scene;
+  const torch = scene.getObjectByName('Torch');
+  const hands = { left: scene.getObjectByName('handL'), right: scene.getObjectByName('handR') };
+  const lens = scene.getObjectByName('TorchLens');
+  const aim = scene.getObjectByName('TorchAim');
+  if (!torch || !scene.getObjectByName('MehdiArms') || !hands.left || !hands.right || !lens || !aim) {
+    throw new Error(`Arms model ${ARMS_URL} is missing a part`);
+  }
+  scene.traverse((o) => {
+    o.frustumCulled = false;
+    if ((o as Mesh).isMesh) {
+      o.onBeforeRender = narrow;
+      o.onAfterRender = restore;
+      withoutBeam((o as Mesh).material as Material);
+      // The game's tone mapping takes all the red and green out of dark cloth at
+      // night and leaves it pure blue. Put enough back for it to stay navy.
+      const cloth = (o as Mesh).material as MeshStandardMaterial;
+      // Kept aside: the loaded model is shared, and a restart must not tint it twice.
+      const base: Color = (cloth.userData.base ??= cloth.color.clone());
+      if (/^arm_(cloth|hem)/.test(cloth.name)) cloth.color.copy(base).multiply(CLOTH_TINT);
+    }
+  });
+
+  const mixer = new AnimationMixer(scene);
+  const actions = { left: {}, right: {} } as Record<Side, Record<ClipName, AnimationAction>>;
+  for (const name of Object.keys(CLIP_SECONDS) as ClipName[]) {
+    const clip = gltf.animations.find((a) => a.name === name);
+    if (!clip || Math.abs(clip.duration - CLIP_SECONDS[name]) > 0.02) {
+      throw new Error(`Arms model: animation ${name} is missing or has the wrong length`);
+    }
+    for (const side of ['left', 'right'] as const) {
+      const tracks = clip.tracks.filter((t) => t.name.split('.')[0].endsWith(SUFFIX[side]));
+      const action = mixer.clipAction(new AnimationClip(`${name}.${side}`, clip.duration, tracks));
+      action.play().setEffectiveWeight(0);
+      actions[side][name] = action;
+    }
+  }
+  // The loaded model is shared and outlives this view: a restart must not stack a second glow.
+  lens.clear();
+  const glow = lensGlow();
+  lens.add(glow);
+  return { scene, torch, lens, aim, glow, hands: hands as Record<Side, NonNullable<typeof torch>>, mixer, actions };
+}
+
+export default function ArmsView() {
+  const gltf = useLoader(GLTFLoader, ARMS_URL);
+  const model = useMemo(() => prepare(gltf), [gltf]);
+  const animator = useMemo(createArmsAnimator, []);
+  const gait = useMemo(createGait, []);
+  const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
+  const sway = useMemo(createSway, []);
+  const below = useMemo(() => new Vector3(), []);
+  const held = useRef<Group>(null);
+  const give = useRef<Group>(null);
+  const lens = useRef<Group>(null);
+  /** For tests: what the beam is doing, and how far the arms strayed from the camera when drawn. */
+  const seen = useRef({ reach: 1, drift: 0 });
+  const shown = useRef<ArmsFrame | null>(null);
+  const eye = useRef<PerspectiveCamera | null>(null);
+
+  useEffect(
+    () =>
+      useGame.subscribe(({ action }, before) => {
+        if (action && action !== before.action) animator.play(armsActionFor(action));
+      }),
+    [animator],
+  );
+
+  // For tests and for trying the actions nothing in the game causes yet.
+  useEffect(() => {
+    if (!new URLSearchParams(location.search).has('debug')) return;
+    const mesh = model.scene.getObjectByProperty('isSkinnedMesh', true) as Mesh;
+    mesh.onBeforeRender = (renderer, _scene, camera) => {
+      narrow(renderer);
+      seen.current.drift = Math.max(seen.current.drift, held.current!.position.distanceTo(camera.position));
+    };
+    window.__arms = {
+      // Nothing in the game attacks or hurts yet: outside the dev server those two do nothing.
+      play: (action) =>
+        import.meta.env.DEV || (action !== 'attack' && action !== 'damage') ? animator.play(action) : false,
+      state: () => {
+        const projected = (at: Vector3) => {
+          const p = at.clone().project(eye.current!);
+          return [(p.x + 1) / 2, (1 - p.y) / 2] as [number, number];
+        };
+        const onScreen = (side: Side) => projected(model.hands[side].getWorldPosition(new Vector3()));
+        const top = (side: Side) => [...shown.current![side]].sort((a, b) => b.weight - a.weight)[0].clip;
+        const drift = seen.current.drift;
+        seen.current.drift = 0;
+        return {
+          visible: held.current!.visible,
+          torch: model.torch.visible,
+          left: top('left'),
+          right: top('right'),
+          hands: { left: onScreen('left'), right: onScreen('right') },
+          lens: projected(model.lens.getWorldPosition(new Vector3())),
+          beam: torchBeam.held
+            ? { from: projected(torchBeam.origin), at: projected(torchBeam.target), reach: seen.current.reach, origin: torchBeam.origin.toArray() }
+            : null,
+          drift,
+        };
+      },
+    };
+    return () => {
+      mesh.onBeforeRender = narrow;
+      delete window.__arms;
+    };
+  }, [animator, model]);
+
+  useEffect(() => () => void (torchBeam.held = false), []);
+
+  useFrame(({ camera }, delta) => {
+    const { phase } = useApp.getState();
+    const { story, dialogue } = useGame.getState();
+    const playing = phase === 'playing';
+    const dt = playing ? Math.min(delta, MAX_FRAME) : 0;
+    eye.current = camera as PerspectiveCamera;
+
+    // Not during the title cards and narration, the ending, or before play begins.
+    held.current!.visible =
+      !inIntro(dialogue) && !story.escaped && (playing || phase === 'paused' || phase === 'journal');
+
+    if (dt > 0 || !shown.current) {
+      const grounded = body.y === 0;
+      const stride = gait.update(body.x, body.z, dt, grounded);
+      shown.current = animator.update(
+        {
+          moving: stride.moving && !still.matches,
+          running: stride.running,
+          phase: stride.phase,
+          footfall: stride.footfall,
+          grounded,
+          crouched: body.crouch > 0.5,
+          torchOn: story.items.includes('flashlight') && story.flashlightOn,
+        },
+        dt,
+      );
+      for (const side of ['left', 'right'] as const) {
+        for (const action of Object.values(model.actions[side])) action.weight = 0;
+        for (const { clip, time, weight } of shown.current[side]) {
+          const action = model.actions[side][clip];
+          action.weight = weight;
+          // The very end would wrap round to the start.
+          action.time = Math.min(time, CLIP_SECONDS[clip] - 1e-3);
+        }
+      }
+      model.mixer.update(0);
+      model.torch.visible = shown.current.torch;
+    }
+
+    held.current!.position.copy(camera.position);
+    held.current!.quaternion.copy(camera.quaternion);
+    const given = sway.update({ yaw: body.yaw, pitch: body.pitch, vy: body.vy, grounded: body.y === 0 }, still.matches ? 0 : dt);
+    give.current!.rotation.set(given.pitch, given.yaw, 0, 'YXZ');
+    give.current!.position.y = given.lift * SCALE;
+    const widen = Math.tan(((camera as PerspectiveCamera).fov * Math.PI) / 360) / Math.tan((ARMS_FOV * Math.PI) / 360);
+    lens.current!.scale.set(widen * SCALE, widen * SCALE, SCALE);
+
+    torchBeam.held = held.current!.visible && model.torch.visible && story.flashlightOn;
+    model.glow.visible = torchBeam.held;
+    if (!torchBeam.held) return;
+    held.current!.updateMatrixWorld(true);
+    // Where the lens and the torch's line are, seen from the eye at real size.
+    const from = held.current!.worldToLocal(model.lens.getWorldPosition(torchBeam.origin)).divideScalar(SCALE);
+    const along = held.current!.worldToLocal(model.aim.getWorldPosition(torchBeam.target)).divideScalar(SCALE);
+    along.sub(from).normalize();
+    const swing = still.matches ? 0 : BEAM_SWING * BEAM_AT;
+    const off = (v: number) => Math.min(BEAM_MOST, Math.max(-BEAM_MOST, v * swing));
+    torchBeam.target.set(off(along.x - TORCH_REST.x), off(along.y - TORCH_REST.y), -BEAM_AT);
+    held.current!.localToWorld(torchBeam.target);
+    held.current!.localToWorld(torchBeam.origin);
+
+    const walls = wallsFor({ churchOpen: story.churchOpen, escaped: story.escaped });
+    seen.current.reach = reachOf(camera.position, torchBeam.origin, walls);
+    // Drawn back towards where the light is without the arms, just below the eye.
+    below.copy(camera.position).y -= 0.15;
+    torchBeam.origin.sub(below).multiplyScalar(seen.current.reach).add(below);
+  }, -1);
+
+  return (
+    <group ref={held} visible={false}>
+      <group ref={give}>
+        <group ref={lens}>
+          <primitive object={model.scene} />
+        </group>
+      </group>
+    </group>
+  );
+}

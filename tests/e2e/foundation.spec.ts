@@ -17,6 +17,9 @@ async function enter(page: Page, button: string) {
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: button }).click();
   await page.waitForFunction(() => window.__game?.getState().phase === 'playing');
+  if (button === 'Tap to begin') await page.getByRole('button', { name: 'Skip' }).tap();
+  else await page.keyboard.press('Space');
+  await expect(page.locator('.objective')).toBeVisible();
 }
 
 test.describe('desktop', () => {
@@ -110,3 +113,14 @@ test.describe('touch, portrait 390x844', () => {
     expect(problems).toEqual([]);
   });
 });
+
+test('explains what to do when the browser has no WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'New Game' }).click();
+  await expect(page.getByRole('alert')).toContainText('WebGL');
+  await expect(page.getByRole('alert')).toContainText('hardware acceleration');
+});
+

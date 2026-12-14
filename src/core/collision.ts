@@ -79,3 +79,38 @@ export function moveWithCollision(
   }
   return p;
 }
+
+type Box = Extract<Collider, { kind: 'box' }>;
+
+const toBox = (p: Vec2, c: Box): Vec2 => {
+  const cos = Math.cos(c.rotation);
+  const sin = Math.sin(c.rotation);
+  const dx = p.x - c.x;
+  const dz = p.z - c.z;
+  return { x: dx * cos - dz * sin, z: dx * sin + dz * cos };
+};
+
+export function inBox(p: Vec2, c: Box) {
+  const l = toBox(p, c);
+  return Math.abs(l.x) <= c.width / 2 && Math.abs(l.z) <= c.depth / 2;
+}
+
+/** Whether the straight line from `a` to `b` crosses the box: walls block reach and sight. */
+export function segmentHitsBox(a: Vec2, b: Vec2, c: Box) {
+  const from = toBox(a, c);
+  const to = toBox(b, c);
+  let enter = 0;
+  let exit = 1;
+  for (const [start, end, half] of [[from.x, to.x, c.width / 2], [from.z, to.z, c.depth / 2]]) {
+    const delta = end - start;
+    if (delta === 0) {
+      if (Math.abs(start) > half) return false;
+      continue;
+    }
+    const near = (-half - start) / delta;
+    const far = (half - start) / delta;
+    enter = Math.max(enter, Math.min(near, far));
+    exit = Math.min(exit, Math.max(near, far));
+  }
+  return enter <= exit;
+}

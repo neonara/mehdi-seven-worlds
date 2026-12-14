@@ -1,0 +1,446 @@
+import { describe, expect, it } from 'vitest';
+import type { Bounds, Collider, Vec2 } from '../../src/core/collision';
+import { isClear } from '../../src/core/navgrid';
+import { createNavigator } from '../../src/core/navigator';
+import { collidersFor, wallsFor } from '../../src/levels/level01/level01.colliders';
+import { BOUNDS, BUILDINGS, SPAWN } from '../../src/levels/level01/level01.config';
+import { toWorld } from '../../src/levels/level01/structures';
+import {
+  createWatcher,
+  updateWatcher,
+  type HidingSpot,
+  type Watcher,
+  type WatcherEvent,
+  type WatcherInput,
+  type World,
+} from '../../src/levels/level01/watcher/brain';
+import { COVER, WAYPOINTS } from '../../src/levels/level01/watcher/posts';
+import { canHear, footstepNoise, yawTowards, type Box, type PlayerSense } from '../../src/levels/level01/watcher/senses';
+import { NOISE, WATCHER } from '../../src/levels/level01/watcher/watcher.config';
+
+const FIELD: Bounds = { minX: -40, maxX: 40, minZ: -40, maxZ: 40 };
+const wall = (x: number, z: number, width: number, depth: number): Box => ({
+  kind: 'box',
+  x,
+  z,
+  width,
+  depth,
+  rotation: 0,
+});
+
+/** An open field with whatever a test puts in it. */
+function field(walls: Box[] = [], cover: Box[] = [], hiding: HidingSpot[] = []): World {
+  const colliders: Collider[] = [...walls, ...cover];
+  return {
+    navigator: createNavigator({ bounds: FIELD, radius: WATCHER.radius, waypoints: [], colliders }),
+    colliders,
+    bounds: FIELD,
+    lines: { walls, cover },
+    hiding,
+  };
+}
+
+function village(churchOpen = true): World {
+  const doors = { churchOpen, escaped: false };
+  const colliders = collidersFor(doors);
+  return {
+    navigator: createNavigator({ bounds: BOUNDS, radius: WATCHER.radius, waypoints: WAYPOINTS, colliders }),
+    colliders,
+    bounds: BOUNDS,
+    lines: { walls: wallsFor(doors), cover: COVER },
+    hiding: [],
+  };
+}
+
+const player = (over: Partial<PlayerSense> = {}): PlayerSense => ({
+  x: 0,
+  z: 0,
+  yaw: 0,
+  crouching: false,
+  sprinting: false,
+  flashlightOn: false,
+  flare: false,
+  hiddenIn: null,
+  ...over,
+});
+
+/** A hunting Watcher standing at `at`, looking at `towards`. */
+function hunter(at: Vec2, towards: Vec2, seed = 1): Watcher {
+  const w = createWatcher(seed);
+  Object.assign(w, { ...at, yaw: yawTowards(at, towards), present: true, stage: 'hunting', state: 'idle' });
+  return w;
+}
+
+interface Run {
+  events: WatcherEvent[];
+  states: Set<string>;
+}
+
+function run(
+  w: Watcher,
+  world: World,
+  seconds: number,
+  input: (t: number) => Partial<WatcherInput> & { player: PlayerSense },
+  fps = 60,
+  until?: (w: Watcher, events: WatcherEvent[]) => boolean,
+): Run {
+  const out: Run = { events: [], states: new Set() };
+  for (let i = 0; i < seconds * fps; i++) {
+    out.events.push(...updateWatcher(w, { stage: 'hunting', ...input(i / fps) }, world, 1 / fps));
+    out.states.add(w.state);
+    if (until?.(w, out.events)) break;
+  }
+  return out;
+}
+
+const gap = (a: Vec2, b: Vec2) => Math.hypot(a.x - b.x, a.z - b.z);
+const has = (events: WatcherEvent[], e: WatcherEvent) => events.includes(e);
+
+describe('sight', () => {
+  it('notices, then chases, then strikes from arm’s length', () => {
+    const p = player({ z: -8 });
+    const w = hunter({ x: 0, z: 0 }, p);
+    const out = run(w, field(), 10, () => ({ player: p }), 60, (_, e) => has(e, 'hit'));
+    expect(out.events.filter((e) => e === 'noticed' || e === 'spotted' || e === 'windup')).toEqual([
+      'noticed',
+      'spotted',
+      'windup',
+    ]);
+    expect(out.states).toContain('alert');
+    expect(gap(w, p)).toBeLessThanOrEqual(WATCHER.attack.reach);
+  });
+
+  it('warns before it commits', () => {
+    const p = player({ z: -10 });
+    const w = hunter({ x: 0, z: 0 }, p);
+    let alerted = 0;
+    let chased = 0;
+    for (let i = 0; i < 600 && !chased; i++) {
+      const e = updateWatcher(w, { stage: 'hunting', player: p }, field(), 1 / 60);
+      if (has(e, 'noticed')) alerted = i / 60;
+      if (has(e, 'spotted')) chased = i / 60;
+    }
+    expect(chased - alerted).toBeGreaterThan(0.5);
+  });
+
+  it('does not see through a wall', () => {
+    const p = player({ z: -8 });
+    const w = hunter({ x: 0, z: 0 }, p);
+    const out = run(w, field([wall(0, -4, 30, 0.4)]), 1.9, () => ({ player: p }));
+    expect(out.events).toEqual([]);
+    expect(w.lastKnown).toBeNull();
+  });
+
+  it('does not see behind itself, or beyond its range', () => {
+    for (const p of [player({ z: 6 }), player({ z: -20 })]) {
+      const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+      expect(run(w, field(), 1.9, () => ({ player: p })).events).toEqual([]);
+    }
+  });
+
+  it('loses a crouched player behind cover', () => {
+    const crate = [wall(0, -5, 1.5, 0.5)];
+    const seen = (crouching: boolean) =>
+      run(hunter({ x: 0, z: 0 }, { x: 0, z: -1 }), field([], crate), 1.9, () => ({
+        player: player({ z: -7, crouching }),
+      })).events.length > 0;
+    expect(seen(false)).toBe(true);
+    expect(seen(true)).toBe(false);
+  });
+
+  it('sees further when the flashlight is on', () => {
+    const at = (flashlightOn: boolean) =>
+      run(hunter({ x: 0, z: 0 }, { x: 0, z: -1 }), field(), 1.9, () => ({
+        player: player({ z: -16, yaw: 0, flashlightOn }),
+      })).events.length > 0;
+    expect(at(false)).toBe(false);
+    expect(at(true)).toBe(true);
+  });
+});
+
+describe('hearing and light', () => {
+  it('carries less far through a wall', () => {
+    const noise = { x: 0, z: -5, radius: NOISE.step };
+    expect(canHear({ x: 0, z: 0 }, noise, [])).toBe(true);
+    expect(canHear({ x: 0, z: 0 }, noise, [wall(0, -2, 4, 0.4)])).toBe(false);
+  });
+
+  it('matches the sound to the way the player moves', () => {
+    const radius = (over: Partial<PlayerSense>, speed: number) => footstepNoise(player(over), speed)?.radius ?? 0;
+    expect(radius({ crouching: true }, 1.6)).toBe(NOISE.crouchStep);
+    expect(radius({}, 3.2)).toBe(NOISE.step);
+    expect(radius({ sprinting: true }, 5.4)).toBe(NOISE.sprintStep);
+    expect(radius({}, 0)).toBe(0);
+    expect(radius({ hiddenIn: 'wardrobe' }, 3)).toBe(0);
+  });
+
+  it('walks over to look at a noise behind it, then searches and goes back', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    const p = player({ x: 30, z: 30 });
+    const thrown = { x: 0, z: 10, radius: NOISE.thrown };
+    const out = run(w, field(), 40, (t) => ({ player: p, noises: t === 0 ? [thrown] : [] }), 60, (w) => w.state === 'patrol');
+    expect([...out.states]).toEqual(['investigate', 'search', 'return', 'patrol']);
+    expect(out.events).toEqual(['noticed', 'lost']);
+  });
+
+  it('ignores a noise too far away', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    const out = run(w, field(), 1, (t) => ({
+      player: player({ x: 30, z: 30 }),
+      noises: t === 0 ? [{ x: 0, z: 20, radius: NOISE.thrown }] : [],
+    }));
+    expect(out.events).toEqual([]);
+  });
+
+  it('reacts to being lit up from behind', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    // The player stands behind it, facing -Z, straight at its back.
+    const p = player({ z: 8, flashlightOn: true });
+    const out = run(w, field(), 3, () => ({ player: p }), 60, (_, e) => has(e, 'noticed'));
+    expect(out.events).toEqual(['noticed']);
+  });
+});
+
+describe('defence', () => {
+  /** Six metres in front of it, facing it, flare held. */
+  const flaring = (over: Partial<PlayerSense> = {}) =>
+    player({ z: -6, yaw: Math.PI, flashlightOn: true, flare: true, ...over });
+  const near = () => ({ w: hunter({ x: 0, z: 0 }, { x: 0, z: -1 }), p: flaring() });
+
+  it('is stunned by a held flare, once per cooldown', () => {
+    const { w, p } = near();
+    const out = run(w, field(), 2, () => ({ player: p }), 60, (_, e) => has(e, 'stunned'));
+    expect(out.events).toContain('stunned');
+    expect(w.time).toBe(0);
+    const after = run(w, field(), 2.9, () => ({ player: player({ z: -6 }) }));
+    expect([...after.states]).toEqual(['stunned']);
+    expect(w.flareReady).toBeGreaterThan(20);
+    expect(run(w, field(), 6, () => ({ player: p })).events).not.toContain('stunned');
+  });
+
+  it('needs the flare held, on target, in range and unobstructed', () => {
+    // It faces away, so it does not close in before the charge is judged.
+    const stunned = (p: PlayerSense, seconds = 2, world = field()) =>
+      has(run(hunter({ x: 0, z: 0 }, { x: 0, z: 1 }), world, seconds, () => ({ player: p })).events, 'stunned');
+    expect(stunned(flaring())).toBe(true);
+    expect(stunned(flaring(), 0.75)).toBe(false);
+    expect(stunned(flaring({ z: -12 }))).toBe(false);
+    expect(stunned(flaring({ flashlightOn: false }))).toBe(false);
+    expect(stunned(flaring({ yaw: 0 }))).toBe(false);
+    expect(stunned(flaring(), 2, field([wall(0, -3, 10, 0.4)]))).toBe(false);
+  });
+
+  it('staggers from a push only at close range, and cannot be chained', () => {
+    const push = (z: number) => {
+      const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+      const out = run(w, field(), 0.1, (t) => ({ player: player({ z }), stimuli: t === 0 ? [{ kind: 'push' }] : [] }));
+      return { w, stunned: has(out.events, 'stunned') };
+    };
+    expect(push(-3).stunned).toBe(false);
+    const hit = push(-1.5);
+    expect(hit.stunned).toBe(true);
+    const again = run(hit.w, field(), 3, () => ({ player: player({ z: -1.5 }), stimuli: [{ kind: 'melee' }] }));
+    expect(again.events.filter((e) => e === 'stunned')).toEqual([]);
+  });
+
+  it('staggers from a melee hit and flinches from a thrown object', () => {
+    for (const stimulus of [{ kind: 'melee' }, { kind: 'thrown', from: { x: 0, z: -8 } }] as const) {
+      const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+      const out = run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [stimulus] : [] }));
+      expect(out.events).toEqual(['stunned']);
+    }
+  });
+});
+
+describe('escape and hiding', () => {
+  /** Lets it spot the player at `z`, then returns. */
+  function spotted(world: World, z = -8, seed = 1) {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 }, seed);
+    run(w, world, 5, () => ({ player: player({ z }) }), 60, (w) => w.state === 'chase');
+    expect(w.state).toBe('chase');
+    return w;
+  }
+
+  it('gives up and returns to patrol once the player is gone', () => {
+    const world = field();
+    const w = spotted(world);
+    const gone = player({ x: 35, z: 35 });
+    const out = run(w, world, 60, () => ({ player: gone }), 60, (w) => w.state === 'patrol');
+    expect([...out.states]).toEqual(['chase', 'search', 'return', 'patrol']);
+    expect(out.events).not.toContain('hit');
+  });
+
+  it('pulls you out if it watched you get in', () => {
+    const spot = { id: 'wardrobe', x: 0, z: -9 };
+    const world = field([], [], [spot]);
+    const w = spotted(world);
+    const out = run(
+      w,
+      world,
+      15,
+      () => ({ player: player({ z: -9.6, hiddenIn: 'wardrobe' }) }),
+      60,
+      (_, e) => has(e, 'hit'),
+    );
+    expect(out.events).toEqual(['found-hiding', 'windup', 'hit']);
+  });
+
+  it('checks at most one hiding place a search, and only finds you in the one it checks', () => {
+    const spots = [
+      { id: 'a', x: 2, z: -12 },
+      { id: 'b', x: -2, z: -12 },
+    ];
+    let checked = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const world = field([], [], spots);
+      const w = spotted(world, -8, seed);
+      // Out of sight first, then into hiding where it could not watch.
+      run(w, world, 1, () => ({ player: player({ z: 30 }) }));
+      const out = run(w, world, 60, () => ({ player: player({ z: -20, hiddenIn: 'b' }) }), 60, (w) => w.state === 'patrol');
+      const looks = out.events.filter((e) => e === 'check-hiding').length;
+      expect(looks).toBeLessThanOrEqual(1);
+      if (has(out.events, 'found-hiding')) expect(looks).toBe(1);
+      checked += looks;
+    }
+    // Sometimes, not always.
+    expect(checked).toBeGreaterThan(0);
+    expect(checked).toBeLessThan(30);
+  });
+});
+
+describe('story stages', () => {
+  const p = () => player({ x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw });
+  const step = (w: Watcher, world: World, stage: WatcherInput['stage'], who = p()) =>
+    updateWatcher(w, { stage, player: who }, world, 1 / 60);
+
+  it('is nowhere before the first component', () => {
+    const w = createWatcher();
+    const world = village();
+    for (let i = 0; i < 600; i++) step(w, world, 'absent');
+    expect(w.present).toBe(false);
+  });
+
+  it('shows itself once after the first component, harmlessly', () => {
+    const w = createWatcher();
+    const world = village();
+    const who = player({ x: -8, z: 2, yaw: Math.PI / 2 });
+    const events: WatcherEvent[] = [];
+    let appeared = false;
+    for (let i = 0; i < 60 * 90; i++) {
+      events.push(...step(w, world, 'glimpse', who));
+      appeared ||= w.present;
+    }
+    expect(appeared).toBe(true);
+    expect(w.present).toBe(false);
+    expect(w.glimpsed).toBe(true);
+    expect(events).toEqual([]);
+  });
+
+  it('enters the hunt far away and out of view', () => {
+    const w = createWatcher();
+    const world = village();
+    const who = player({ x: -10, z: 0, yaw: 0 });
+    step(w, world, 'hunting', who);
+    expect(w.present).toBe(true);
+    expect(gap(w, who)).toBeGreaterThanOrEqual(WATCHER.spawnDistance - 0.1);
+  });
+
+  it('retreats from the bell without attacking, and is gone', () => {
+    const world = field();
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    const who = player({ z: -1.2 });
+    const events: WatcherEvent[] = [];
+    for (let i = 0; i < 60 * 60 && w.present; i++) events.push(...step(w, world, 'repelled', who));
+    expect(events).toEqual(['retreating', 'gone']);
+  });
+
+  it('only watches at the farewell', () => {
+    const world = village();
+    const w = createWatcher();
+    const who = p();
+    for (let i = 0; i < 600; i++) expect(step(w, world, 'farewell', who)).toEqual([]);
+    expect(w.present).toBe(true);
+    expect(gap(w, who)).toBeGreaterThanOrEqual(WATCHER.spawnDistance);
+    expect(w.state).toBe('idle');
+  });
+});
+
+describe('fairness', () => {
+  const church = BUILDINGS.find((b) => b.id === 'church')!;
+
+  /** A player who wanders between buildings, so that it chases, loses and searches. */
+  const wanderer = (t: number) => {
+    const stops = [SPAWN, { x: -8, z: 2 }, { x: 10, z: 8 }, { x: 24, z: 6 }, { x: 4, z: -8 }, { x: -18, z: -3 }];
+    const i = Math.floor(t / 12) % stops.length;
+    const [a, b] = [stops[i], stops[(i + 1) % stops.length]];
+    const k = (t % 12) / 12;
+    const at = { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+    return player({ ...at, yaw: yawTowards(at, b), flashlightOn: Math.floor(t / 7) % 2 === 0 });
+  };
+
+  it('never teleports and never walks into anything', () => {
+    const world = village();
+    const w = createWatcher(3);
+    let before: Vec2 | null = null;
+    let longest = 0;
+    let overlaps = 0;
+    for (let i = 0; i < 60 * 240; i++) {
+      const who = wanderer(i / 60);
+      const noise = i % 30 === 0 ? [footstepNoise(who, 3)!] : [];
+      updateWatcher(w, { stage: 'hunting', player: who, noises: noise }, world, 1 / 60);
+      if (!w.present) continue;
+      if (before) longest = Math.max(longest, gap(before, w));
+      if (!isClear(w, w, WATCHER.radius - 0.01, world.colliders, world.bounds)) overlaps++;
+      before = { x: w.x, z: w.z };
+    }
+    expect(longest).toBeLessThanOrEqual(WATCHER.speed.chase / 60 + 1e-6);
+    expect(overlaps).toBe(0);
+  });
+
+  it('behaves the same wherever an unseen, silent player happens to be', () => {
+    const trail = (who: PlayerSense) => {
+      const world = village();
+      const w = hunter({ x: -19, z: 2 }, { x: -8, z: 1 });
+      const out: string[] = [];
+      for (let i = 0; i < 60 * 20; i++) {
+        updateWatcher(w, { stage: 'hunting', player: who }, world, 1 / 60);
+        out.push(`${w.state} ${w.x.toFixed(4)} ${w.z.toFixed(4)}`);
+      }
+      return out;
+    };
+    const here = toWorld(church, 0, 4);
+    const there = toWorld(BUILDINGS.find((b) => b.id === 'house-b')!, 0, 0);
+    expect(trail(player(here))).toEqual(trail(player(there)));
+  });
+
+  it('follows the player into the church through its door, and only when it is open', () => {
+    const who = player(toWorld(church, 0, 5.5));
+    const chase = (open: boolean) => {
+      const world = village(open);
+      const start = toWorld(church, -6, church.depth / 2 + 5);
+      const w = hunter(start, who);
+      Object.assign(w, { state: 'chase', awareness: 1, lastKnown: { x: who.x, z: who.z } });
+      const out = run(w, world, 8, () => ({ player: who }), 60, (_, e) => has(e, 'hit'));
+      return has(out.events, 'hit');
+    };
+    expect(chase(true)).toBe(true);
+    expect(chase(false)).toBe(false);
+  });
+
+  it('does the same at 30, 60 and 144 frames a second', () => {
+    const at = (fps: number) => {
+      const world = village();
+      const w = hunter({ x: -19, z: 2 }, { x: -8, z: 1 }, 5);
+      const out = run(w, world, 30, (t) => ({ player: wanderer(t) }), fps);
+      return { x: w.x, z: w.z, state: w.state, events: out.events };
+    };
+    const base = at(60);
+    expect(base.events.length).toBeGreaterThan(0);
+    for (const fps of [30, 144]) {
+      const other = at(fps);
+      expect(other.events).toEqual(base.events);
+      expect(other.state).toBe(base.state);
+      expect(gap(other, base)).toBeLessThan(0.6);
+    }
+  });
+});

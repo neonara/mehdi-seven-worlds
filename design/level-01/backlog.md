@@ -15,13 +15,13 @@ Status: ☐ open, ☑ done. "Needs" lists the story that must land first.
 - ☑ 1.6 Browser tests
 
 ## M2 — Environment (needs M1; final art needs the model-source decision)
-- ☐ 2.1 Asset registry with GLB loading, missing-asset report, disposal
-- ☐ 2.2 Ground and wall PBR texture set
-- ☐ 2.3 Modular building kit: walls, roofs, doors, windows (needs 2.2)
-- ☐ 2.4 House A, House B, garage with interiors (needs 2.3)
-- ☐ 2.5 Church exterior and nave (needs 2.3)
-- ☐ 2.6 Fountain, gate, car, lamps, forest, props
-- ☐ 2.7 Rain, puddles, fog tuning, quality levels
+- ☑ 2.1 Asset registry; textures and GLBs load, missing files fail tests and the loader
+- ☑ 2.2 Ground and wall PBR texture set
+- ☑ 2.3 Modular building kit: walls, roofs, doors, windows
+- ☑ 2.4 House A, House B, garage with interiors (structure; furniture in 2.6)
+- ☑ 2.5 Church exterior and nave (pews and dressing in 2.6)
+- ☐ 2.6 Car (lamps, forest, props, rear gate, fountain and west gate done; truck awaiting approval)
+- ☐ 2.7 Puddles (rain, splashes, mist, fog and quality levels done)
 
 ## M3 — Interaction (needs 2.4)
 - ☐ 3.1 Interaction query and prompt (keyboard and touch)

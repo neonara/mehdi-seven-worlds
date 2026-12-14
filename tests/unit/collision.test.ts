@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moveWithCollision, type Collider } from '../../src/core/collision';
-import { BOUNDS, BUILDINGS, COLLIDERS, SPAWN } from '../../src/levels/level01/level01.config';
+import { COLLIDERS } from '../../src/levels/level01/level01.colliders';
+import { BOUNDS, BUILDINGS, SPAWN } from '../../src/levels/level01/level01.config';
 
 const open = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
 const wall: Collider = { kind: 'box', x: 0, z: 0, width: 4, depth: 1, rotation: 0 };

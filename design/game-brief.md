@@ -35,4 +35,4 @@ Details: [level-01/backlog.md](level-01/backlog.md).
 ## Open decisions
 
 - Source of 3D models (paid image-to-3D, free CC0 + procedural, or hand-supplied). Blocks final art, not code.
-- Delivery date (the birthday). Decides how far art and polish can go.
+- ~~Delivery date~~ Decided: the birthday is 2026-12-17. Plan in `docs/level-1-story-audit.md`.

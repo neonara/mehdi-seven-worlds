@@ -26,13 +26,17 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
 import { CLIP_SECONDS, createArmsAnimator, PIPE_CLIP_SECONDS, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
-import { ARMS_URL, PIPE_ENABLED } from '../../player/arms/preview';
+import { ARMS_URL, PIPE_ENABLED, SLOTS_ENABLED } from '../../player/arms/preview';
 import { body } from '../../player/body';
+import { useVitals } from '../../player/vitals';
 import { createGait } from '../../player/gait';
 import { createSway } from '../../player/arms/sway';
 import { armsActionFor } from './armsActions';
 import { wallsFor } from './level01.colliders';
+import { holstered } from '../../core/combat/loadout';
+import { useLoadout } from './loadout';
 import { pipe, useSwing } from './melee';
+import { kick } from '../../player/kick';
 import { fx } from './director/live';
 import { inIntro, useGame } from './story/store';
 import { closeReach, reachOf, torchBeam } from './torchBeam';
@@ -178,6 +182,18 @@ export default function ArmsView() {
     [animator],
   );
 
+  // A blow taken throws the arms up: the damage clip, over whatever they were doing.
+  useEffect(
+    () =>
+      useVitals.subscribe(({ hits }, before) => {
+        if (hits > before.hits) animator.play('damage');
+      }),
+    [animator],
+  );
+
+  // A new weapon coming up from the holster: the same raise as taking it for the first time.
+  useEffect(() => useLoadout.subscribe(({ drew }, before) => drew !== before.drew && animator.play('pipe-pickup')), [animator]);
+
   useEffect(
     () =>
       useGame.subscribe(({ story, run }, before) => {
@@ -196,9 +212,8 @@ export default function ArmsView() {
       seen.current.drift = Math.max(seen.current.drift, held.current!.position.distanceTo(camera.position));
     };
     window.__arms = {
-      // Nothing in the game attacks or hurts yet: outside the dev server those two do nothing.
-      play: (action) =>
-        import.meta.env.DEV || (action !== 'attack' && action !== 'damage') ? animator.play(action) : false,
+      // Nothing in the game attacks bare-handed yet: outside the dev server that does nothing.
+      play: (action) => (import.meta.env.DEV || action !== 'attack' ? animator.play(action) : false),
       state: () => {
         const projected = (at: Vector3) => {
           const p = at.clone().project(eye.current!);
@@ -254,10 +269,10 @@ export default function ArmsView() {
           grounded,
           crouched: body.crouch > 0.5,
           torchOn: story.items.includes('flashlight') && story.flashlightOn,
-          pipe: PIPE_ENABLED && story.weapon,
+          pipe: PIPE_ENABLED && story.weapon && !(SLOTS_ENABLED && holstered(useLoadout.getState().l)),
         },
         // Where the pipe meets something the arms stop for an instant.
-        pipe.hitStop > 0 ? dt * 0.1 : dt,
+        (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),
       );
       for (const side of ['left', 'right'] as const) {
         for (const action of Object.values(model.actions[side])) action.weight = 0;

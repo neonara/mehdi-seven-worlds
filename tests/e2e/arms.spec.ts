@@ -338,8 +338,8 @@ test.describe('keyboard', () => {
     const pocketing = await during(page, () => page.keyboard.press('KeyE'));
     expect(clips(pocketing, 'left')).toContain('pickup');
 
-    // There is no combat, so there is nothing that attacks or takes a hit.
-    expect(await page.evaluate(() => [window.__arms!.play('attack'), window.__arms!.play('damage')])).toEqual([false, false]);
+    // Nothing attacks bare-handed. A hit taken does play the damage clip (see pipe.spec.ts for it in a fight).
+    expect(await page.evaluate(() => window.__arms!.play('attack'))).toBe(false);
     expect(problems).toEqual([]);
   });
 });

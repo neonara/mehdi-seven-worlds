@@ -15,7 +15,10 @@ export interface MeleeStep {
   melee: Melee;
   /** A swing that begins now. */
   started: SwingKind | null;
-  /** A swing that reaches its mark now. */
+  /**
+   * A swing that is at its mark, or within `MELEE.window` after it, and has not yet landed. The caller says
+   * whether it met something (`landBlow`); if not, it is asked again next frame until the window closes.
+   */
   contact: SwingKind | null;
 }
 
@@ -31,8 +34,8 @@ export function stepMelee(melee: Melee, dt: number, asked: SwingKind | null, pay
     swing = { ...swing, time: swing.time + dt };
     const { seconds, contact: mark } = MELEE[swing.kind];
     if (!swing.landed && swing.time >= mark) {
-      swing.landed = true;
-      contact = swing.kind;
+      if (swing.time <= mark + MELEE.window + 1e-9) contact = swing.kind;
+      else swing.landed = true;
     }
     if (asked && seconds - swing.time <= MELEE.buffer) queued = asked;
     if (swing.time >= seconds) swing = null;
@@ -46,6 +49,11 @@ export function stepMelee(melee: Melee, dt: number, asked: SwingKind | null, pay
     }
   }
   return { melee: { swing, queued }, started, contact };
+}
+
+/** The swing in hand has met something: it is not asked about again. */
+export function landBlow(melee: Melee): Melee {
+  return melee.swing ? { ...melee, swing: { ...melee.swing, landed: true } } : melee;
 }
 
 /**

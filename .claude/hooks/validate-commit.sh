@@ -474,17 +474,33 @@ WARNINGS=""
 # `[ -s "$TMP_DESIGN" ]` was false, the design-section scan emitted nothing, and
 # the hook exited 0: a check that could not run, reporting clean.
 #
-# So: try mktemp, then TMPDIR, then the repo own .git directory (writable by
-# definition -- `git diff --cached` has already succeeded against it), and PROVE
-# each candidate by writing to it. If none works, TMP_DESIGN stays empty and the
-# scan announces that it did not run instead of skipping in silence.
+# So: try mktemp, then TMPDIR, and PROVE each candidate by writing to it.
+# Project-local change (15 Dec 2026, user-approved): the old third fallback, a
+# file inside the repo's own .git directory, is gone, and so is any scratch location
+# inside the project tree. The hook never writes inside .git/ or the project. If no
+# safe scratch file can be made, it fails closed: exit 2 with a BLOCKED message.
 TMP_DESIGN=""
-for _cand in "$(mktemp 2>/dev/null)" "${TMPDIR:+$TMPDIR/ccgs-commit-$$}" \
-             "$(git rev-parse --git-dir 2>/dev/null)/ccgs-commit-$$"; do
-    [ -z "$_cand" ] && continue
-    if : > "$_cand" 2>/dev/null; then TMP_DESIGN="$_cand"; break; fi
-done
+_vc_root=$(pwd -P 2>/dev/null)
+_vc_td="${TMPDIR:-/tmp}"
+_vc_tdr=$(cd "$_vc_td" 2>/dev/null && pwd -P)
+# A scratch directory is usable only if it exists and lies outside the project root.
+# An empty root or directory fails the test, so an unknown location is never trusted.
+case "$_vc_tdr/" in
+    "$_vc_root"/*) ;;
+    *)
+        if [ -n "$_vc_root" ] && [ -n "$_vc_tdr" ]; then
+            for _cand in "$(mktemp 2>/dev/null)" "${TMPDIR:+$TMPDIR/ccgs-commit-$$}"; do
+                [ -z "$_cand" ] && continue
+                if { : > "$_cand"; } 2>/dev/null; then TMP_DESIGN="$_cand"; break; fi
+            done
+        fi
+        ;;
+esac
 trap '[ -n "$TMP_DESIGN" ] && rm -f "$TMP_DESIGN"' EXIT
+if [ -z "$TMP_DESIGN" ]; then
+    echo "BLOCKED: no safe scratch file could be created outside the project and .git/ (TMPDIR='${TMPDIR:-}', tried mktemp), so the commit checks cannot run. This hook never writes inside .git/ or the project. Fix TMPDIR or /tmp and retry." >&2
+    exit 2
+fi
 
 # ---------------------------------------------------------------------------
 # BLOCKING CHECK FIRST. Everything below this block is advisory:

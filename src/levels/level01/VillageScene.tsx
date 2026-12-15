@@ -23,6 +23,8 @@ const WatcherTrial =
     : null;
 /** On by default; `?noarms` leaves them out (player/arms/preview). */
 const ArmsView = ARMS_ENABLED ? lazy(() => import('./ArmsView')) : null;
+/** The sparks a blow throws: drawn only where a blow can land. */
+const ImpactSparks = WATCHER_ENABLED && PIPE_ENABLED ? lazy(() => import('./ImpactSparks')) : null;
 /** A prototype awaiting approval, only with `?pipe`. */
 const PipeControl = PIPE_ENABLED ? lazy(() => import('./PipeControl')) : null;
 /** Nour's photograph at the entrance (photograph.ts). */
@@ -53,6 +55,11 @@ export function VillageScene({ quality }: { quality: Quality }) {
       {PipeControl && (
         <Suspense fallback={null}>
           <PipeControl />
+        </Suspense>
+      )}
+      {ImpactSparks && (
+        <Suspense fallback={null}>
+          <ImpactSparks />
         </Suspense>
       )}
       {ArmsView && (

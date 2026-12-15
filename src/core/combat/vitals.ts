@@ -46,6 +46,12 @@ export function tickVitals(v: Vitals, dt: number, running: boolean): Vitals {
   return same ? v : next;
 }
 
+/**
+ * Whether stamina is the reason an effort of `cost` is refused: the player is alive but
+ * spent, or short of it. Not true for a dodge refused only by its cooldown.
+ */
+export const lacksStamina = (v: Vitals, cost: number): boolean => v.health > 0 && (v.exhausted || v.stamina < cost);
+
 /** Effort other than running and dodging. Null when there is not enough in hand. */
 export function spend(v: Vitals, cost: number): Vitals | null {
   if (v.health <= 0 || v.exhausted || v.stamina < cost) return null;

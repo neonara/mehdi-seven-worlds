@@ -27,6 +27,10 @@ const step = (volume: number): Mix => fx(volume, 'essential', { vary: 0.08, voic
 const later = (volume: number, extra: Partial<Mix> = {}): Mix => fx(volume, 'demand', { inGame: false, ...extra });
 const monster = (volume: number, extra: Partial<Mix> = {}): Mix =>
   later(volume, { spatial: { ref: 4, rolloff: 1.1, max: 60 }, vary: 0.1, voices: 1, ...extra });
+/** A fight sound the game now calls. It stays silent until the owner approves it (see approved.ts). */
+const fight = (volume: number, extra: Partial<Mix> = {}): Mix => fx(volume, 'demand', extra);
+const fightMonster = (volume: number, extra: Partial<Mix> = {}): Mix =>
+  fight(volume, { spatial: { ref: 4, rolloff: 1.1, max: 60 }, vary: 0.1, voices: 1, ...extra });
 
 export const MIX: Record<SoundId, Mix> = {
   'amb.rain': amb(0.55, 'essential'),
@@ -43,8 +47,8 @@ export const MIX: Record<SoundId, Mix> = {
   'player.land': fx(0.6, 'essential'),
   'player.breath': fx(0.4, 'early'),
   'player.heartbeat': later(0.6),
-  'player.hurt': later(0.8, { voices: 1, vary: 0.05 }),
-  'player.death': later(0.85, { voices: 1 }),
+  'player.hurt': fight(0.8, { voices: 1, vary: 0.05 }),
+  'player.death': fight(0.85, { voices: 1 }),
 
   'torch.on': fx(0.6, 'essential'),
   'torch.off': fx(0.6, 'essential'),
@@ -58,8 +62,8 @@ export const MIX: Record<SoundId, Mix> = {
   // No gate opens any more: the way on is the key fragment. Kept for a later world.
   'gate.open': later(0.85, { spatial: { ref: 4, rolloff: 1, max: 40 } }),
   'part.install': fx(0.75, 'early', { spatial: { ref: 2, rolloff: 1, max: 30 } }),
-  'action.swing': later(0.6, { vary: 0.08 }),
-  'action.impact': later(0.75, { vary: 0.08 }),
+  'action.swing': fight(0.6, { vary: 0.08 }),
+  'action.impact': fight(0.75, { vary: 0.08 }),
   'action.push': later(0.7, { vary: 0.08 }),
 
   'watcher.growl': monster(0.75),
@@ -67,10 +71,10 @@ export const MIX: Record<SoundId, Mix> = {
   'watcher.breath': monster(0.6),
   'watcher.investigate': monster(0.65),
   'watcher.chase': monster(0.85),
-  'watcher.attack': monster(0.9),
-  'watcher.stunned': monster(0.8),
-  'watcher.hit': monster(0.8),
-  'watcher.retreat': monster(0.85),
+  'watcher.attack': fightMonster(0.9),
+  'watcher.stunned': fightMonster(0.8),
+  'watcher.hit': fightMonster(0.8),
+  'watcher.retreat': fightMonster(0.85),
 
   'radio.static': fx(0.28, 'early', { spatial: { ref: 3, rolloff: 0.7, max: 40 } }),
   'radio.burst': fx(0.55, 'early', { spatial: { ref: 3, rolloff: 0.7, max: 40 } }),

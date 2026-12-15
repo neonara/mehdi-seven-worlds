@@ -6,14 +6,17 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
 import { MELEE } from '../../core/combat/config';
-import { inSwing, newMelee, stepMelee } from '../../core/combat/melee';
+import { inSwing, landBlow, newMelee, stepMelee } from '../../core/combat/melee';
 import { segmentHitsBox } from '../../core/collision';
 import { input } from '../../core/input';
-import { PIPE_FLOOR_URL } from '../../player/arms/preview';
+import { PIPE_FLOOR_URL, SLOTS_ENABLED } from '../../player/arms/preview';
 import { body } from '../../player/body';
 import { useVitals } from '../../player/vitals';
+import { combatEvents } from './combatEvents';
 import { AIM, REACH } from './interactables';
 import { wallsFor } from './level01.colliders';
+import { useLoadout } from './loadout';
+import { ready } from '../../core/combat/loadout';
 import { pipe, resetPipe, usePipeItem, useSwing } from './melee';
 import { PIPE_SPOT } from './pipeSpot';
 import { inIntro, useGame } from './story/store';
@@ -23,7 +26,13 @@ export default function PipeControl() {
   const lying = useLoader(GLTFLoader, PIPE_FLOOR_URL);
   const taken = useGame((s) => s.story.weapon);
   const run = useRef(-1);
-  useEffect(() => resetPipe, []);
+  useEffect(
+    () => () => {
+      resetPipe();
+      useLoadout.getState().reset();
+    },
+    [],
+  );
   useEffect(() => {
     // Seen from above with the torch on it, bare metal on the floor burns out to white.
     lying.scene.traverse((o) => {
@@ -52,6 +61,7 @@ export default function PipeControl() {
     if (now !== run.current) {
       run.current = now;
       resetPipe();
+      useLoadout.getState().reset();
     }
     if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return;
     if (!story.weapon) {
@@ -66,9 +76,18 @@ export default function PipeControl() {
     }
     const dt = Math.min(delta, MAX_FRAME);
     pipe.hitStop = Math.max(0, pipe.hitStop - dt);
-    const step = stepMelee(pipe.melee, dt, asked, (cost) => useVitals.getState().spend(cost));
+    // Nothing can be swung while one weapon is put away and the next brought up.
+    let allowed = asked;
+    if (SLOTS_ENABLED) {
+      useLoadout.getState().tick(dt);
+      if (!ready(useLoadout.getState().l)) allowed = null;
+    }
+    const step = stepMelee(pipe.melee, dt, allowed, (cost) => useVitals.getState().spend(cost));
     pipe.melee = step.melee;
-    if (step.started) useSwing.setState((s) => ({ count: s.count + 1, kind: step.started! }));
+    if (step.started) {
+      useSwing.setState((s) => ({ count: s.count + 1, kind: step.started! }));
+      combatEvents.emit({ kind: 'swing', heavy: step.started === 'heavy' });
+    }
     if (!step.contact || watcherBody.radius === 0) return;
     if (!inSwing(body, watcherBody, step.contact, watcherBody.radius)) return;
     // A blow it would not feel (stunned, guarded, pulling back) is no contact: nothing stops the arms.
@@ -76,6 +95,8 @@ export default function PipeControl() {
     // Not through a wall.
     const walls = wallsFor({ churchOpen: story.churchOpen });
     if (walls.some((wall) => segmentHitsBox(body, watcherBody, wall))) return;
+    // It met something: this swing lands once, and is not asked about again in its window.
+    pipe.melee = landBlow(pipe.melee);
     pipe.hits.push(step.contact);
     pipe.hitStop = MELEE.hitStop;
     // After the player has moved, before the arms and the Watcher take it in.

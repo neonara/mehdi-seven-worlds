@@ -5,7 +5,7 @@
 import type { Collider } from '../../../core/collision';
 import { createGait, RUNNING } from '../../../player/gait';
 import { watcherStage, type LineId, type StoryState } from '../story/story';
-import { createWatcher, updateWatcher, type Stimulus, type World } from './brain';
+import { createWatcher, updateWatcher, type BlowRecord, type Stimulus, type World } from './brain';
 import { angleTo, blocked, distance, footstepNoise, type Noise, type PlayerSense } from './senses';
 import { NOISE, WATCHER } from './watcher.config';
 
@@ -36,7 +36,11 @@ export type Happening =
   | { kind: 'escaped' }
   | { kind: 'strike'; id: string; damage: number }
   | { kind: 'dodged'; id: string }
-  | { kind: 'stunned'; id: string };
+  | { kind: 'stunned'; id: string }
+  /** A pipe blow reached it: what it did, for the view and the camera. */
+  | { kind: 'blow'; blow: BlowRecord }
+  /** Its Resolve ran out. */
+  | { kind: 'driven'; id: string };
 
 export function createEncounter(seed = 1) {
   return {
@@ -46,6 +50,7 @@ export function createEncounter(seed = 1) {
     grace: WATCHER.grace as number,
     swing: 0,
     stuns: 0,
+    drives: 0,
     dodgedSwing: false,
     sighted: false,
     unseenFor: 0,
@@ -94,9 +99,13 @@ export function stepEncounter(
   e.grace = Math.max(0, e.grace - dt);
   const stage = e.grace > 0 ? 'absent' : watcherStage(story);
   for (const event of updateWatcher(w, { player, stage, noises, stimuli }, world, dt)) {
-    // Only a stun scores, and a stun always drives it off; a stagger does not.
-    if (event === 'stunned') {
+    // A stagger does not score. Breaking a segment of its Resolve does, and driving it off scores more.
+    if (event === 'blow') {
+      out.push({ kind: 'blow', blow: { ...w.blow } });
+    } else if (event === 'stunned') {
       out.push({ kind: 'stunned', id: `watcher-${e.seed}-stun-${++e.stuns}` });
+    } else if (event === 'driven') {
+      out.push({ kind: 'driven', id: `watcher-${e.seed}-driven-${++e.drives}` });
     } else if (event === 'windup') {
       e.swing++;
       e.dodgedSwing = false;
@@ -140,10 +149,32 @@ export function stepEncounter(
   return out;
 }
 
-export type Threat = 'calm' | 'listening' | 'seen' | 'striking';
+export type Threat =
+  | 'calm'
+  | 'listening'
+  | 'seen'
+  | 'striking'
+  /** Reeling from a blow. */
+  | 'staggered'
+  /** Its strike missed: it is open to a counter. */
+  | 'recovering'
+  /** Out of Resolve (or shoved off): pulling back and out of the fight. */
+  | 'driven'
+  /** Back from a drive-off and not yet on to you. */
+  | 'returning';
 
-/** What the player is warned of. The game has no sound yet, so this is the only warning from behind. */
-export function threat(e: Encounter, player: { x: number; z: number; yaw: number }): { level: Threat; bearing: number } {
+/** Levels that show its Resolve: the ones in which a blow can matter. */
+export const SHOWS_RESOLVE: ReadonlySet<Threat> = new Set<Threat>(['seen', 'striking', 'staggered', 'recovering', 'driven', 'returning']);
+
+/**
+ * What the player is warned of. The game has no sound yet, so this is the only warning from behind,
+ * and the only account of what the last blow did: it stays up as long as the state it names.
+ * `resolve` is its Resolve from 0 to 1.
+ */
+export function threat(
+  e: Encounter,
+  player: { x: number; z: number; yaw: number },
+): { level: Threat; bearing: number; resolve: number } {
   const w = e.watcher;
   const dx = w.x - player.x;
   const dz = w.z - player.z;
@@ -154,9 +185,14 @@ export function threat(e: Encounter, player: { x: number; z: number; yaw: number
   );
   let level: Threat = 'calm';
   if (w.present && w.stage === 'hunting') {
-    if (w.state === 'attack' && !w.struck) level = 'striking';
+    const near = distance(w, player) <= 20;
+    if (w.state === 'withdraw') level = near ? 'driven' : 'calm';
+    else if (w.state === 'stunned') level = 'staggered';
+    else if (w.state === 'attack' && !w.struck) level = 'striking';
+    else if (w.open > 0) level = 'recovering';
+    else if (w.returning && (w.state === 'return' || w.state === 'patrol')) level = near ? 'returning' : 'calm';
     else if (w.state === 'chase' || w.state === 'attack') level = 'seen';
-    else if (['alert', 'investigate', 'search'].includes(w.state) && distance(w, player) <= 20) level = 'listening';
+    else if (['alert', 'investigate', 'search'].includes(w.state) && near) level = 'listening';
   }
-  return { level, bearing };
+  return { level, bearing, resolve: w.resolve / WATCHER.resolve.max };
 }

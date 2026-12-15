@@ -45,7 +45,7 @@ export type WatcherState =
 /** Things the player does to it. Range is checked here, not by the caller. */
 export type Stimulus =
   | { kind: 'push' }
-  | { kind: 'melee'; stun?: number; heavy?: boolean }
+  | { kind: 'melee'; heavy?: boolean }
   | { kind: 'thrown'; from: Vec2 };
 
 export type WatcherEvent =
@@ -56,12 +56,29 @@ export type WatcherEvent =
   | 'hit'
   | 'missed'
   | 'stunned'
-  /** A light blow: it reels for a moment and comes straight back. */
+  /** A pipe blow that reached it: see `Watcher.blow` for what it did. */
+  | 'blow'
+  /** A blow that reels it for a moment, after which it comes straight back. */
   | 'staggered'
+  /** Its Resolve ran out: it is driven off. */
+  | 'driven'
   | 'check-hiding'
   | 'found-hiding'
   | 'retreating'
   | 'gone';
+
+/** What a pipe blow did to it, for the view and the HUD. `dx`, `dz` point away from you. */
+export interface BlowRecord {
+  n: number;
+  kind: 'flinch' | 'stagger' | 'break' | 'finish';
+  heavy: boolean;
+  /** It landed in the opening after a missed strike. */
+  counter: boolean;
+  /** Resolve it took. */
+  damage: number;
+  dx: number;
+  dz: number;
+}
 
 export interface HidingSpot {
   id: string;
@@ -118,8 +135,22 @@ export interface Watcher {
   stunFor: number;
   /** The stun under way is only a stagger, after which it carries on. */
   staggered: boolean;
-  /** Seconds left in which a second light blow drives it off. */
-  followUp: number;
+  /** Its health. It is never killed in World 1: at 0 it is driven off, and it comes back at `resolve.returnTo`. */
+  resolve: number;
+  /** Seconds left in which it is open to a counter: its last strike missed you. */
+  open: number;
+  /** Seconds in which a light blow only flinches it, so that mashing cannot hold it reeling. */
+  staggerLock: number;
+  /** The stun under way is a hard one (a break, a finish, a shove): blows cannot break it further. */
+  hard: boolean;
+  /** Strikes left that a heavy blow cannot stop, because the last one was: you have to dodge those. */
+  brace: number;
+  /** Pushed back by a blow: metres per second and seconds left. */
+  knock: { x: number; z: number; left: number };
+  /** Coming back after a drive-off, until it next notices you. */
+  returning: boolean;
+  /** The last pipe blow that reached it; `n` counts them. */
+  blow: BlowRecord;
   immune: number;
   flareCharge: number;
   flareReady: number;
@@ -161,7 +192,14 @@ export const createWatcher = (seed = 1): Watcher => ({
   stuck: 0,
   stunFor: 0,
   staggered: false,
-  followUp: 0,
+  resolve: WATCHER.resolve.max,
+  open: 0,
+  staggerLock: 0,
+  hard: false,
+  brace: 0,
+  knock: { x: 0, z: 0, left: 0 },
+  returning: false,
+  blow: { n: 0, kind: 'flinch', heavy: false, counter: false, damage: 0, dx: 0, dz: 1 },
   immune: 0,
   flareCharge: 0,
   flareReady: 0,
@@ -199,6 +237,10 @@ function enter(w: Watcher, state: WatcherState) {
   w.path = [];
   w.pathGoal = null;
   w.struck = false;
+  w.hard = false;
+  // A fresh strike closes the opening; coming back from a drive-off ends when it notices you.
+  if (state === 'attack') w.open = 0;
+  if (state !== 'return' && state !== 'patrol' && state !== 'idle') w.returning = false;
 }
 
 function random(w: Watcher) {
@@ -295,7 +337,8 @@ function tick(
 
   w.time += dt;
   w.immune = Math.max(0, w.immune - dt);
-  w.followUp = Math.max(0, w.followUp - dt);
+  w.open = Math.max(0, w.open - dt);
+  w.staggerLock = Math.max(0, w.staggerLock - dt);
   w.flareReady = Math.max(0, w.flareReady - dt);
   w.pushReady = Math.max(0, w.pushReady - dt);
   w.pathWait = Math.max(0, w.pathWait - dt);
@@ -313,6 +356,7 @@ function tick(
 
   for (const s of stimuli) react(w, s, player, events);
   chargeFlare(w, player, world.lines, dt, events);
+  knockBack(w, world, dt);
 
   if (w.state === 'stunned') {
     w.stunFor -= dt;
@@ -416,44 +460,98 @@ function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: Watc
     w.pushReady = WATCHER.push.cooldown;
     stun(w, WATCHER.push.stun, player, events);
   } else if (stimulus.kind === 'melee') {
-    if (d > WATCHER.melee.range || !feelsBlow(w, !!stimulus.heavy)) return;
-    // A heavy blow, or a second light one close behind the first, drives it off.
-    if (stimulus.heavy || w.followUp > 0) stun(w, stimulus.stun ?? WATCHER.melee.stun, player, events);
-    else stagger(w, player, events);
+    if (d > WATCHER.melee.range || !feelsBlow(w)) return;
+    strike(w, !!stimulus.heavy, player, events);
   } else if (w.immune === 0 && w.state !== 'stunned') {
     stun(w, WATCHER.flinch, stimulus.from, events);
   }
 }
 
 /**
- * Whether a pipe blow would tell on it now. Out of the hunt, already stunned or
- * pulling back, it does not; just after a stun it is guarded, except that a heavy
- * blow on raised claws stops the strike, and a light blow following a stagger
- * always counts. The pipe asks this too, so a blow that does nothing does not feel solid.
+ * Whether a pipe blow would tell on it now: any time it is in the hunt and not pulling back. Every
+ * blow that reaches it takes Resolve and shows; one that finds it withdrawing does not, and the
+ * HUD says why. The pipe asks this too, so a blow that does nothing does not feel solid.
  */
-export function feelsBlow(w: Watcher, heavy: boolean): boolean {
-  if (!w.present || w.stage !== 'hunting' || w.state === 'withdraw') return false;
-  if (w.state === 'stunned' && !w.staggered) return false;
-  if (heavy) return w.immune === 0 || (w.state === 'attack' && !w.struck);
-  return w.followUp > 0 || w.immune === 0;
+export function feelsBlow(w: Watcher, _heavy = false): boolean {
+  return w.present && w.stage === 'hunting' && w.state !== 'withdraw';
 }
 
-/** A light blow: it reels, and the next light blow within `followUp` drives it off. */
-function stagger(w: Watcher, from: Vec2, events: WatcherEvent[]) {
+const segmentOf = (resolve: number) => Math.ceil(resolve / WATCHER.resolve.segment - 1e-9);
+
+/**
+ * A pipe blow that has reached it. It always costs Resolve (more in the opening after a missed
+ * strike). What else it does depends on when it lands:
+ * - a light blow on raised claws, or on a hard stun, only flinches it, and cannot take the last
+ *   Resolve of a segment: the segment is broken by a clean blow, not by one it was guarded against;
+ * - a heavy blow on raised claws stops the strike;
+ * - otherwise a light blow staggers it (but not again for `staggerLock`), a heavy one for longer;
+ * - taking the Resolve past a segment line breaks it for a while; taking the last drives it off.
+ */
+function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[]) {
+  const { resolve, blow, melee } = WATCHER;
+  const winding = w.state === 'attack' && !w.struck;
+  // A heavy blow stops a strike once; its next one is braced against it, and only a light blow's worth gets through.
+  const stops = winding && heavy && w.brace === 0;
+  const hardStun = w.state === 'stunned' && w.hard;
+  const counter = w.open > 0 && !winding;
+  // A blow that shakes it is worth all of its damage; one it shrugs off (it was braced, held, or in a lock) glances.
+  const glancing = !counter && (hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0)));
+  const damage = (heavy ? blow.heavy : blow.light) * (counter ? blow.counter : glancing ? blow.glancing : 1);
+  const before = w.resolve;
+  let after = Math.max(0, before - damage);
+  if (((winding && !stops) || hardStun) && after < before) {
+    const floor = Math.floor((before - 1e-9) / resolve.segment) * resolve.segment;
+    after = Math.max(after, Math.min(before, floor + 1));
+  }
+  w.resolve = after;
+
+  let kind: BlowRecord['kind'];
+  // Nothing left to take: a blow on a Watcher already driven off only shows.
+  if (before <= 0) kind = 'flinch';
+  else if (after <= 0) kind = 'finish';
+  else if (segmentOf(after) < segmentOf(before)) kind = 'break';
+  else if (glancing || hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0))) kind = 'flinch';
+  else kind = 'stagger';
+
+  const dx = w.x - from.x;
+  const dz = w.z - from.z;
+  const len = Math.hypot(dx, dz) || 1;
+  w.blow = { n: w.blow.n + 1, kind, heavy, counter, damage: before - after, dx: dx / len, dz: dz / len };
+  events.push('blow');
+  if (kind === 'flinch') return;
+
+  if (stops) w.brace = melee.brace;
+  const push = kind === 'finish' ? melee.knock.finish : kind === 'break' ? melee.knock.break : heavy ? melee.knock.heavy : melee.knock.light;
   enter(w, 'stunned');
-  w.staggered = true;
-  w.stunFor = WATCHER.melee.stagger;
-  w.followUp = WATCHER.melee.followUp;
+  w.staggered = kind !== 'finish';
+  w.hard = kind === 'break' || kind === 'finish';
+  w.stunFor = kind === 'finish' ? melee.finish : kind === 'break' ? melee.break : heavy ? melee.heavyStagger : melee.stagger;
+  if (kind === 'stagger' && !heavy) w.staggerLock = melee.stagger + melee.staggerLock;
+  w.knock = { x: w.blow.dx * (push / KNOCK_TIME), z: w.blow.dz * (push / KNOCK_TIME), left: KNOCK_TIME };
   w.lastKnown = { x: from.x, z: from.z };
   w.flareCharge = 0;
-  events.push('staggered');
+  events.push(kind === 'finish' ? 'driven' : kind === 'break' ? 'stunned' : 'staggered');
+}
+
+/** Seconds a blow takes to push it back. */
+const KNOCK_TIME = 0.12;
+
+/** The shove from a blow: a short, quick slide away from you that stops at walls. */
+function knockBack(w: Watcher, world: World, dt: number) {
+  const k = w.knock;
+  if (k.left <= 0) return;
+  const step = Math.min(dt, k.left);
+  k.left -= step;
+  const at = moveWithCollision(w, { x: k.x * step, z: k.z * step }, WATCHER.radius, world.colliders, world.bounds);
+  w.x = at.x;
+  w.z = at.z;
 }
 
 /** A stun buys time, not safety: it remembers where the trouble came from. Afterwards it withdraws. */
 function stun(w: Watcher, seconds: number, from: Vec2, events: WatcherEvent[]) {
   enter(w, 'stunned');
   w.staggered = false;
-  w.followUp = 0;
+  w.hard = true;
   w.stunFor = seconds;
   w.immune = seconds + WATCHER.stunImmunity;
   w.lastKnown = { x: from.x, z: from.z };
@@ -513,7 +611,11 @@ function withdraw(w: Watcher, world: World, dt: number) {
   if (w.pause <= 0) {
     w.awareness = 0;
     w.goal = null;
+    // It had its fill of the fight, but not all of it: it comes back with half its Resolve.
+    w.resolve = Math.max(w.resolve, WATCHER.resolve.returnTo);
+    w.brace = 0;
     enter(w, 'return');
+    w.returning = true;
   }
 }
 
@@ -679,8 +781,11 @@ function attack(
   if (seen) turn(w, yawTowards(w, player), dt);
   if (!w.struck && w.time >= windup) {
     w.struck = true;
+    w.brace = Math.max(0, w.brace - 1);
     const reachable = !player.hiddenIn || player.hiddenIn === w.sawEntry;
     const hit = reachable && distance(w, player) <= reach && !blocked(w, player, world.lines.walls);
+    // Whiffing at you leaves it open for a moment.
+    if (!hit) w.open = WATCHER.counter.window;
     events.push(hit ? 'hit' : 'missed');
   }
   if (w.time >= windup + recover) enter(w, 'chase');

@@ -164,7 +164,7 @@ test.describe('Game Over by time', () => {
     });
     await continueAt(page, 597.5);
     await expect(page.getByRole('heading', { name: "TIME'S UP" })).toBeVisible({ timeout: 10_000 });
-    for (const label of ['Score', 'Survived', 'Monsters defeated', 'Objectives completed', 'Best score']) {
+    for (const label of ['Score', 'Survived', 'Watcher driven off', 'Objectives completed', 'Best score']) {
       await expect(page.locator('.summary')).toContainText(label);
     }
     await expect(page.locator('.summary')).toContainText('10:00');

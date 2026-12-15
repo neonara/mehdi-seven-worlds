@@ -64,4 +64,26 @@ describe('with things it must keep off', () => {
       moved.y - box.height / 2 < button.bottom && moved.y + box.height / 2 > button.top;
     expect(overlaps).toBe(false);
   });
+
+  it('keeps clear of the panels too when there is room, and gives them up when there is none', () => {
+    const view = VIEWS[1];
+    const face = { x: 420, y: 250, r: 40 };
+    const plain = placeWarning(face, view, box);
+    expect(plain.slot).toBe('above');
+    // A panel where it would go moves it somewhere else that is clear of both.
+    const panel = { left: plain.x - 100, right: plain.x + 100, top: plain.y - 40, bottom: plain.y + 40 };
+    const moved = placeWarning(face, view, box, 'above', [], [panel]);
+    expect(moved.slot).not.toBe('above');
+    const overlaps = (at: { x: number; y: number }) =>
+      at.x - box.width / 2 < panel.right && at.x + box.width / 2 > panel.left && at.y - box.height / 2 < panel.bottom && at.y + box.height / 2 > panel.top;
+    expect(overlaps(moved)).toBe(false);
+    expect(covers(moved, face)).toBe(false);
+    // Panels everywhere: it still goes somewhere clear of the face, as before.
+    const all = { left: 0, top: 0, right: view.width, bottom: view.height };
+    const forced = placeWarning(face, view, box, 'above', [], [all]);
+    expect(forced).toMatchObject({ slot: plain.slot });
+    // Buttons are never given up.
+    const button = { left: plain.x - 100, right: plain.x + 100, top: plain.y - 40, bottom: plain.y + 40 };
+    expect(placeWarning(face, view, box, 'above', [button], [all]).slot).not.toBe('above');
+  });
 });

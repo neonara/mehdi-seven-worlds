@@ -39,7 +39,8 @@ SPLITTERS = {";", "&&", "||", "|", "&", "|&", "(", ")", "\n"}
 
 def block(why):
     sys.stderr.write("Git freeze: " + why + " Git is the last step and needs the user'"'"'s explicit approval. "
-                     "Read-only git (status, diff, log, show, ls-files, rev-parse, listing branches/tags) is allowed.\n")
+                     "Read-only git (diff, log, show, ls-files, rev-parse, listing branches/tags) is allowed. "
+                     "git status is allowed only as: GIT_OPTIONAL_LOCKS=0 git status (plain git status rewrites .git/index).\n")
     sys.exit(2)
 
 # --- git aliases: read the config files as text ------------------------------------
@@ -71,8 +72,9 @@ def alias_names():
 ALIASES = None
 
 # --- checking one git invocation ----------------------------------------------------
-def check_git(args):
+def check_git(args, env=None):
     global ALIASES
+    env = env or {}
     i = 0
     while i < len(args):
         a = args[i]
@@ -91,6 +93,10 @@ def check_git(args):
     if sub in ALIASES:
         block("'"'"'git %s'"'"' is a configured git alias, and an alias can hide any command." % sub)
     first = rest[0] if rest else ""
+    # Plain git status refreshes and rewrites .git/index. It is allowed only with the
+    # variable set to 0 on this same command (VAR=0 git status, or env VAR=0 git status).
+    if sub == "status" and env.get("GIT_OPTIONAL_LOCKS") != "0":
+        block("plain git status rewrites .git/index (use GIT_OPTIONAL_LOCKS=0 git status).")
     if sub in READ_ONLY: return
     if sub == "branch":
         for a in rest:
@@ -143,20 +149,29 @@ def analyse(text, depth=0):
 
 def simple(c, depth):
     i = 0
+    env = {}                                                 # VAR=value words seen before the command
     while i < len(c):
         w = os.path.basename(c[i]).lower()
-        if c[i] in RESERVED or ASSIGN.match(c[i]):           # { ... }, then/do, leading VAR=value
+        if c[i] in RESERVED:                                 # { ... }, then/do
+            i += 1; continue
+        if ASSIGN.match(c[i]):                               # leading VAR=value
+            k, v = c[i].split("=", 1); env[k] = v
             i += 1; continue
         if w in WRAPPERS:
             i += 1
-            while i < len(c) and (c[i].startswith("-") or ASSIGN.match(c[i]) or re.fullmatch(r"[0-9.]+[smhd]?", c[i])): i += 1
+            while i < len(c) and (c[i].startswith("-") or ASSIGN.match(c[i]) or re.fullmatch(r"[0-9.]+[smhd]?", c[i])):
+                if ASSIGN.match(c[i]):
+                    k, v = c[i].split("=", 1); env[k] = v
+                elif c[i] in ("-i", "--ignore-environment", "-"):   # env -i: starts from an empty environment
+                    env.clear()
+                i += 1
             continue
         break
     if i >= len(c): return
     w, rest = os.path.basename(c[i]).lower(), c[i + 1:]
-    if w == "git" or w == "git.exe": check_git(rest); return
+    if w == "git" or w == "git.exe": check_git(rest, env); return
     if w.startswith("git-"):                                 # git-commit and friends
-        check_git([w[4:]] + rest); return
+        check_git([w[4:]] + rest, env); return
     if w in SHELLS or w == "eval":
         for k, a in enumerate(rest):
             if w == "eval": analyse(" ".join(rest), depth + 1); break

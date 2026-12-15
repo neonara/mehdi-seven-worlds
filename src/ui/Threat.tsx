@@ -1,12 +1,22 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { SHOWS_RESOLVE } from '../levels/level01/watcher/encounter';
+import { WATCHER } from '../levels/level01/watcher/watcher.config';
 import { useThreat } from '../levels/level01/threat';
 import { placeWarning, type Slot } from './placeWarning';
 
-const SAYS = { listening: 'It is listening', seen: 'It has seen you', striking: 'Dodge!' } as const;
+const SAYS = {
+  listening: 'It is listening',
+  seen: 'It has seen you',
+  striking: 'Dodge!',
+  staggered: 'Staggered',
+  recovering: 'Recovering',
+  driven: 'Driven off',
+  returning: 'It is coming back',
+} as const;
 
 /** Where the Watcher is and what it is about to do, while it matters. Kept clear of its face. */
 export function ThreatWarning() {
-  const { level, bearing, face } = useThreat();
+  const { level, bearing, resolve, face } = useThreat();
   const box = useRef<HTMLDivElement>(null);
   const slot = useRef<Slot>('above');
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
@@ -20,6 +30,7 @@ export function ThreatWarning() {
       { width: el.offsetWidth, height: el.offsetHeight },
       slot.current,
       [...document.querySelectorAll('.touch-button')].map((b) => b.getBoundingClientRect()),
+      [...document.querySelectorAll('.objective, .vitals, .clock, .prompt, .subtitle, .notice')].map((b) => b.getBoundingClientRect()),
     );
     slot.current = next.slot;
     setAt((was) => (was && was.left === next.x && was.top === next.y ? was : { left: next.x, top: next.y }));
@@ -30,6 +41,23 @@ export function ThreatWarning() {
     <div ref={box} className={`threat ${level}`} style={at ?? { visibility: 'hidden' }}>
       <p role="status">{SAYS[level]}</p>
       <i style={{ transform: `rotate(${bearing}rad)` }} aria-hidden="true" />
+      {SHOWS_RESOLVE.has(level) && <Resolve value={resolve} />}
+    </div>
+  );
+}
+
+/** Its Resolve in four segments that empty from the right; a segment that has been broken stays empty. */
+function Resolve({ value }: { value: number }) {
+  const { max, segment } = WATCHER.resolve;
+  const points = Math.max(0, value) * max;
+  const count = Math.round(max / segment);
+  return (
+    <div className="resolve" role="meter" aria-label="Watcher resolve" aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.ceil(points)}>
+      {Array.from({ length: count }, (_, i) => (
+        <b key={i}>
+          <u style={{ width: `${Math.max(0, Math.min(1, (points - i * segment) / segment)) * 100}%` }} />
+        </b>
+      ))}
     </div>
   );
 }

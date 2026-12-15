@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
+import { canSwitch, useLoadout } from '../levels/level01/loadout';
 import { takePipe, usePipeItem } from '../levels/level01/melee';
-import { PIPE_ENABLED } from '../player/arms/preview';
+import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
 import { inIntro, useGame } from '../levels/level01/story/store';
 import { COMBAT } from '../core/combat/config';
 import { bandages } from '../levels/level01/story/story';
@@ -114,6 +115,11 @@ export function TouchControls() {
           <button className="touch-button heavy" onPointerDown={() => (input.attack = 'heavy')}>
             Heavy
           </button>
+          {SLOTS_ENABLED && canSwitch && (
+            <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
+              Switch
+            </button>
+          )}
         </>
       )}
       {kits > 0 && hurt && (

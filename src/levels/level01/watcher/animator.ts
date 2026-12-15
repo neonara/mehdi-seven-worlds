@@ -77,11 +77,12 @@ export function createAnimator(model: Object3D, clips: readonly AnimationClip[])
     get clip() {
       return current;
     },
-    play(name: ClipName) {
-      if (name === current) return;
+    /** `again` starts the clip over even if it is the one playing: a second blow while it reels. */
+    play(name: ClipName, again = false) {
+      if (name === current && !again) return;
       const next = actions.get(name)!;
       next.reset().setEffectiveWeight(1).play();
-      if (current) next.crossFadeFrom(actions.get(current)!, CLIPS[name].fade, false);
+      if (current && current !== name) next.crossFadeFrom(actions.get(current)!, CLIPS[name].fade, false);
       current = name;
     },
     update(dt: number, speed = CLIPS[current!].groundSpeed) {

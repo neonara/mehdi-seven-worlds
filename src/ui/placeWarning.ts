@@ -44,13 +44,22 @@ function clear(at: { x: number; y: number }, face: Face, view: Size, box: Size, 
 
 /**
  * The box's centre. Over or under the face, where it was last if that is still
- * clear; beside it only while neither is.
+ * clear; beside it only while neither is. `avoid` must be kept clear (the touch buttons); `panels` (the objective,
+ * the bars, the clock) are kept clear too when there is a place that clears them as well, and given up if not.
  */
-export function placeWarning(face: Face | null, view: Size, box: Size, last: Slot = 'above', avoid: readonly Rect[] = []) {
+export function placeWarning(
+  face: Face | null,
+  view: Size,
+  box: Size,
+  last: Slot = 'above',
+  avoid: readonly Rect[] = [],
+  panels: readonly Rect[] = [],
+) {
   const at = face ?? { x: -1e6, y: -1e6, r: 0 };
   const order: Slot[] = ['above', 'below', 'left', 'right'];
   if (last === 'below') order.unshift('below');
   else if (last === 'left' || last === 'right') order.splice(2, 0, last);
-  const slot = order.find((s) => clear(centre(s, at, view, box), at, view, box, avoid)) ?? 'above';
+  const free = (s: Slot, keep: readonly Rect[]) => clear(centre(s, at, view, box), at, view, box, keep);
+  const slot = order.find((s) => free(s, [...avoid, ...panels])) ?? order.find((s) => free(s, avoid)) ?? 'above';
   return { slot, ...centre(slot, at, view, box) };
 }

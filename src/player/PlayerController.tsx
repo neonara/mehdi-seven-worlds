@@ -3,10 +3,12 @@ import { useEffect, useMemo } from 'react';
 import type { PerspectiveCamera } from 'three';
 import { useApp } from '../core/appStore';
 import { COMBAT } from '../core/combat/config';
+import { dodgeWay, type Threat } from '../core/combat/dodge';
 import { MAX_FRAME, simulate } from '../core/clock';
 import { moveWithCollision, type Bounds, type Collider } from '../core/collision';
 import { crouchHeld, input, moveAxes, sprintHeld } from '../core/input';
 import { body, placePlayer } from './body';
+import { kick } from './kick';
 import { approach, crouchAmount, eyeAt, fall, jumpSpeed, targetVelocity } from './movement';
 import { PLAYER } from './player.config';
 import { createViewMotion } from './viewMotion';
@@ -17,9 +19,11 @@ interface Props {
   bounds: Bounds;
   /** Runs once per played frame before movement. Returning true holds the player still. */
   onFrame: (player: typeof body, dt: number) => boolean;
+  /** Something close that a dodge should not end within the reach of, or null. */
+  dodgeThreat?: () => Threat | null;
 }
 
-export function PlayerController({ colliders, bounds, onFrame }: Props) {
+export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Props) {
   const get = useThree((s) => s.get);
   const view = useMemo(createViewMotion, []);
   // Head bob and the wider running view are left out for people who ask for less motion.
@@ -40,7 +44,12 @@ export function PlayerController({ colliders, bounds, onFrame }: Props) {
     };
   }, [get, colliders, bounds]);
 
+  const hurt = useMemo(() => ({ seen: useVitals.getState().hits }), []);
+
   useFrame(({ camera }, delta) => {
+    const { hits } = useVitals.getState();
+    if (hits > hurt.seen && useApp.getState().phase === 'playing') kick.taken();
+    hurt.seen = hits;
     let motion: { offset: number; fov: number } | null = null;
     if (useApp.getState().phase === 'playing') {
       const dt = Math.min(delta, MAX_FRAME);
@@ -58,9 +67,15 @@ export function PlayerController({ colliders, bounds, onFrame }: Props) {
         body.crouch = crouchAmount(body.crouch, crouching, PLAYER.crouchRate, dt);
         // A dodge goes the way the player is steering, or straight back.
         if (input.dodge && body.y === 0 && !crouching && useVitals.getState().dodge()) {
-          const way = targetVelocity(right, moving ? forward : -1, body.yaw, 1);
-          const length = Math.hypot(way.x, way.z);
-          body.dash = { left: COMBAT.dodgeTime, x: way.x / length, z: way.z / length };
+          // Where it is steered, or straight back; away from what is behind if back would not clear it.
+          const way = dodgeWay(
+            targetVelocity(right, moving ? forward : -1, body.yaw, 1),
+            moving,
+            body,
+            dodgeThreat?.() ?? null,
+            COMBAT.dodgeSpeed * COMBAT.dodgeTime,
+          );
+          body.dash = { left: COMBAT.dodgeTime, x: way.x, z: way.z };
         }
         const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted;
         useVitals.getState().tick(dt, running);
@@ -103,9 +118,13 @@ export function PlayerController({ colliders, bounds, onFrame }: Props) {
     // While paused there is no motion, and the view keeps the width it had.
     const lens = camera as PerspectiveCamera;
     const offset = motion && !still.matches ? motion.offset : 0;
-    const fov = PLAYER.fov + (motion && !still.matches ? motion.fov : 0);
+    const calm = !motion || still.matches;
     camera.position.set(body.x, eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
-    camera.rotation.set(body.pitch, body.yaw, 0, 'YXZ');
+    // A blow landed or taken jolts the view, unless the player asked for less motion.
+    const jolt = calm ? { pitch: 0, roll: 0, yaw: 0, fov: 0 } : kick.step(Math.min(delta, MAX_FRAME));
+    kick.mute(calm);
+    const fov = PLAYER.fov + (motion && !still.matches ? motion.fov : 0) + jolt.fov;
+    camera.rotation.set(body.pitch + jolt.pitch, body.yaw + jolt.yaw, jolt.roll, 'YXZ');
     if (motion && Math.abs(lens.fov - fov) > 0.01) {
       lens.fov = fov;
       lens.updateProjectionMatrix();

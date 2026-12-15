@@ -38,12 +38,51 @@ export const WATCHER = {
   },
   push: { range: 1.8, stun: 1.5, cooldown: 40 },
   /**
-   * The pipe. `range` is centre to centre: the swing's 2 m plus its body. A light blow
-   * only staggers it for `stagger` seconds; a second light blow within `followUp`
-   * seconds, or one heavy blow, stuns it and drives it off (`withdraw`).
+   * The pipe. `range` is centre to centre: the swing's 2 m plus its body. Every blow that reaches it does
+   * `blow` damage to its Resolve and shows. A light blow staggers it for `stagger` seconds (and cannot again
+   * for `staggerLock` after); a heavy one staggers it for `heavyStagger`. Crossing a segment of Resolve breaks
+   * it for `break` seconds; running out drives it off after `finish` seconds. `knock` is how far a blow
+   * pushes it back, in metres.
    */
-  melee: { range: 2.5, stun: 1, stagger: 0.6, followUp: 4 },
+  melee: {
+    range: 2.5,
+    stagger: 0.6,
+    heavyStagger: 1.2,
+    staggerLock: 1,
+    break: 1.5,
+    finish: 1,
+    /** After a heavy blow stops a strike, this many of its next strikes cannot be stopped: they have to be dodged. */
+    brace: 2,
+    knock: { light: 0.35, heavy: 0.9, break: 1.2, finish: 1.2 },
+  },
+  /**
+   * Its Resolve, the Watcher's health: it is never killed in World 1, only driven off. It is cut into
+   * segments of `segment`; it returns at `returnTo`. A blow in the counter window does `counter` times its damage;
+   * one that only glances (on raised claws it was braced against, on a break, or inside a stagger lock) does `glancing` times.
+   * Timing is what pays: a masher lands mostly glancing blows.
+   */
+  resolve: { max: 100, segment: 25, returnTo: 50 },
+  blow: { light: 10, heavy: 16, counter: 2, glancing: 0.5 },
+  /** After a strike that misses, for this long it is open: the window for a counter. */
+  counter: { window: 1.6 },
   flinch: 0.5,
+  /**
+   * What a blow looks like on it. `lean` is the most it is bent back (radians, shared out along the
+   * hips, spine, chest and head) by a light blow; a heavy blow bends it `heavy` times as far and a
+   * flinch `flinch` times. `rate` and `decay` shape the snap and settle. `freeze` is how long it
+   * is held at a tenth of speed as the pipe lands, and `flash` is how bright, and for how long,
+   * its cloth and skin light up.
+   */
+  react: {
+    lean: 0.5,
+    heavy: 1.5,
+    flinch: 0.45,
+    rate: 26,
+    decay: 6.5,
+    share: { hips: 0.2, spine: 0.25, chest: 0.25, head: 0.3 },
+    freeze: { light: 0.06, heavy: 0.1, flinch: 0.04 },
+    flash: { seconds: 0.12, heavy: 0.16, strength: 0.05 },
+  },
   /**
    * How it is shaded in the game: 1 is as modelled. `skin` is its hands, left a
    * little lighter so that raised claws read; `face` is its face, nails and the

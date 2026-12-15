@@ -174,75 +174,97 @@ describe('the encounter', () => {
 });
 
 describe('a blow from the pipe', () => {
-  const blow = (stun: number) => [{ kind: 'melee' as const, stun }];
+  const blow = () => [{ kind: 'melee' as const }];
+  const heavy = [{ kind: 'melee' as const, heavy: true }];
   const strikeIn = (e: ReturnType<typeof createEncounter>) => {
     const w = world();
     // Until it has drawn back to strike.
     for (let t = 0; t < 4 && e.watcher.state !== 'attack'; t += DT) stepEncounter(e, stand(), hunting, w, DT);
     return w;
   };
+  const kinds = (out: Happening[], kind: Happening['kind']) => out.filter((h) => h.kind === kind);
 
-  const heavy = [{ kind: 'melee' as const, stun: 1.8, heavy: true }];
-
-  it('stops its swing, scores once, and leaves it time before it can be stopped again', () => {
+  it('a heavy blow on raised claws stops the strike and reels it, but scores nothing until it breaks a segment', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
     expect(e.watcher.state).toBe('attack');
     const out = stepEncounter(e, stand(), hunting, w, DT, heavy);
     expect(e.watcher.state).toBe('stunned');
-    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(1);
+    expect(kinds(out, 'stunned')).toHaveLength(0);
+    expect(kinds(out, 'blow')).toHaveLength(1);
+    expect(e.watcher.resolve).toBe(WATCHER.resolve.max - WATCHER.blow.heavy);
+    run(e, stand(), hunting, WATCHER.melee.heavyStagger + 0.1);
+    expect(e.watcher.state).not.toBe('stunned');
+  });
 
-    const during = run(e, stand(), hunting, 1.7);
+  it('a blow that takes it across a segment line breaks it, scores once, and it then carries on', () => {
+    const e = facing(1.6);
+    const w = strikeIn(e);
+    e.watcher.resolve = WATCHER.resolve.segment * 3 + 5;
+    const out = stepEncounter(e, stand(), hunting, w, DT, heavy);
+    expect(e.watcher.state).toBe('stunned');
+    expect(kinds(out, 'stunned')).toHaveLength(1);
+    expect(kinds(out, 'blow')).toHaveLength(1);
+
+    const during = run(e, stand(), hunting, WATCHER.melee.break - 0.1);
     expect(during.filter((h) => h.kind === 'strike')).toHaveLength(0);
     expect(e.watcher.state).toBe('stunned');
     run(e, stand(), hunting, 0.2);
+    // A break is not a drive-off: it carries on at you.
     expect(e.watcher.state).not.toBe('stunned');
-    // Straight away again does nothing.
-    expect(stepEncounter(e, stand(), hunting, w, DT, blow(1)).filter((h) => h.kind === 'stunned')).toHaveLength(0);
+    expect(e.watcher.state).not.toBe('withdraw');
   });
 
-  it('a light blow stops its swing for a moment, scores nothing, and it comes straight back', () => {
+  it('a light blow on raised claws costs it Resolve and shows, but the strike still lands', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
-    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    const out = stepEncounter(e, stand(), hunting, w, DT, blow());
+    expect(e.watcher.state).toBe('attack');
+    expect(kinds(out, 'blow')).toHaveLength(1);
+    expect(kinds(out, 'stunned')).toHaveLength(0);
+    // It was braced for the claws, so the blow glanced.
+    expect(e.watcher.resolve).toBe(WATCHER.resolve.max - WATCHER.blow.light * WATCHER.blow.glancing);
+    const rest = run(e, stand(), hunting, 1);
+    expect(rest.filter((h) => h.kind === 'strike')).toHaveLength(1);
+  });
+
+  it('a light blow in the open stops it for a moment, scores nothing, and it comes straight back', () => {
+    const e = facing(1.6);
+    const w = world();
+    run(e, stand(), hunting, 0.5);
+    // Not winding up: just in the chase, beside you.
+    e.watcher.state = 'chase';
+    e.watcher.time = 0;
+    const out = stepEncounter(e, stand(), hunting, w, DT, blow());
     expect(e.watcher.state).toBe('stunned');
-    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(0);
-    const during = run(e, stand(), hunting, WATCHER.melee.stagger - 0.05);
-    expect(during.filter((h) => h.kind === 'strike')).toHaveLength(0);
-    expect(e.watcher.state).toBe('stunned');
-    run(e, stand(), hunting, 0.1);
-    // Not driven off: back on the attack, right in front of the player.
+    expect(kinds(out, 'stunned')).toHaveLength(0);
+    run(e, stand(), hunting, WATCHER.melee.stagger + 0.1);
     expect(['chase', 'attack']).toContain(e.watcher.state);
   });
 
-  it('a second light blow within the follow-up window drives it off and scores once', () => {
+  it('driving it off scores once, and the pull-back is not an escape', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
-    stepEncounter(e, stand(), hunting, w, DT, blow(1));
-    run(e, stand(), hunting, 1);
-    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
-    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(1);
-    run(e, stand(), hunting, 1.1);
-    expect(e.watcher.state).toBe('withdraw');
-  });
-
-  it('two light blows too far apart only stagger it twice', () => {
-    const e = facing(1.6);
-    const w = strikeIn(e);
-    stepEncounter(e, stand(), hunting, w, DT, blow(1));
-    run(e, stand(), hunting, WATCHER.melee.followUp + 0.2);
-    expect(e.watcher.state).not.toBe('withdraw');
-    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
-    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(0);
-    expect(e.watcher.state).toBe('stunned');
-    run(e, stand(), hunting, WATCHER.melee.stagger + 0.1);
-    expect(e.watcher.state).not.toBe('withdraw');
+    e.watcher.resolve = 5;
+    const out = stepEncounter(e, stand(), hunting, w, DT, heavy);
+    expect(kinds(out, 'driven')).toHaveLength(1);
+    expect(kinds(out, 'stunned')).toHaveLength(0);
+    const player = stand();
+    const all: Happening[] = [];
+    const states = new Set<string>();
+    for (let t = 0; t < 40 && !(states.has('withdraw') && e.watcher.state === 'patrol'); t += DT) {
+      all.push(...stepEncounter(e, player, hunting, w, DT, blow()));
+      states.add(e.watcher.state);
+    }
+    expect([...states].slice(0, 3)).toEqual(['stunned', 'withdraw', 'return']);
+    expect(all.filter((h) => h.kind === 'driven' || h.kind === 'strike' || h.kind === 'escaped')).toHaveLength(0);
+    expect(e.watcher.resolve).toBe(WATCHER.resolve.returnTo);
   });
 
   it('does not creep in closer than it strikes from as it recovers', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
-    stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    stepEncounter(e, stand(), hunting, w, DT, blow());
     let nearest = Infinity;
     for (let t = 0; t < 6; t += DT) {
       stepEncounter(e, stand(), hunting, w, DT);
@@ -251,55 +273,68 @@ describe('a blow from the pipe', () => {
     expect(nearest).toBeGreaterThan(WATCHER.attack.range - 0.1);
   });
 
-  it('a heavy blow on raised claws stops the strike even while it cannot be staggered', () => {
-    const e = facing(1.6);
-    const w = strikeIn(e);
-    expect(e.watcher.state).toBe('attack');
-    // As if it had only just recovered from a stagger.
-    e.watcher.immune = 1.5;
-    stepEncounter(e, stand(), hunting, w, DT, blow(1));
-    expect(e.watcher.state).toBe('attack');
-    const out = stepEncounter(e, stand(), hunting, w, DT, [{ kind: 'melee', stun: 1.8, heavy: true }]);
-    expect(e.watcher.state).toBe('stunned');
-    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(1);
-  });
-
-  it('pulls back after a stun instead of pressing on, and is no escape worth points', () => {
-    const e = facing(1.6);
-    const w = strikeIn(e);
-    stepEncounter(e, stand(), hunting, w, DT, [{ kind: 'melee', stun: 1.8, heavy: true }]);
-    const player = stand();
-    const start = { x: e.watcher.x, z: e.watcher.z };
-    const all: Happening[] = [];
-    const states = new Set<string>();
-    let nearest = Infinity;
-    // Stun, walk, stand, return.
-    for (let t = 0; t < 40 && !(states.has('withdraw') && e.watcher.state === 'patrol'); t += DT) {
-      all.push(...stepEncounter(e, player, hunting, w, DT));
-      states.add(e.watcher.state);
-      if (e.watcher.state === 'withdraw') nearest = Math.min(nearest, Math.hypot(e.watcher.x - player.x, e.watcher.z - player.z));
-    }
-    expect([...states].slice(0, 3)).toEqual(['stunned', 'withdraw', 'return']);
-    // Nothing struck, no search, and the player was not counted as having escaped.
-    expect(states.has('search')).toBe(false);
-    expect(all.filter((h) => h.kind === 'strike')).toHaveLength(0);
-    expect(all.filter((h) => h.kind === 'escaped')).toHaveLength(0);
-    expect(nearest).toBeGreaterThan(Math.hypot(start.x - player.x, start.z - player.z) - 0.2);
-  });
-
   it('a heavy blow begun a third of a second into the warning still lands first', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
     const react = 1 / 3;
     const early = run(e, stand(), hunting, react + MELEE.heavy.contact);
     expect(early.filter((h) => h.kind === 'strike')).toHaveLength(0);
-    stepEncounter(e, stand(), hunting, w, DT, [{ kind: 'melee', stun: MELEE.heavy.stun, heavy: true }]);
+    stepEncounter(e, stand(), hunting, w, DT, heavy);
     expect(run(e, stand(), hunting, 1).filter((h) => h.kind === 'strike')).toHaveLength(0);
   });
 
   it('does nothing from out of reach', () => {
     const e = facing(3);
-    stepEncounter(e, stand(), hunting, world(), DT, blow(1));
+    const out = stepEncounter(e, stand(), hunting, world(), DT, blow());
     expect(e.watcher.state).not.toBe('stunned');
+    expect(kinds(out, 'blow')).toHaveLength(0);
+    expect(e.watcher.resolve).toBe(WATCHER.resolve.max);
+  });
+});
+
+describe('what the HUD is told about the fight', () => {
+  const player = { x: 6, z: 2, yaw: -Math.PI / 2 };
+  const near = () => facing(3);
+
+  it('names each state for as long as it lasts, and gives the Resolve', () => {
+    const e = near();
+    const w = e.watcher;
+    w.state = 'stunned';
+    expect(threat(e, player).level).toBe('staggered');
+    w.state = 'attack';
+    w.struck = true;
+    w.open = 1;
+    expect(threat(e, player).level).toBe('recovering');
+    w.open = 0;
+    expect(threat(e, player).level).toBe('seen');
+    w.state = 'withdraw';
+    expect(threat(e, player).level).toBe('driven');
+    w.state = 'return';
+    w.returning = true;
+    expect(threat(e, player).level).toBe('returning');
+    w.returning = false;
+    expect(threat(e, player).level).toBe('calm');
+    w.resolve = 25;
+    expect(threat(e, player).resolve).toBeCloseTo(0.25);
+  });
+
+  it('drops the label of a Watcher that has pulled far off', () => {
+    const e = near();
+    e.watcher.state = 'withdraw';
+    Object.assign(e.watcher, { x: 6, z: 40 });
+    expect(threat(e, player).level).toBe('calm');
+  });
+
+  it('a strike that missed gives the Recovering label, and a new windup takes it away', () => {
+    const e = facing(1.6);
+    const w = world();
+    for (let t = 0; t < 4 && e.watcher.state !== 'attack'; t += DT) stepEncounter(e, stand(), hunting, w, DT);
+    const far = { ...stand(), x: 12 };
+    let label = 'calm';
+    for (let t = 0; t < 1.5; t += DT) {
+      stepEncounter(e, far, hunting, w, DT);
+      if (e.watcher.open > 0) label = threat(e, far).level;
+    }
+    expect(label).toBe('recovering');
   });
 });

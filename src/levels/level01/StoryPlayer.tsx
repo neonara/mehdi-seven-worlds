@@ -7,6 +7,7 @@ import { collidersFor, wallsFor } from './level01.colliders';
 import { BOUNDS, BUILDINGS, SPAWN } from './level01.config';
 import { useScore } from './score';
 import { watcherBody } from './watcher/encounter';
+import { WATCHER } from './watcher/watcher.config';
 import { inIntro, playedSeconds, useGame } from './story/store';
 import { useApp } from '../../core/appStore';
 import { useMap } from '../../ui/mapStore';
@@ -63,6 +64,8 @@ export function StoryPlayer() {
     <PlayerController
       colliders={colliders}
       bounds={BOUNDS}
+      // Absent, it is far off and without size: nothing to keep clear of.
+      dodgeThreat={() => (watcherBody.radius > 0 ? { x: watcherBody.x, z: watcherBody.z, reach: WATCHER.attack.reach } : null)}
       onFrame={(body, dt) => {
         const game = useGame.getState();
         game.tick(dt);

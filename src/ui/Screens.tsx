@@ -141,6 +141,7 @@ export function GameOver({ onRetry, onMenu }: { onRetry: () => void; onMenu: () 
   const story = useGame((s) => s.story);
   const score = useScore((s) => s.score);
   const objectives = score.given.filter((g) => g.startsWith('objective:')).length;
+  const driven = score.given.filter((g) => g.startsWith('driven:')).length;
   return (
     <section className="screen solid over" role="alert">
       <h2>FORGOTTEN VILLAGE</h2>
@@ -150,8 +151,8 @@ export function GameOver({ onRetry, onMenu }: { onRetry: () => void; onMenu: () 
         <dd>{score.total}</dd>
         <dt>Survived</dt>
         <dd>{clockText(story.playSeconds)}</dd>
-        <dt>Monsters defeated</dt>
-        <dd>{story.foesDown.length}</dd>
+        <dt>Watcher driven off</dt>
+        <dd>{driven}</dd>
         <dt>Objectives completed</dt>
         <dd>{objectives}</dd>
         <dt>Best score</dt>

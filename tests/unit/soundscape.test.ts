@@ -12,6 +12,7 @@ import {
   surfaceAt,
   type Scene,
 } from '../../src/levels/level01/audio/scene';
+import { APPROVED_SOUNDS } from '../../src/levels/level01/audio/approved';
 import { loadedAt, MIX } from '../../src/levels/level01/audio/sounds';
 import { chasing, createWatcherSound, danger, type Threat } from '../../src/levels/level01/audio/watcherSound';
 import { BUILDINGS, SPAWN } from '../../src/levels/level01/level01.config';
@@ -239,5 +240,21 @@ describe('the audio files', () => {
       ids.flatMap((id) => manifest.sounds[id as keyof typeof manifest.sounds].files).reduce((n, f) => n + statSync(`public/${f.url}`).size, 0);
     expect(size(Object.keys(manifest.sounds))).toBeLessThan(5_000_000);
     expect(size(loadedAt('essential'))).toBeLessThan(1_600_000);
+  });
+});
+
+describe('the fight sounds', () => {
+  const FIGHT = [
+    'action.swing', 'action.impact', 'player.hurt', 'player.death',
+    'watcher.attack', 'watcher.stunned', 'watcher.hit', 'watcher.retreat',
+  ];
+
+  it('are called by the game but stay muted until the owner approves them', () => {
+    const code = readFileSync('src/levels/level01/audio/runtime.ts', 'utf8');
+    for (const id of FIGHT) {
+      expect(code, id).toContain(`'${id}'`);
+      expect(MIX[id as keyof typeof MIX].inGame, id).not.toBe(false);
+      expect(APPROVED_SOUNDS.has(id), id).toBe(false);
+    }
   });
 });

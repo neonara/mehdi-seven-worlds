@@ -4,6 +4,9 @@ import { createEngine } from '../../../core/audio/engine';
 import { useVolumes } from '../../../core/audio/settings';
 import script from '../../../data/level01.dialogue.json';
 import { body } from '../../../player/body';
+import { useVitals } from '../../../player/vitals';
+import { combatEvents, type CombatEvent } from '../combatEvents';
+import { watcherBody } from '../watcher/encounter';
 import { inIntro, useGame, type StoryAction } from '../story/store';
 import { APPROVED_SOUNDS } from './approved';
 import { watcherStage, type LineId } from '../story/story';
@@ -154,6 +157,35 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
     }
   }
 
+  /** Where the Watcher is, for sounds that come from it. */
+  const watcherAt = () => ({ x: watcherBody.x, y: 1.6, z: watcherBody.z });
+
+  /**
+   * The fight. All of these are muted until the owner approves them (see approved.ts): the calls
+   * are here so that approving a sound is the only change needed.
+   */
+  function onFight(event: CombatEvent) {
+    switch (event.kind) {
+      case 'swing':
+        engine.play('action.swing', { volume: event.heavy ? 1 : 0.8, rate: event.heavy ? 0.85 : 1 });
+        break;
+      case 'blow': {
+        const { kind, heavy } = event.blow;
+        const big = heavy || kind === 'break' || kind === 'finish';
+        engine.play('action.impact', { volume: big ? 1 : 0.7, rate: big ? 0.9 : 1.05 });
+        if (kind === 'break') engine.play('watcher.stunned', { position: watcherAt() });
+        else if (kind !== 'finish') engine.play('watcher.hit', { position: watcherAt(), volume: heavy ? 1 : 0.7 });
+        break;
+      }
+      case 'windup':
+        engine.play('watcher.attack', { position: watcherAt() });
+        break;
+      case 'driven':
+        engine.play('watcher.retreat', { position: watcherAt() });
+        break;
+    }
+  }
+
   function onLine(line: string | null, before: string | null) {
     if (before && VOICE_LINES[before]) engine.stop(`voice.${before}`);
     if (!line || !VOICE_LINES[line]) return;
@@ -184,6 +216,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
       default:
         // Title, loading, a restart or an error: nothing carries over.
         engine.stopAll(0.5);
+        if (phase === 'over' && before === 'playing') engine.play('player.death');
         footsteps.reset();
         moves.reset();
         exertion.reset();
@@ -199,6 +232,10 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
 
   const unsubscribe = [
     useVolumes.subscribe((volumes) => engine.setVolumes(volumes)),
+    combatEvents.on(onFight),
+    useVitals.subscribe((now, then) => {
+      if (now.hits > then.hits && useApp.getState().phase === 'playing') engine.play('player.hurt');
+    }),
     useApp.subscribe((now, then) => now.phase !== then.phase && onPhase(now.phase, then.phase)),
     useGame.subscribe((now, then) => {
       if (now.action && now.action !== then.action) onAction(now.action);

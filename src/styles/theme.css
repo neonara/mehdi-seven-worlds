@@ -106,6 +106,7 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 }
 .touch-button.strike { bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 64px; }
 .touch-button.heavy { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 72px); min-height: 52px; }
+.touch-button.switch { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 132px); padding: 0.3rem 0.4rem; border-width: 2px; background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
 .touch-button.strike:active, .touch-button.heavy:active { background: rgb(226 164 90 / 55%); }
 .touch-ui:has(.touch-button.strike) .prompt { left: calc(50% - 142px); max-width: calc(100vw - 316px); }
 .touch-ui:has(.touch-button.strike) .subtitle {
@@ -229,6 +230,12 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .bar.health.low i { border-color: #ff6d5e; }
 .bar.stamina b { background: #c9a24f; }
 .bar.stamina.spent b { background: #6d6658; }
+/* A swing or dodge refused for stamina: the frame flashes once, and a tick marks what it needed. No sound. */
+.bar i { position: relative; }
+.bar i.refused { animation: refused 0.35s ease-out; }
+.bar i u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ff8a4c; opacity: 0; animation: refused-tick 0.6s ease-out; }
+@keyframes refused { 0% { border-color: #ff6d3a; box-shadow: 0 0 0 2px rgb(255 109 58 / 70%), 0 0 8px rgb(255 109 58 / 70%); } 100% { border-color: rgb(232 226 212 / 40%); box-shadow: 0 0 0 0 rgb(255 109 58 / 0%); } }
+@keyframes refused-tick { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 .tally { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: 0; }
 /* The +points fades, then gives its room back, so it cannot keep the tally wide once it is gone. */
 .tally .score b { display: inline-block; overflow: hidden; white-space: nowrap; vertical-align: bottom; margin-left: 0.4rem; color: var(--amber); animation: gone 2s ease-in forwards; }
@@ -241,6 +248,18 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .threat p { margin: 0; white-space: nowrap; font-weight: 700; letter-spacing: 0.04em; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
 .threat.listening { color: #d8d2c4; }
 .threat.striking { color: #ff6d5e; }
+.threat.staggered, .threat.recovering { color: #ffe08a; }
+.threat.staggered p, .threat.recovering p { font-size: 1.2rem; }
+.threat.driven { color: #9ad8a6; }
+.threat.returning { color: #d8d2c4; }
+/* Its Resolve: four segments that empty from the right. */
+.resolve { display: flex; gap: 0.2rem; }
+.resolve b { position: relative; display: block; width: 1.7rem; height: 0.45rem; border: 1px solid rgb(232 226 212 / 55%); background: rgb(0 0 0 / 60%); overflow: hidden; }
+.resolve u { position: absolute; inset: 0 auto 0 0; background: currentColor; }
+/* While health is low the edges of the screen pulse red; under reduced motion they stay lit and still. */
+.low-health { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(transparent 55%, rgb(150 20 10 / 45%)); animation: low-pulse 1.4s ease-in-out infinite; }
+@keyframes low-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .low-health { animation: none; opacity: 0.8; } }
 .threat.striking p { font-size: 1.35rem; }
 .practice { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); z-index: 6; min-width: 12rem; padding: 0.3rem 0.8rem; border: 1px solid var(--amber); border-radius: 4px; background: rgb(0 0 0 / 70%); text-align: center; pointer-events: none; }
 .practice i { display: block; height: 4px; margin-top: 0.25rem; background: var(--amber); }
@@ -258,7 +277,17 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .clock .flag { margin-top: 0.2rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; animation: gone 4s ease-in forwards; }
 @keyframes beat { 50% { opacity: 0.55; } }
 .tally .weapon { color: var(--amber); }
+/* Weapon slots (?slots): the one in hand is lit, an empty one is a dash that flashes when asked for. */
+.tally .slots { display: inline-flex; gap: 0.6rem; }
+.slot { opacity: 0.55; }
+.slot.on { opacity: 1; }
+.slot kbd { font: inherit; opacity: 0.7; padding: 0 0.25em; border: 1px solid currentColor; border-radius: 3px; }
+.slot.empty[data-refused]:not([data-refused='0']) { animation: refused-slot 0.4s ease-out; }
+@keyframes refused-slot { 0% { opacity: 1; color: #e06c5a; } 100% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .slot.empty[data-refused]:not([data-refused='0']) { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .clock.critical .time { animation: none; } }
+/* Colour only: no fade. The cue holds its colour for its time, then goes. */
+@media (prefers-reduced-motion: reduce) { .bar i.refused, .bar i u { animation-timing-function: steps(1, end); } }
 
 /* --- Game Over --- */
 .screen.over { background: radial-gradient(ellipse at center, rgb(40 8 6) 0%, var(--night) 70%); animation: appear 1.2s ease-out; }

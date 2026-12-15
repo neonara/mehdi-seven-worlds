@@ -13,17 +13,19 @@ export const POINTS = {
   dodge: 25,
   stun: 150,
   escape: 300,
+  /** Its Resolve run out: the Watcher driven off with the pipe. */
+  driven: 300,
   level: 500,
 } as const;
 
 export type Award = keyof typeof POINTS;
 
 /** Most of these that can score in one attempt at a level. */
-export const LIMITS: Partial<Record<Award, number>> = { dodge: 10, stun: 5 };
+export const LIMITS: Partial<Record<Award, number>> = { dodge: 10, stun: 5, driven: 3 };
 /** Fighting awards this close together multiply: ×1, ×1.5, ×2, up to ×3. */
 export const COMBO = { seconds: 4, step: 0.5, max: 3 };
 
-const FIGHTING: ReadonlySet<Award> = new Set<Award>(['dodge', 'stun']);
+const FIGHTING: ReadonlySet<Award> = new Set<Award>(['dodge', 'stun', 'driven']);
 
 export interface Score {
   total: number;

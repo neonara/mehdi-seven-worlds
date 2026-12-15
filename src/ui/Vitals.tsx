@@ -1,17 +1,27 @@
 /** Health, stamina, score and bandages, and the flash when a blow lands. */
+import { useRef } from 'react';
 import { COMBAT } from '../core/combat/config';
 import { useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { bandages } from '../levels/level01/story/story';
-import { PIPE_ENABLED } from '../player/arms/preview';
+import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
+import { weapons, useLoadout } from '../levels/level01/loadout';
 import { useVitals } from '../player/vitals';
 
-function Bar({ name, label, value, max, state }: { name: string; label: string; value: number; max: number; state: string }) {
+/** A swing or dodge refused for stamina: `n` counts them, `cost` is what it needed. */
+interface Cue {
+  n: number;
+  cost: number;
+}
+
+function Bar({ name, label, value, max, state, cue }: { name: string; label: string; value: number; max: number; state: string; cue?: Cue }) {
   return (
     <div className={`bar ${name} ${state}`} role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
       <span>{label}</span>
-      <i>
+      {/* The key makes a new refusal start the flash again instead of stacking on the last. */}
+      <i key={cue?.n ?? 0} className={cue ? 'refused' : undefined}>
         <b style={{ width: `${(value / max) * 100}%` }} />
+        {cue && <u style={{ left: `${(cue.cost / max) * 100}%` }} />}
       </i>
     </div>
   );
@@ -25,16 +35,21 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
   const last = useScore((s) => s.last);
   const kits = useGame((s) => bandages(s.story));
   const armed = useGame((s) => s.story.weapon);
+  // Refusals before this bar was mounted (the pause screen, a new run) are not shown again.
+  const seen = useRef(useVitals.getState().refused);
+  const refused = useVitals((s) => s.refused);
+  const cost = useVitals((s) => s.refusedCost);
+  const cue = refused !== seen.current ? { n: refused, cost } : undefined;
   return (
     <div className="vitals">
-      <Bar name="health" label="Health" value={health} max={COMBAT.maxHealth} state={health <= 30 ? 'low' : ''} />
-      <Bar name="stamina" label="Stamina" value={stamina} max={COMBAT.maxStamina} state={exhausted ? 'spent' : ''} />
+      <Bar name="health" label="Health" value={health} max={COMBAT.maxHealth} state={health <= COMBAT.lowHealth ? 'low' : ''} />
+      <Bar name="stamina" label="Stamina" value={stamina} max={COMBAT.maxStamina} state={exhausted ? 'spent' : ''} cue={cue} />
       <p className="tally">
         <span className="score">
           Score {total}
           {last > 0 && <b key={total}>+{last}</b>}
         </span>
-        {PIPE_ENABLED && <span className="weapon">{armed ? 'Steel pipe' : 'Unarmed'}</span>}
+        {SLOTS_ENABLED ? armed ? <Slots isTouch={isTouch} /> : <span className="weapon">Unarmed</span> : PIPE_ENABLED && <span className="weapon">{armed ? 'Steel pipe' : 'Unarmed'}</span>}
         <span className="kits">
           Bandages {kits}
           {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
@@ -42,6 +57,35 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
       </p>
     </div>
   );
+}
+
+/** The weapon slots: the one in hand is lit; an empty slot is a dash. Its key is its number. */
+function Slots({ isTouch }: { isTouch: boolean }) {
+  const active = useLoadout((s) => s.l.active);
+  const changing = useLoadout((s) => s.l.to);
+  const refused = useLoadout((s) => s.refused);
+  const shown = changing ?? active;
+  return (
+    <span className="weapon slots" data-testid="slots">
+      {weapons.map((w, i) => (
+        <span
+          key={w.enabled ? w.id : `${w.id}-${refused}`}
+          className={`slot${i === shown ? ' on' : ''}${w.enabled ? '' : ' empty'}`}
+          data-slot={i + 1}
+          // A new refusal starts the flash again.
+          data-refused={i === 1 && !w.enabled ? refused : undefined}
+        >
+          {!isTouch && <kbd>{i + 1}</kbd>} {w.enabled ? w.name : '–'}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A slow red pulse at the edges of the screen while health is low. Still, not pulsing, for reduced motion. */
+export function LowHealth() {
+  const low = useVitals((s) => s.v.health > 0 && s.v.health <= COMBAT.lowHealth);
+  return low ? <div className="low-health" data-testid="low-health" aria-hidden="true" /> : null;
 }
 
 /** Always mounted, so pausing does not replay the last flash. */

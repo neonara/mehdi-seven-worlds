@@ -356,16 +356,19 @@ for (const { label, viewport } of SIZES) {
       // After the blow, not before: a screenshot taken during the wind-up can outlast the 0.8 s warning on a busy machine.
       await shot(page, info, `touch-close-${label}`);
 
-      // Well past its guard, from a fresh wind-up: Strike on its claws as they rise.
-      await page.waitForTimeout(4500);
+      // From a fresh wind-up: Strike on its claws as they rise. A light blow does not stop the strike (only a heavy
+      // one does): it shows as a flinch, and the claws still come down.
+      await page.waitForTimeout(1500);
       await facing(0.9);
       await drawnBack();
+      const blows = (await watcher(page)).blow.n;
       await button(page, 'Strike').tap();
-      await expect.poll(async () => (await watcher(page)).state, { intervals: [30], timeout: 3000 }).toBe('stunned');
-      expect(await health()).toBe(100);
+      await expect.poll(async () => (await watcher(page)).blow.n, { intervals: [30], timeout: 3000 }).toBeGreaterThan(blows);
+      expect((await watcher(page)).blow.kind).toBe('flinch');
+      expect((await watcher(page)).state).toBe('attack');
+      await expect.poll(health, { intervals: [50], timeout: 3000 }).toBe(65);
 
-      // And not swinging at all, but dodging: the blow misses.
-      await page.waitForTimeout(4500);
+      // And not swinging at all, but dodging: the blow misses. (Reset at once: the Watcher is still on you.)
       await facing(0.9);
       await drawnBack();
       await page.waitForTimeout(250);

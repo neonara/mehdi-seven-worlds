@@ -21,27 +21,77 @@ The model is `public/assets/characters/watcher.glb` (a copy of the approved
 
 Review material for the approval: `game_media/review/watcher-approval-12-14/`.
 
-## Light blows stagger, heavy blows drive it off (Option B, 15 Dec 2026)
+## The pipe against the Watcher: Resolve (15 Dec 2026, replaces "Option B")
 
-- A **light** pipe blow only staggers it: it reels for 0.6 s (the stunned clip, cut short) and comes
-  straight back at you. It scores nothing.
-- A **second light blow within 4 s** of the first stuns it for 1 s, and a **heavy** blow stuns it for
-  1.8 s. Either drives it off (below) and scores the stun points (+150, at most 5 a run).
-- Numbers: `WATCHER.melee` (`stagger`, `followUp`, `stun`); the rule is `react` and `feelsBlow` in
-  `watcher/brain.ts`.
-- The pipe reaches it by its body (0.45 m), not only its centre: `inSwing` in `core/combat/melee.ts`.
-- A blow it would not feel (already stunned, in its guard, pulling back, or not hunting) is no contact:
-  the arms do not stop on it (`watcherGuard`, read by `PipeControl.tsx`).
+It is never killed in World 1. It has **Resolve** (100, cut into four segments of 25), and the pipe wears it
+down until it is **driven off**. Every blow that reaches it (reach 2.5 m centre to centre, the swing's 2 m plus
+its body) costs Resolve and shows. Numbers: `WATCHER.resolve`, `WATCHER.blow`, `WATCHER.melee`,
+`WATCHER.counter`, `WATCHER.react`; the rules are `strike`, `knockBack` and `feelsBlow` in
+`watcher/brain.ts`, and how it looks is `watcher/reaction.ts` and `watcher/look.ts` (`flashLook`).
 
-## After a stun it withdraws
+- **Damage.** Light 10, heavy 16. A blow in the **counter window** does ×2: after a strike that *missed* you
+  it stays open for 1.6 s (state "Recovering"), until its next wind-up starts. A blow it shrugs off (on raised
+  claws it is braced against, on a break, or inside a stagger lock) only **glances**, for half.
+- **Light blow.** Staggers it for 0.6 s (state "Staggered"), then it comes straight back. For 1.6 s after, light
+  blows cannot stagger it again, only flinch it (so light clicking cannot hold it). On raised claws a light blow
+  does not stop the strike: it lands, and you take the 35.
+- **Heavy blow.** Staggers it for 1.2 s, ignoring the lock, and **stops a strike**. After that, its next
+  2 strikes are **braced** (`melee.brace`): a heavy blow only glances them, so they must be dodged. This is what
+  stops heavy clicking from winning: the dodge-then-counter loop is how you win.
+- **Break.** A blow that takes Resolve across a segment line (75, 50, 25) holds it for 1.5 s, pushed back 1.2 m,
+  scores the stun points (+150, at most 5 a run). While it is held, or while a light blow lands on raised claws,
+  a blow cannot cross another line, so a segment is broken by a clean blow, not by hits it was guarded against.
+- **Drive-off.** Resolve reaching 0 holds it 1 s and then it withdraws (below). It scores +300, at most 3 a run;
+  the end screen's "Watcher driven off" counts them. It is not an escape.
+- **Return.** After the withdrawal it comes back with half its Resolve (never less than it had), and the HUD says
+  "It is coming back" until it next notices you.
+- **Knockback.** Each blow that staggers or breaks it pushes it away from you (light 0.35 m, heavy 0.9 m,
+  break and finish 1.2 m, over 0.12 s), stopping at walls.
+- **On the Watcher.** Each blow bends it back along its spine (more for a heavy one), holds it nearly still for a
+  few frames (hit-stop), and lights it for about a tenth of a second. The view dips and tilts for a moment
+  (`player/kick.ts`; none with reduced motion). A blow it takes on you plays the arms' damage clip.
+- **Words.** The warning box (`ui/Threat.tsx`) names the state for as long as it lasts: "It is listening", "It has
+  seen you", "Dodge!", "Staggered", "Recovering", "Driven off", "It is coming back", with a four-segment Resolve bar.
+  It keeps clear of the face, the touch buttons and the panels (`ui/placeWarning.ts`).
+- The pipe reaches it by its body (0.45 m), not only its centre: `inSwing` in `core/combat/melee.ts`. A swing
+  asks "did I hit?" for 0.1 s from its contact mark, so a Watcher that steps into reach a frame late is still hit.
+- A blow on a Watcher that is withdrawing or not hunting is no contact: the arms do not stop on it
+  (`watcherGuard`, read by `PipeControl.tsx`), and the "Driven off" label says why.
 
-A stun (heavy 1.8 s, or a second light blow at 1 s) no longer ends in a search at the same spot. When it wears off the
-Watcher walks to the dark edge of the village that is farthest from you, taking the walk it would
-really make: never one that brings it nearer to you than it is, and preferring one it can reach in
-12 s. There it stands for 9 s, blind and deaf to you and out of reach of more stuns (so a stun cannot
-be farmed for points), then returns to its round and may notice you again as usual. The withdrawal is
-not counted as an escape. `WATCHER.withdraw` holds the two times; the state is `withdraw`, drawn with
-the existing run and idle clips. The bell still drives it away for good.
+## Fight effects and weapon slots (15 Dec 2026, night)
+
+All of this is presentation or opt-in; none of it changes the Resolve rules above.
+
+- **Sparks.** A blow throws a short burst from the Watcher's chest towards you (`SPARKS` in `core/combat/config.ts`:
+  light 8, flinch 4, heavy 16, break 26, finish 36; a third as many with reduced motion). Pure core in
+  `levels/level01/impactSparks.ts`, drawn by `ImpactSparks.tsx`: round soft dots, additive, gone within 0.45 s, faded
+  out as they near the eye. Combat only; there are no ambient particles.
+- **Screen feedback** (`KICK`, `player/kick.ts`): a blow landed dips the view; heavy blows, breaks and drive-offs
+  also tremble it and punch the field of view in (heavy 1.2 deg, break 2.2, finish 3; a blow taken 2). A break and a
+  drive-off start a slow beat (0.18 s at 0.3 speed, 0.35 s at 0.2) in which only the Watcher's animation and the arms
+  run slower. The rules keep real time: the beat is not slow-motion for the game. With reduced motion the kick,
+  shake, field of view and beat are all off.
+- **Combat events** (`levels/level01/combatEvents.ts`): swing, blow, windup, driven. The sparks and the sounds listen.
+- **Sounds.** `action.swing`, `action.impact`, `watcher.hit`, `watcher.stunned`, `watcher.attack`, `watcher.retreat`,
+  `player.hurt` and `player.death` are called from `audio/runtime.ts`. **None is in `APPROVED_SOUNDS`, so the game is
+  silent for all of them** until the owner picks sounds from the listening sheet.
+- **Weapon slots** (`?slots`, off by default; `core/combat/loadout.ts`, `levels/level01/loadout.ts`): keys 1 and 2,
+  a slot label in the HUD, a touch Switch button (only when two slots have a weapon). Switching puts the weapon away
+  (0.25 s, arms empty), then raises the next (0.45 s, the pick-up clip); nothing can be swung in between, and a swing
+  in progress is not interrupted. **Slot 2 is empty and disabled**: pressing 2 flashes the dash and nothing else happens
+  until a second weapon is approved. `?slots=test` puts a second copy of the pipe in slot 2 only so the switch can be
+  tried. Slots are not saved. Candidate second weapons (CC0, none downloaded): a crowbar (Poly Haven `crowbar_01`) fits the
+  pipe's arm clips best; axes would need new clips.
+- **Enemy roles** are not built: that needs new enemies and models, which need the owner's approval first.
+
+## When it withdraws
+
+A drive-off (or a shove, which is not wired in the game) no longer ends in a search at the same spot. When the
+hold wears off the Watcher walks to the dark edge of the village that is farthest from you, taking the walk it
+would really make: never one that brings it nearer to you than it is, and preferring one it can reach in
+12 s. There it stands for 9 s, blind and deaf to you and out of reach of blows, then returns to its round and may
+notice you again as usual. The withdrawal is not counted as an escape. `WATCHER.withdraw` holds the two times; the
+state is `withdraw`, drawn with the existing run and idle clips. The bell still drives it away for good.
 
 ## In the game
 
@@ -60,9 +110,8 @@ the existing run and idle clips. The bell still drives it away for good.
 - Once it is near enough to strike it comes no nearer.
 - The warning text ("Dodge!") is placed by `ui/placeWarning.ts` over or under the face, or beside
   it when neither fits, and is tested never to overlap it at three screen sizes.
-- Fairness: the strike warning is 0.8 s; the guard after a stun is 2 s (a stagger has none, its
-  follow-up always counts); a heavy pipe blow on raised claws stops the strike regardless; a claw that
-  lands first knocks Mehdi's swing away.
+- Fairness: the strike warning is 0.8 s; a heavy pipe blow on raised claws stops the strike unless it is braced
+  (see above); a claw that lands first knocks Mehdi's swing away.
 - Hitting it is part of the pipe. On desktop, left click is light and right click heavy; the click that
   takes the mouse back after a pause is not a swing. On a touch screen the Strike and Heavy buttons
   are on by default in the code (`TOUCH_ATTACK` in `src/player/arms/preview.ts`); whether that default
@@ -128,7 +177,7 @@ house door, by keyboard and on two emulated phone sizes. **Nothing has been trie
 
 ## Remaining limitations
 
-**No sound**, so its warnings are only visual.
+**No sound is on** for it: the calls exist but are muted until the sounds are approved, so its warnings are only visual.
 
 **The model**
 

@@ -5,11 +5,14 @@ interface Window {
   __story?: typeof import('./levels/level01/story/store').useGame;
   /** Present only with ?debug: health and stamina, and a way to strike the player. */
   __vitals?: typeof import('./player/vitals').useVitals;
+  __score?: typeof import('./levels/level01/score').useScore;
   /** Present only with ?debug: how far the bell has been pulled. */
   __bell?: typeof import('./levels/level01/bell').useBell;
   /** Present only with ?debug: the event director's state, and a way to start one of its events. */
   __director?: ReturnType<typeof import('./levels/level01/director/debug').directorDebug>;
   __strike?: typeof import('./levels/level01/danger').strikePlayer;
+  /** Present only with ?debug: how many sparks bursts there were, and how many sparks are alive. */
+  __sparks?: { bursts: number; live: () => number };
   /** Present only with ?debug and ?watcher. */
   __watcher?: {
     get: () => {
@@ -21,7 +24,16 @@ interface Window {
       yaw: number;
       clip: import('./levels/level01/watcher/animator').ClipName | null;
       grace: number;
+      resolve: number;
+      open: number;
+      returning: boolean;
+      /** The last blow that reached it: how many, and what the last did. */
+      blow: import('./levels/level01/watcher/brain').BlowRecord;
+      /** How it is shown reacting: bend in radians, flash 0 to 1, seconds of hit-stop left, and how fast it is drawn (1, or less in a slow beat). */
+      react: { lean: number; flash: number; freeze: number; scale: number };
     };
+    /** Sets its Resolve (and the segment it is in), for tests. */
+    setResolve: (resolve: number) => void;
     place: (x: number, z: number, yaw: number) => void;
     reach: () => Record<string, { halfWidth: number; height: number }>;
     /** Where its face is drawn while a warning is up. */

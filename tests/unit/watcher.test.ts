@@ -244,49 +244,52 @@ describe('defence', () => {
     expect(again.events.filter((e) => e === 'stunned')).toEqual([]);
   });
 
-  it('staggers from a light blow, is stunned by a heavy one, and flinches from a thrown object', () => {
+  it('staggers from a light blow, breaks across a segment line, and flinches from a thrown object', () => {
+    // The heavy blow is the one that takes it across the 75 line.
     const cases = [
-      [{ kind: 'melee' }, 'staggered'],
-      [{ kind: 'melee', heavy: true }, 'stunned'],
-      [{ kind: 'thrown', from: { x: 0, z: -8 } }, 'stunned'],
+      [{ kind: 'melee' }, 100, ['blow', 'staggered']],
+      [{ kind: 'melee', heavy: true }, 80, ['blow', 'stunned']],
+      [{ kind: 'thrown', from: { x: 0, z: -8 } }, 100, ['stunned']],
     ] as const;
-    for (const [stimulus, event] of cases) {
+    for (const [stimulus, resolve, events] of cases) {
       const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+      w.resolve = resolve;
       const out = run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [stimulus] : [] }));
-      expect(out.events).toEqual([event]);
+      expect(out.events).toEqual(events);
     }
   });
 
-  it('feels the pipe only while it can be hurt', () => {
+  it('feels the pipe whenever it is in the hunt and not pulling back', () => {
     const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
     expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([true, true]);
-    // Staggered: the follow-up and a heavy blow both count.
-    run(w, field(), 0.05, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
-    expect(w.state).toBe('stunned');
-    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([true, true]);
-    // Stunned for real, then pulling back: nothing counts.
-    run(w, field(), 0.05, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
+    // Staggered, or even held by a break: the blow still counts, it only cannot take a segment.
+    for (const state of ['stunned', 'attack', 'chase', 'idle'] as const) {
+      w.state = state;
+      expect(feelsBlow(w, false)).toBe(true);
+    }
+    w.state = 'withdraw';
     expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([false, false]);
-    run(w, field(), 1.2, () => ({ player: player({ z: -1.5 }) }));
-    expect(w.state).toBe('withdraw');
-    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([false, false]);
+    w.state = 'chase';
+    w.present = false;
+    expect(feelsBlow(w, false)).toBe(false);
   });
 
   it('is reached by the pipe at its body, not only its centre', () => {
     const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
     // 2.4 m centre to centre: within the swing's 2 m of its 0.45 m body.
     const out = run(w, field(), 0.05, (t) => ({ player: player({ z: -2.4 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
-    expect(out.events).toEqual(['staggered']);
+    expect(out.events).toEqual(['blow', 'staggered']);
     const far = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
     const none = run(far, field(), 0.05, (t) => ({ player: player({ z: -2.6 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
     expect(none.events).not.toContain('staggered');
+    expect(none.events).not.toContain('blow');
   });
 });
 
-describe('withdrawing after a stun', () => {
+describe('withdrawing after a shove', () => {
   const stunnedWatcher = () => {
     const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
-    run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee', stun: 1.8, heavy: true }] : [] }));
+    run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'push' }] : [] }));
     expect(w.state).toBe('stunned');
     return w;
   };
@@ -531,5 +534,264 @@ describe('fairness', () => {
       expect(other.state).toBe(base.state);
       expect(gap(other, base)).toBeLessThan(0.6);
     }
+  });
+});
+
+describe('Resolve: the pipe against the Watcher', () => {
+  const FACE = { x: 0, z: -1 };
+  const close = player({ z: -1.5 });
+  /** One frame with a blow in it. */
+  const hit = (w: Watcher, heavy = false, who = close, world = field()) =>
+    updateWatcher(w, { stage: 'hunting', player: who, stimuli: [{ kind: 'melee', heavy }] }, world, 1 / 60);
+  const wait = (w: Watcher, seconds: number, who = close, world = field()) =>
+    run(w, world, seconds, () => ({ player: who }), 60);
+  /** A hunter whose strike is about to land or miss. */
+  const striker = (resolve: number = WATCHER.resolve.max) => {
+    const w = hunter({ x: 0, z: 0 }, FACE);
+    w.resolve = resolve;
+    return w;
+  };
+  const winding = (who = close, resolve: number = WATCHER.resolve.max) => {
+    const w = striker(resolve);
+    run(w, field(), 3, () => ({ player: who }), 60, (w) => w.state === 'attack');
+    expect(w.state).toBe('attack');
+    return w;
+  };
+
+  it('takes Resolve from every blow that reaches it, and records what the blow did', () => {
+    const light = striker();
+    hit(light);
+    expect(light.resolve).toBe(WATCHER.resolve.max - WATCHER.blow.light);
+    expect(light.blow).toMatchObject({ n: 1, kind: 'stagger', heavy: false, counter: false, damage: WATCHER.blow.light });
+    const heavy = striker();
+    hit(heavy, true);
+    expect(heavy.resolve).toBe(WATCHER.resolve.max - WATCHER.blow.heavy);
+    expect(heavy.blow).toMatchObject({ kind: 'stagger', heavy: true, damage: WATCHER.blow.heavy });
+    // Across a segment line it breaks instead.
+    const breaker = striker(WATCHER.resolve.segment * 3 + 5);
+    hit(breaker, true);
+    expect(breaker.blow.kind).toBe('break');
+  });
+
+  it('is knocked back away from you, and no further than the wall behind it', () => {
+    const w = striker();
+    hit(w);
+    wait(w, 0.3);
+    // It was shoved along +z, away from the player at -1.5.
+    expect(w.z).toBeGreaterThan(WATCHER.melee.knock.light - 0.05);
+    expect(w.z).toBeLessThan(WATCHER.melee.knock.light + 0.05);
+    expect(Math.abs(w.x)).toBeLessThan(1e-6);
+
+    const walled = striker();
+    const world = field([wall(0, 0.9, 6, 0.4)]);
+    hit(walled, true, close, world);
+    wait(walled, 0.5, close, world);
+    expect(walled.z).toBeLessThanOrEqual(0.9 - 0.2 - WATCHER.radius + 0.01);
+  });
+
+  it('staggers for a moment from a light blow and then carries on at you, not away', () => {
+    const w = striker();
+    hit(w);
+    expect(w.state).toBe('stunned');
+    expect(w.staggered).toBe(true);
+    const out = wait(w, 1);
+    expect([...out.states]).toEqual(['stunned', 'chase', 'attack']);
+    expect(out.states).not.toContain('withdraw');
+  });
+
+  it('cannot be held in a stagger by light blows, but heavy ones always stagger', () => {
+    const w = striker();
+    hit(w);
+    wait(w, WATCHER.melee.stagger + 0.05);
+    expect(w.state).not.toBe('stunned');
+    // Inside the lock a light blow costs Resolve and flinches it, nothing more.
+    const before = w.resolve;
+    const state = w.state;
+    const events = hit(w);
+    expect(events).toEqual(['blow']);
+    expect(w.state).toBe(state);
+    expect(w.blow.kind).toBe('flinch');
+    // A blow it shrugs off only glances.
+    expect(w.resolve).toBe(before - WATCHER.blow.light * WATCHER.blow.glancing);
+    // Once the lock is over it staggers again.
+    wait(w, WATCHER.melee.staggerLock + 0.1);
+    w.resolve = WATCHER.resolve.max;
+    expect(hit(w)).toContain('staggered');
+    const lock = striker();
+    hit(lock);
+    expect(hit(lock, true)).toContain('blow');
+    expect(lock.blow.heavy).toBe(true);
+  });
+
+  it('does not stop a strike for a light blow, and a heavy blow does', () => {
+    const light = winding();
+    const events: WatcherEvent[] = [];
+    events.push(...hit(light));
+    expect(light.state).toBe('attack');
+    expect(light.blow.kind).toBe('flinch');
+    events.push(...wait(light, 1).events);
+    expect(events).toContain('hit');
+
+    const heavy = winding();
+    const out = [...hit(heavy, true), ...wait(heavy, 2).events];
+    expect(heavy.blow.kind).toBe('stagger');
+    expect(out).not.toContain('hit');
+    expect(out).not.toContain('missed');
+  });
+
+  it('is open to a counter only after a strike that missed you', () => {
+    // A strike on a player who is not in reach by the time it lands.
+    const w = winding();
+    expect(w.open).toBe(0);
+    const out = run(w, field(), 1, () => ({ player: player({ z: -4 }) }), 60, (_, e) => has(e, 'missed'));
+    expect(has(out.events, 'missed')).toBe(true);
+    expect(w.open).toBeGreaterThan(WATCHER.counter.window - 0.05);
+    // Landing in the opening: more Resolve.
+    const before = w.resolve;
+    hit(w, false, player({ z: -1.5 }));
+    expect(w.blow.counter).toBe(true);
+    expect(before - w.resolve).toBeCloseTo(WATCHER.blow.light * WATCHER.blow.counter, 5);
+    // The opening closes, and does not exist after a strike that hit.
+    const closed = striker();
+    run(closed, field(), 3, () => ({ player: close }), 60, (_, e) => has(e, 'hit'));
+    expect(closed.open).toBe(0);
+    const late = winding();
+    run(late, field(), 1, () => ({ player: player({ z: -4 }) }), 60, (_, e) => has(e, 'missed'));
+    wait(late, WATCHER.counter.window + 0.1, player({ z: -4 }));
+    expect(late.open).toBe(0);
+  });
+
+  it('gives no counter bonus while the next strike is being wound up', () => {
+    const w = winding();
+    w.open = 1;
+    hit(w);
+    expect(w.blow.counter).toBe(false);
+    expect(w.blow.damage).toBe(WATCHER.blow.light * WATCHER.blow.glancing);
+  });
+
+  it('breaks at each segment, held for a while, then carries on at you', () => {
+    const w = striker(WATCHER.resolve.segment * 3 + 5);
+    const events = hit(w);
+    // 80 -> 70: across the 75 line.
+    expect(events).toEqual(['blow', 'stunned']);
+    expect(w.blow.kind).toBe('break');
+    expect(w.state).toBe('stunned');
+    expect(w.stunFor).toBeCloseTo(WATCHER.melee.break, 1);
+    const out = wait(w, WATCHER.melee.break + 0.2);
+    expect(out.states).toContain('chase');
+    expect(out.states).not.toContain('withdraw');
+  });
+
+  it('cannot be broken a second time inside a break, nor finished from the last segment, by a blow it was guarded against', () => {
+    const w = striker(WATCHER.resolve.segment * 3 + 5);
+    hit(w);
+    expect(w.state).toBe('stunned');
+    // Held by the break: many blows cost Resolve, but never past the segment line.
+    for (let i = 0; i < 20; i++) hit(w, i % 2 === 0);
+    expect(w.state).toBe('stunned');
+    expect(w.resolve).toBeGreaterThanOrEqual(WATCHER.resolve.segment * 2 + 1);
+    expect(w.resolve).toBeLessThanOrEqual(WATCHER.resolve.segment * 3);
+
+    // A light blow on raised claws cannot take the last of a segment either.
+    const last = winding(close, 3);
+    hit(last);
+    expect(last.resolve).toBe(1);
+    expect(last.state).toBe('attack');
+  });
+
+  it('is driven off when its Resolve runs out, and then cannot be hit, however you chase it', () => {
+    const w = striker(10);
+    const events = hit(w);
+    expect(events).toEqual(['blow', 'driven']);
+    expect(w.resolve).toBe(0);
+    expect(w.blow.kind).toBe('finish');
+    const out = wait(w, WATCHER.melee.finish + 0.3);
+    expect([...out.states]).toEqual(['stunned', 'withdraw']);
+    for (let i = 0; i < 10; i++) expect(hit(w)).toEqual([]);
+    expect(w.resolve).toBe(0);
+  });
+
+  it('comes back with half its Resolve, and says so until it notices you again', () => {
+    const w = striker(10);
+    hit(w);
+    const far = player({ x: 35, z: 35 });
+    run(w, field(), 40, () => ({ player: far }), 60, (w) => w.state === 'return' || w.state === 'patrol');
+    expect(w.resolve).toBe(WATCHER.resolve.returnTo);
+    expect(w.returning).toBe(true);
+    // Back on you: it is no longer "coming back".
+    Object.assign(w, { x: 0, z: 0, yaw: 0, path: [], route: [] });
+    const near = player({ z: -1 });
+    run(w, field(), 10, () => ({ player: near }), 60, (w) => w.state === 'chase' || w.state === 'attack');
+    expect(['chase', 'attack']).toContain(w.state);
+    expect(w.returning).toBe(false);
+  });
+
+  it('keeps its Resolve when it is only shoved off, and never loses more than it has', () => {
+    const w = striker();
+    updateWatcher(w, { stage: 'hunting', player: close, stimuli: [{ kind: 'push' }] }, field(), 1 / 60);
+    expect(w.resolve).toBe(WATCHER.resolve.max);
+    const low = striker(3);
+    hit(low, true);
+    expect(low.resolve).toBe(0);
+  });
+
+  it('is not driven off by light blows alone faster than it takes to land them', () => {
+    // The best a light-only player can do: every swing lands in a stagger, once the lock lets it.
+    const w = striker();
+    let t = 0;
+    let driven = false;
+    while (!driven && t < 30) {
+      const events = hit(w);
+      driven = events.includes('driven');
+      t += 0.567;
+      if (!driven) wait(w, 0.567);
+    }
+    expect(driven).toBe(true);
+    // Ten light blows is at least five seconds of swinging.
+    expect(t).toBeGreaterThan(5);
+  });
+});
+
+describe('braced against a second heavy blow', () => {
+  const close = player({ z: -1.5 });
+  const hit = (w: Watcher, heavy: boolean) =>
+    updateWatcher(w, { stage: 'hunting', player: close, stimuli: [{ kind: 'melee', heavy }] }, field(), 1 / 60);
+  const windingWatcher = () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    run(w, field(), 3, () => ({ player: close }), 60, (w) => w.state === 'attack');
+    expect(w.state).toBe('attack');
+    return w;
+  };
+
+  it('stops the first strike with a heavy blow, and the next ones cannot be stopped, only dodged', () => {
+    const w = windingWatcher();
+    hit(w, true);
+    expect(w.state).toBe('stunned');
+    expect(w.brace).toBe(WATCHER.melee.brace);
+    // Every strike it makes now, a heavy blow only glances.
+    for (let strikes = 0; strikes < WATCHER.melee.brace; strikes++) {
+      run(w, field(), 6, () => ({ player: close }), 60, (w) => w.state === 'attack' && !w.struck);
+      expect(w.state).toBe('attack');
+      const before = w.resolve;
+      const events = hit(w, true);
+      expect(events).toEqual(['blow']);
+      expect(w.state).toBe('attack');
+      expect(w.blow.kind).toBe('flinch');
+      expect(before - w.resolve).toBeLessThanOrEqual(WATCHER.blow.heavy * WATCHER.blow.glancing + 1e-9);
+      const out = run(w, field(), 2, () => ({ player: close }), 60, (_, e) => has(e, 'hit') || has(e, 'missed'));
+      expect(has(out.events, 'hit')).toBe(true);
+    }
+    // After that it can be stopped again.
+    expect(w.brace).toBe(0);
+    run(w, field(), 6, () => ({ player: close }), 60, (w) => w.state === 'attack' && !w.struck);
+    hit(w, true);
+    expect(w.state).toBe('stunned');
+  });
+
+  it('a light blow never stopped a strike, so it does not brace it', () => {
+    const w = windingWatcher();
+    hit(w, false);
+    expect(w.brace).toBe(0);
+    expect(w.state).toBe('attack');
   });
 });

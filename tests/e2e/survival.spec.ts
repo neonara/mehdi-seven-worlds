@@ -279,7 +279,7 @@ test.describe('keyboard', () => {
     expect(await strike(page, COMBAT.maxHealth)).toBe('killed');
     await expect(page.getByRole('heading', { name: 'YOU FELL' })).toBeVisible();
     const summary = page.locator('.summary');
-    for (const label of ['Score', 'Survived', 'Monsters defeated', 'Objectives completed', 'Best score']) {
+    for (const label of ['Score', 'Survived', 'Watcher driven off', 'Objectives completed', 'Best score']) {
       await expect(summary).toContainText(label);
     }
     await page.waitForTimeout(1800);

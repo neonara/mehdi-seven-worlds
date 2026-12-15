@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MELEE } from '../../src/core/combat/config';
-import { inSwing, newMelee, stepMelee, type Melee, type SwingKind } from '../../src/core/combat/melee';
+import { inSwing, landBlow, newMelee, stepMelee, type Melee, type SwingKind } from '../../src/core/combat/melee';
 import { newVitals, spend } from '../../src/core/combat/vitals';
 import { createArmsAnimator, type ArmsInput } from '../../src/player/arms/animator';
 
 const DT = 1 / 60;
 
 /** Presses at the given times and says when swings began and landed. */
-function swings(presses: Record<number, SwingKind>, seconds: number, afford = true) {
+function swings(presses: Record<number, SwingKind>, seconds: number, afford = true, meets = true) {
   let melee: Melee = newMelee();
   const started: [number, SwingKind][] = [];
   const landed: [number, SwingKind][] = [];
@@ -15,7 +15,11 @@ function swings(presses: Record<number, SwingKind>, seconds: number, afford = tr
     const out = stepMelee(melee, DT, presses[frame] ?? null, () => afford);
     melee = out.melee;
     if (out.started) started.push([frame * DT, out.started]);
-    if (out.contact) landed.push([frame * DT, out.contact]);
+    if (out.contact) {
+      landed.push([frame * DT, out.contact]);
+      // The swing met something, so it is not asked about again.
+      if (meets) melee = landBlow(melee);
+    }
   }
   return { started, landed };
 }
@@ -27,6 +31,22 @@ describe('a swing of the pipe', () => {
       expect(landed).toHaveLength(1);
       expect(landed[0][0]).toBeCloseTo(MELEE[kind].contact, 1);
     }
+  });
+
+  it('is asked about for a short window after its mark when it has met nothing, and then no more', () => {
+    for (const kind of ['light', 'heavy'] as const) {
+      const { landed } = swings({ 0: kind }, 2, true, false);
+      const frames = Math.round(MELEE.window / DT);
+      // The mark's own frame, and each frame to the end of the window.
+      expect(landed.length).toBeGreaterThanOrEqual(frames);
+      expect(landed.length).toBeLessThanOrEqual(frames + 2);
+      expect(landed[0][0]).toBeCloseTo(MELEE[kind].contact, 1);
+      expect(landed.at(-1)![0] - landed[0][0]).toBeLessThanOrEqual(MELEE.window + DT);
+    }
+  });
+
+  it('is asked about once if it meets something at its mark', () => {
+    expect(swings({ 0: 'light' }, 2, true, true).landed).toHaveLength(1);
   });
 
   it('is not restarted by clicking again, except near its end', () => {

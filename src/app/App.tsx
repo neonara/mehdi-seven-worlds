@@ -11,6 +11,7 @@ import { goFullscreen, requestPointerLock, resume } from '../player/session';
 import { useDesktopInput } from '../player/useDesktopInput';
 import { useVitals } from '../player/vitals';
 import { useBell } from '../levels/level01/bell';
+import { useScore } from '../levels/level01/score';
 import { directorDebug } from '../levels/level01/director/debug';
 import { Ending } from '../ui/Ending';
 import { FpsMeter } from '../ui/FpsMeter';
@@ -20,7 +21,7 @@ import { ErrorScreen, GameOver, LoadingScreen, PauseMenu, ReadyScreen, TitleScre
 import { RotatePrompt, TouchControls } from '../ui/TouchControls';
 import { useMap } from '../ui/mapStore';
 import { useIsTouch } from '../ui/useMediaQuery';
-import { HitFlash } from '../ui/Vitals';
+import { HitFlash, LowHealth } from '../ui/Vitals';
 
 const importGame = () => import('./GameCanvas');
 const GameCanvas = lazy(importGame);
@@ -101,6 +102,7 @@ export function App() {
     if (!query.has('debug')) return;
     window.__story = useGame;
     window.__vitals = useVitals;
+    window.__score = useScore;
     window.__strike = strikePlayer;
     window.__bell = useBell;
     window.__director = directorDebug();
@@ -129,6 +131,7 @@ export function App() {
       {phase === 'loading' && <LoadingScreen />}
       {phase === 'ready' && <ReadyScreen isTouch={isTouch} onStart={play} />}
       <HitFlash />
+      <LowHealth />
       <Hud isTouch={isTouch} />
       {phase === 'playing' && isTouch && <TouchControls />}
       {phase === 'paused' && (

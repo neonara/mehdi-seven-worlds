@@ -7,6 +7,7 @@ import { VillageScene } from '../levels/level01/VillageScene';
 import { PLAYER } from '../player/player.config';
 import { AutoQuality } from './AutoQuality';
 import { DebugStats } from './DebugStats';
+import { PostEffects } from './post/PostEffects';
 
 /** Calls back once shaders are compiled and a frame has been drawn. */
 function FirstFrame({ onReady }: { onReady: () => void }) {
@@ -41,6 +42,8 @@ export default function GameCanvas({ onReady }: { onReady: () => void }) {
         <VillageScene quality={quality} />
         <FirstFrame onReady={onReady} />
       </Suspense>
+      {/* Inside the same Canvas and renderer: off on Low, or with ?post=off (post/post.config). */}
+      <PostEffects quality={quality} />
       <AutoQuality />
       <DebugStats />
     </Canvas>

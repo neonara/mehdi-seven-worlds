@@ -42,8 +42,7 @@ kept. See `docs/world-1-survival-expansion.md`.
 The village is not fixed: a small event director (`src/levels/level01/director/`) decides when something quiet happens, such as a lamp stuttering, the church door being knocked on, or a room changing while you are away. It is seeded, saved with the game, and has no hostile events yet. See section 16 of `docs/world-1-dynamic-events-proposal.md`. With `?debug`, `window.__director` shows its state and can start an event.
 
 A steel pipe lies on the garage floor: take it with E (or Use) and swing with left and right click.
-Touch attack buttons are a prototype (`?touchattack`); without that flag a touch screen is not
-offered the pipe. The fuel canister, gear, bell rope and key fragment are now in the game. See
+Touch screens swing it with the Strike and Heavy buttons (tested on emulated touch only, not a real phone). The fuel canister, gear, bell rope and key fragment are now in the game. See
 `docs/prototypes.md`.
 
 Testing on a phone (same Wi-Fi): `npm run build && npm run preview -- --host`, open the "Network"

@@ -16,9 +16,14 @@ describe("Nour's photograph", () => {
     expect(spot.y).toBeLessThan(crate.y + 0.4);
     // The face is local +X turned by yaw: (cos, -sin).
     const face = { x: Math.cos(spot.yaw), z: -Math.sin(spot.yaw) };
-    const toGate = { x: SPAWN.x - spot.x, z: SPAWN.z - spot.z };
-    const along = (face.x * toGate.x + face.z * toGate.z) / Math.hypot(toGate.x, toGate.z);
-    expect(along).toBeGreaterThan(0.99);
+    const toward = (p: { x: number; z: number }) => {
+      const d = { x: p.x - spot.x, z: p.z - spot.z };
+      return (face.x * d.x + face.z * d.z) / Math.hypot(d.x, d.z);
+    };
+    // Whoever walks in from the gate sees it from the front, within 50 degrees...
+    expect(toward(SPAWN)).toBeGreaterThan(Math.cos((50 * Math.PI) / 180));
+    // ...and the lamp beside it lights the face, not the back.
+    expect(toward({ x: -25, z: -1.5 })).toBeGreaterThan(0.3);
   });
 
   it('is in the open, within a few metres of a lit street lamp and not in anyone’s way', () => {

@@ -211,7 +211,7 @@ say plainly that no human played it and no real phone was used, if that is still
 Approved: boss option B; Retry restarts World 1 (timer and run score reset, best score and world
 progress kept); the score table above with bandages at +50; model budgets (small monster 5,000
 triangles, boss 15,000, maximums); build order A, B, M, C, D, E, F; the monster and boss designs
-are **not** approved and need your look first; `?touchattack` stays a test flag.
+are **not** approved and need your look first; the touch Strike/Heavy layout 2 was approved on 15 December and is now on by default.
 
 ### Stage A: what is built
 

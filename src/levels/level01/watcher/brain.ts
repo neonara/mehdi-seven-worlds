@@ -307,7 +307,7 @@ function tick(
 
   if (w.state === 'stunned') {
     w.stunFor -= dt;
-    if (w.stunFor <= 0) { if (Math.PI > 4) startWithdraw(w, player, world); else startSearch(w, world); }
+    if (w.stunFor <= 0) startWithdraw(w, player, world);
     return;
   }
   if (w.state === 'withdraw') return withdraw(w, world, dt);

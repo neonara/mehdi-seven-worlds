@@ -84,9 +84,10 @@ test.describe('keyboard', () => {
     await page.keyboard.down('KeyE');
     await expect(page.locator('.bell-bar')).toContainText('Ringing');
     await page.waitForTimeout(2500);
-    await shot(page, info, 'bell-ringing');
+    // Let go before anything slow (a screenshot can take seconds on a busy machine, and the bar keeps filling).
     await page.keyboard.up('KeyE');
     const kept = (await bell(page)).progress;
+    await shot(page, info, 'bell-half-pulled');
     // About 2.5 of 8 seconds: well started, nowhere near done.
     expect(kept).toBeGreaterThan(0.15);
     expect(kept).toBeLessThan(0.6);
@@ -131,18 +132,23 @@ test.describe('keyboard', () => {
     await standAt(page, 'bell');
     await page.keyboard.down('KeyE');
     await expect.poll(async () => (await bell(page)).progress).toBeGreaterThan(0.1);
-    const before = (await bell(page)).progress;
-    await page.evaluate(() => window.__vitals!.getState().strike(10));
-    await expect.poll(async () => (await bell(page)).staggered).toBe(true);
+    // Struck, and watched from inside the page, so that nothing slow (a screenshot, a busy machine) comes between
+    // the blow and what is measured: no progress while knocked off, though E is still held.
+    const knocked = await page.evaluate(async () => {
+      window.__vitals!.getState().strike(10);
+      for (let i = 0; i < 600 && !window.__bell!.getState().staggered; i++) await new Promise(requestAnimationFrame);
+      const first = window.__bell!.getState();
+      await new Promise((r) => setTimeout(r, 300));
+      return { first, later: window.__bell!.getState() };
+    });
+    expect(knocked.first.staggered).toBe(true);
+    expect(knocked.first.pulling).toBe(false);
+    expect(knocked.later.progress).toBeLessThan(knocked.first.progress + 0.05);
     await expect(page.locator('.bell-bar')).toContainText('Knocked off the rope');
     await shot(page, info, 'bell-knocked-off');
-    expect((await bell(page)).pulling).toBe(false);
-    // Still held, but no progress while staggered.
-    await page.waitForTimeout(BELL.stagger * 1000 * 0.5);
-    expect((await bell(page)).progress).toBeLessThan(before + 0.05);
     // Then it carries on from where it was.
     await expect.poll(async () => (await bell(page)).pulling, { timeout: 4000 }).toBe(true);
-    await expect.poll(async () => (await bell(page)).progress, { timeout: 4000 }).toBeGreaterThan(before + 0.02);
+    await expect.poll(async () => (await bell(page)).progress, { timeout: 4000 }).toBeGreaterThan(knocked.first.progress + 0.02);
     await page.keyboard.up('KeyE');
   });
 

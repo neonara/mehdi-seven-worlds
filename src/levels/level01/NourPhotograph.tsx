@@ -29,7 +29,7 @@ function mount(picture: HTMLImageElement | ImageBitmap, aspect: number) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#e6dfcf';
+  ctx.fillStyle = '#c9bfa6';
   ctx.fillRect(0, 0, width, height);
   const margin = Math.round(width * PHOTOGRAPH.mat);
   const w = width - margin * 2;

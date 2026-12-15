@@ -66,10 +66,22 @@ async function confront(page: Page, ahead: number) {
   await place(page, 6 + ahead, 2, WEST);
 }
 
-test('the normal game has no Watcher and never asks for its model', async ({ page }) => {
-  const asked: string[] = [];
-  page.on('request', (r) => r.url().includes('watcher') && asked.push(r.url()));
+test('the normal game has the Watcher, from the model the build ships', async ({ page }) => {
+  const problems = watch(page);
+  const asked: number[] = [];
+  page.on('response', (r) => r.url().endsWith('/assets/characters/watcher.glb') && asked.push(r.status()));
+  // No flag and no help from the test: the shipped file.
   await enter(page, { url: '/?debug' });
+  await startHunt(page);
+  await expect.poll(async () => page.evaluate(() => window.__watcher !== undefined), { timeout: 30_000 }).toBe(true);
+  expect(asked).toEqual([200]);
+  expect(problems).toEqual([]);
+});
+
+test('?nowatcher leaves it out and never asks for its model', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => r.url().includes('watcher.glb') && asked.push(r.url()));
+  await enter(page, { url: '/?debug&nowatcher' });
   await startHunt(page);
   await page.waitForTimeout(2000);
   expect(await page.evaluate(() => window.__watcher)).toBeUndefined();

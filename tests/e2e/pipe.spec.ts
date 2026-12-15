@@ -158,6 +158,37 @@ test('a blow staggers the Watcher and scores', async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test('after a stun the Watcher pulls back instead of pressing on', async ({ page }) => {
+  const problems = watch(page);
+  await serve(page);
+  await enter(page, '/?debug&watcher');
+  await page.waitForFunction(() => window.__watcher, null, { timeout: 60_000 });
+  await take(page);
+  await page.evaluate(() => {
+    window.__game!.setPose(6, 2, -Math.PI / 2);
+    window.__story!.setState((s) => ({
+      story: { ...s.story, items: ['flashlight', 'fuse', 'canister'], flashlightOn: true, radioHeard: true },
+    }));
+    window.__watcher!.place(7.6, 2, Math.PI / 2);
+  });
+  await click(page);
+  const state = () => page.evaluate(() => window.__watcher!.get().state);
+  const gap = () =>
+    page.evaluate(() => {
+      const w = window.__watcher!.get();
+      const p = window.__game!.getState();
+      return Math.hypot(w.x - p.x, w.z - p.z);
+    });
+  await expect.poll(state, { intervals: [50] }).toBe('stunned');
+  const near = await gap();
+  await expect.poll(state, { intervals: [100], timeout: 20_000 }).toBe('withdraw');
+  // It walks away, and the player is not touched.
+  await expect.poll(gap, { intervals: [200], timeout: 30_000 }).toBeGreaterThan(near + 4);
+  expect(await state()).toBe('withdraw');
+  expect(await page.evaluate(() => window.__vitals!.getState().v.health)).toBe(100);
+  expect(problems).toEqual([]);
+});
+
 test('a claw that lands first knocks the swing away: they cannot both land', async ({ page }) => {
   const problems = watch(page);
   await serve(page);

@@ -25,17 +25,16 @@ Fairness rules, as approved:
 - Whoever is struck first wins: a claw that lands while Mehdi is mid-swing knocks the swing away.
 - No other weapon, and no firearms.
 
-`?nopipe` leaves it out, for comparison. **The Watcher is not in the normal game**, so for now there
-is nothing to hit: add `?watcher` to fight it. Numbers: `MELEE` in `src/core/combat/config.ts`. The
+`?nopipe` leaves it out, for comparison. **The Watcher is in the normal game** (hunting from the second component): hit it to stun it. Numbers: `MELEE` in `src/core/combat/config.ts`. The
 spot is `PIPE_SPOT` in `src/levels/level01/pipeSpot.ts`; the story fact is `weapon` in `story.ts`.
 
-### Touch attack buttons: prototype behind `?touchattack` (layout 2, awaiting approval)
+### Touch attack buttons: on by default (layout 2, approved 15 December)
 
 With the pipe in hand, two buttons join the third column, left of Jump and Dodge: **Strike**
 (64 × 64 px, bottom) and **Heavy** (64 × 52 px, above). The subtitle and the interaction prompt move
-left to make room. **Not on by default**: until you approve the layout, a touch screen without
-`?touchattack` is not offered the pipe at all (no prompt, no model downloaded), since it could not
-swing it.
+left to make room. **On by default** since you approved the layout: a touch screen is offered the pipe like a desktop
+one. `?touchattack` is still accepted and does nothing extra; `?nopipe` leaves the pipe out. Only
+emulated touch has been tested, never a real phone.
 
 What changed from layout 1 (72 px wide, 75% opaque fill, 192 px from the right edge), after the robe
 vanished behind the buttons at close range:

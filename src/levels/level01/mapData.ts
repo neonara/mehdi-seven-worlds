@@ -121,7 +121,7 @@ function known(s: StoryState, id: string): boolean {
 
 /**
  * The markers to draw. `pipe` is whether this build lets the player take the
- * steel pipe at all (it does not on a touch screen without `?touchattack`).
+ * steel pipe at all (it does not with `?nopipe`).
  */
 export function markers(s: StoryState, { pipe }: { pipe: boolean }): MapMarker[] {
   const out: MapMarker[] = SPOTS.filter((spot) => known(s, spot.id)).map((spot) => ({

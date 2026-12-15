@@ -60,8 +60,12 @@ async function standAt(page: Page, id: Target) {
 /** How far one dodge carries from open ground, and in which direction. */
 async function dodged(page: Page, press: () => Promise<void>) {
   await page.evaluate((stamina) => window.__vitals!.setState((s) => ({ v: { ...s.v, stamina, exhausted: false, cooldown: 0 } })), COMBAT.maxStamina);
-  await pose(page, 6, 0, EAST);
-  await page.waitForTimeout(500);
+  // The end of the opening puts the player back at the gate, which on a busy machine can come after this pose.
+  for (let tries = 0; tries < 6; tries++) {
+    await pose(page, 6, 0, EAST);
+    await page.waitForTimeout(500);
+    if (Math.abs((await player(page)).x - 6) < 0.1) break;
+  }
   await press();
   await expect.poll(async () => (await vitals(page)).stamina).toBeLessThan(COMBAT.maxStamina);
   await expect.poll(async () => (await vitals(page)).cooldown, { timeout: 30_000 }).toBe(0);

@@ -1,5 +1,5 @@
 /**
- * The touch attack buttons (Strike and Heavy), a prototype behind `?touchattack`.
+ * The touch attack buttons (Strike and Heavy). On by default since layout 2 was approved; `?touchattack` is still accepted.
  * Emulated touch screens only: a real phone has not been tried.
  */
 import { existsSync } from 'node:fs';
@@ -87,12 +87,20 @@ const centre = async (page: Page, name: string) => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test.describe('without ?touchattack, a touch screen is not offered the pipe', () => {
+test.describe('a touch screen is offered the pipe without any flag', () => {
   test.use({ viewport: SIZES[0].viewport, hasTouch: true, isMobile: true });
-  test('no model asked for, no prompt, no buttons', async ({ page }) => {
+  test('the prompt, Use, then Strike and Heavy; ?nopipe still leaves it out', async ({ page }) => {
+    await enter(page, '/?debug');
+    await expect(button(page, 'Strike')).toHaveCount(0);
+    await besideThePipe(page);
+    await expect(button(page, 'Use')).toBeVisible();
+    await button(page, 'Use').tap();
+    await expect(button(page, 'Strike')).toBeVisible();
+    await expect(button(page, 'Heavy')).toBeVisible();
+
     const asked: string[] = [];
     page.on('request', (r) => /SteelPipe|arms-pipe/.test(r.url()) && asked.push(r.url()));
-    await enter(page, '/?debug');
+    await enter(page, '/?debug&nopipe');
     await page.evaluate(([px, pz]) => window.__game!.setPose(px + 1.3, pz, Math.PI / 2, -0.8), [PIPE_SPOT.x, PIPE_SPOT.z]);
     await page.waitForTimeout(800);
     await expect(page.locator('.prompt')).toBeHidden();
@@ -123,8 +131,9 @@ for (const { label, viewport } of SIZES) {
         const before = await stamina(page);
         await button(page, name).tap();
         await expect.poll(async () => (await arms(page)).left).toBe(`pipe_${kind}`);
-        if (kind === 'heavy') await shot(page, info, `touch-pipe-heavy-${label}`);
+        // Measured before the screenshot: strength comes back while a slow one is taken.
         expect(before - (await stamina(page))).toBeGreaterThan(MELEE[kind].stamina / 2);
+        if (kind === 'heavy') await shot(page, info, `touch-pipe-heavy-${label}`);
         await expect.poll(async () => (await arms(page)).left).toBe('pipe_idle');
       }
       expect(problems).toEqual([]);
@@ -341,10 +350,11 @@ for (const { label, viewport } of SIZES) {
       await facing(0.9);
       await drawnBack();
       await page.waitForTimeout(100);
-      await shot(page, info, `touch-close-${label}`);
       await button(page, 'Heavy').tap();
       await expect.poll(async () => (await watcher(page)).state, { intervals: [30], timeout: 3000 }).toBe('stunned');
       expect(await health()).toBe(100);
+      // After the blow, not before: a screenshot taken during the wind-up can outlast the 0.8 s warning on a busy machine.
+      await shot(page, info, `touch-close-${label}`);
 
       // Well past its guard, from a fresh wind-up: Strike on its claws as they rise.
       await page.waitForTimeout(4500);

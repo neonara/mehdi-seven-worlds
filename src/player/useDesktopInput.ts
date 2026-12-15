@@ -83,9 +83,18 @@ export function useDesktopInput() {
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
-      if (!document.pointerLockElement) requestPointerLock();
       // Left swings, right swings hard.
-      if (PIPE_ENABLED && (e.button === 0 || e.button === 2)) input.attack = e.button === 0 ? 'light' : 'heavy';
+      const swing = PIPE_ENABLED && (e.button === 0 || e.button === 2) ? (e.button === 0 ? 'light' : 'heavy') : null;
+      if (document.pointerLockElement) {
+        if (swing) input.attack = swing;
+        return;
+      }
+      // A click that takes the mouse back (after a pause, or another window) is not a
+      // swing. If the browser refuses the mouse, or cannot say, it is one.
+      const taken = requestPointerLock();
+      if (!swing) return;
+      if (!taken) input.attack = swing;
+      else void taken.then((locked) => !locked && playing() && (input.attack = swing));
     };
     const menu = (e: MouseEvent) => PIPE_ENABLED && playing() && e.preventDefault();
     const mouseUp = () => (dragging = false);

@@ -139,7 +139,7 @@ test('clicking swings it, left and right, and each costs strength', async ({ pag
   expect(problems).toEqual([]);
 });
 
-test('a blow staggers the Watcher and scores', async ({ page }) => {
+test('a heavy blow stuns the Watcher and scores', async ({ page }) => {
   const problems = watch(page);
   await serve(page);
   await enter(page, '/?debug&watcher');
@@ -152,13 +152,13 @@ test('a blow staggers the Watcher and scores', async ({ page }) => {
     }));
     window.__watcher!.place(7.6, 2, Math.PI / 2);
   });
-  await click(page);
+  await click(page, 'right');
   await expect.poll(async () => page.evaluate(() => window.__watcher!.get().state), { intervals: [50] }).toBe('stunned');
   await expect(page.locator('.vitals')).toContainText(String(POINTS.stun));
   expect(problems).toEqual([]);
 });
 
-test('after a stun the Watcher pulls back instead of pressing on', async ({ page }) => {
+test('after a heavy stun the Watcher pulls back instead of pressing on', async ({ page }) => {
   const problems = watch(page);
   await serve(page);
   await enter(page, '/?debug&watcher');
@@ -171,7 +171,7 @@ test('after a stun the Watcher pulls back instead of pressing on', async ({ page
     }));
     window.__watcher!.place(7.6, 2, Math.PI / 2);
   });
-  await click(page);
+  await click(page, 'right');
   const state = () => page.evaluate(() => window.__watcher!.get().state);
   const gap = () =>
     page.evaluate(() => {
@@ -186,6 +186,37 @@ test('after a stun the Watcher pulls back instead of pressing on', async ({ page
   await expect.poll(gap, { intervals: [200], timeout: 30_000 }).toBeGreaterThan(near + 4);
   expect(await state()).toBe('withdraw');
   expect(await page.evaluate(() => window.__vitals!.getState().v.health)).toBe(100);
+  expect(problems).toEqual([]);
+});
+
+test('a light blow only staggers it; a second one close behind drives it off', async ({ page }) => {
+  const problems = watch(page);
+  await serve(page);
+  await enter(page, '/?debug&watcher');
+  await page.waitForFunction(() => window.__watcher, null, { timeout: 60_000 });
+  await take(page);
+  await page.evaluate(() => {
+    window.__game!.setPose(6, 2, -Math.PI / 2);
+    window.__story!.setState((s) => ({
+      story: { ...s.story, items: ['flashlight', 'fuse', 'canister'], flashlightOn: true, radioHeard: true },
+    }));
+    window.__watcher!.place(7.6, 2, Math.PI / 2);
+  });
+  const state = () => page.evaluate(() => window.__watcher!.get().state);
+  await click(page);
+  await expect.poll(state, { intervals: [50] }).toBe('stunned');
+  // Back on its feet without leaving, and nothing scored.
+  await expect.poll(state, { intervals: [50], timeout: 10_000 }).not.toBe('stunned');
+  expect(await state()).not.toBe('withdraw');
+  await expect(page.locator('.vitals')).not.toContainText(String(POINTS.stun));
+  // The second light blow, inside the follow-up window.
+  await page.evaluate(() => {
+    const w = window.__watcher!.get();
+    window.__game!.setPose(w.x - 1.6, w.z, -Math.PI / 2);
+  });
+  await click(page);
+  await expect.poll(state, { intervals: [100], timeout: 20_000 }).toBe('withdraw');
+  await expect(page.locator('.vitals')).toContainText(String(POINTS.stun));
   expect(problems).toEqual([]);
 });
 

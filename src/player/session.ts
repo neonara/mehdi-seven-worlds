@@ -2,11 +2,14 @@
 import { useApp } from '../core/appStore';
 import { resetInput } from '../core/input';
 
-/** Must be called from a click or key press. Browsers may refuse; drag-to-look still works then. */
-export function requestPointerLock() {
-  if (window.matchMedia('(pointer: coarse)').matches) return;
+/**
+ * Must be called from a click or key press. Browsers may refuse; drag-to-look still works then.
+ * Resolves to whether the mouse was taken, where the browser says so; null where it does not.
+ */
+export function requestPointerLock(): Promise<boolean> | null {
+  if (window.matchMedia('(pointer: coarse)').matches) return null;
   const request: unknown = document.querySelector<HTMLCanvasElement>('.game-canvas canvas')?.requestPointerLock?.();
-  if (request instanceof Promise) request.catch(() => {});
+  return request instanceof Promise ? request.then(() => true, () => false) : null;
 }
 
 let openedAt = 0;

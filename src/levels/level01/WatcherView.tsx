@@ -19,9 +19,9 @@ import { useScore } from './score';
 import { inIntro, useGame } from './story/store';
 import { useThreat } from './threat';
 import { clipFor, createAnimator } from './watcher/animator';
-import type { World } from './watcher/brain';
+import { feelsBlow, type World } from './watcher/brain';
 import { applyLook } from './watcher/look';
-import { createEncounter, stepEncounter, threat, watcherBody, type Happening } from './watcher/encounter';
+import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, type Happening } from './watcher/encounter';
 import { COVER, WAYPOINTS } from './watcher/posts';
 import { WATCHER_URL } from './watcher/preview';
 import { WATCHER } from './watcher/watcher.config';
@@ -38,6 +38,7 @@ function apply(happening: Happening) {
 
 function calm() {
   Object.assign(watcherBody, { x: 1e6, z: 1e6, radius: 0 });
+  Object.assign(watcherGuard, { light: false, heavy: false });
   if (useThreat.getState().level !== 'calm') useThreat.setState({ level: 'calm', bearing: 0, face: null });
 }
 
@@ -147,6 +148,7 @@ export default function WatcherView() {
 
     if (!w.present || game.story.complete) return calm();
     Object.assign(watcherBody, { x: w.x, z: w.z, radius: WATCHER.bodyRadius });
+    Object.assign(watcherGuard, { light: active && feelsBlow(w, false), heavy: active && feelsBlow(w, true) });
     const warning = playing ? threat(e, body) : { level: 'calm' as const, bearing: 0 };
     const shown = useThreat.getState();
     const head = gltf.scene.getObjectByName('head');

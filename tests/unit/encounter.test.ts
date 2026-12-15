@@ -182,11 +182,13 @@ describe('a blow from the pipe', () => {
     return w;
   };
 
+  const heavy = [{ kind: 'melee' as const, stun: 1.8, heavy: true }];
+
   it('stops its swing, scores once, and leaves it time before it can be stopped again', () => {
     const e = facing(1.6);
     const w = strikeIn(e);
     expect(e.watcher.state).toBe('attack');
-    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1.8));
+    const out = stepEncounter(e, stand(), hunting, w, DT, heavy);
     expect(e.watcher.state).toBe('stunned');
     expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(1);
 
@@ -197,6 +199,44 @@ describe('a blow from the pipe', () => {
     expect(e.watcher.state).not.toBe('stunned');
     // Straight away again does nothing.
     expect(stepEncounter(e, stand(), hunting, w, DT, blow(1)).filter((h) => h.kind === 'stunned')).toHaveLength(0);
+  });
+
+  it('a light blow stops its swing for a moment, scores nothing, and it comes straight back', () => {
+    const e = facing(1.6);
+    const w = strikeIn(e);
+    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    expect(e.watcher.state).toBe('stunned');
+    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(0);
+    const during = run(e, stand(), hunting, WATCHER.melee.stagger - 0.05);
+    expect(during.filter((h) => h.kind === 'strike')).toHaveLength(0);
+    expect(e.watcher.state).toBe('stunned');
+    run(e, stand(), hunting, 0.1);
+    // Not driven off: back on the attack, right in front of the player.
+    expect(['chase', 'attack']).toContain(e.watcher.state);
+  });
+
+  it('a second light blow within the follow-up window drives it off and scores once', () => {
+    const e = facing(1.6);
+    const w = strikeIn(e);
+    stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    run(e, stand(), hunting, 1);
+    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(1);
+    run(e, stand(), hunting, 1.1);
+    expect(e.watcher.state).toBe('withdraw');
+  });
+
+  it('two light blows too far apart only stagger it twice', () => {
+    const e = facing(1.6);
+    const w = strikeIn(e);
+    stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    run(e, stand(), hunting, WATCHER.melee.followUp + 0.2);
+    expect(e.watcher.state).not.toBe('withdraw');
+    const out = stepEncounter(e, stand(), hunting, w, DT, blow(1));
+    expect(out.filter((h) => h.kind === 'stunned')).toHaveLength(0);
+    expect(e.watcher.state).toBe('stunned');
+    run(e, stand(), hunting, WATCHER.melee.stagger + 0.1);
+    expect(e.watcher.state).not.toBe('withdraw');
   });
 
   it('does not creep in closer than it strikes from as it recovers', () => {

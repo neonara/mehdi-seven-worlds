@@ -15,6 +15,9 @@ import { NOISE, WATCHER } from './watcher.config';
  */
 export const watcherBody: Extract<Collider, { kind: 'circle' }> = { kind: 'circle', x: 1e6, z: 1e6, radius: 0 };
 
+/** Whether a light or a heavy pipe blow would tell on it right now (brain `feelsBlow`), for the pipe. */
+export const watcherGuard = { light: false, heavy: false };
+
 /** A dodge that took you out of reach still counts, if it was this close. */
 const NEAR_MISS = 3.5;
 
@@ -91,6 +94,7 @@ export function stepEncounter(
   e.grace = Math.max(0, e.grace - dt);
   const stage = e.grace > 0 ? 'absent' : watcherStage(story);
   for (const event of updateWatcher(w, { player, stage, noises, stimuli }, world, dt)) {
+    // Only a stun scores, and a stun always drives it off; a stagger does not.
     if (event === 'stunned') {
       out.push({ kind: 'stunned', id: `watcher-${e.seed}-stun-${++e.stuns}` });
     } else if (event === 'windup') {

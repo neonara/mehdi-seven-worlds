@@ -56,6 +56,8 @@ export type WatcherEvent =
   | 'hit'
   | 'missed'
   | 'stunned'
+  /** A light blow: it reels for a moment and comes straight back. */
+  | 'staggered'
   | 'check-hiding'
   | 'found-hiding'
   | 'retreating'
@@ -114,6 +116,10 @@ export interface Watcher {
   pathWait: number;
   stuck: number;
   stunFor: number;
+  /** The stun under way is only a stagger, after which it carries on. */
+  staggered: boolean;
+  /** Seconds left in which a second light blow drives it off. */
+  followUp: number;
   immune: number;
   flareCharge: number;
   flareReady: number;
@@ -154,6 +160,8 @@ export const createWatcher = (seed = 1): Watcher => ({
   pathWait: 0,
   stuck: 0,
   stunFor: 0,
+  staggered: false,
+  followUp: 0,
   immune: 0,
   flareCharge: 0,
   flareReady: 0,
@@ -287,6 +295,7 @@ function tick(
 
   w.time += dt;
   w.immune = Math.max(0, w.immune - dt);
+  w.followUp = Math.max(0, w.followUp - dt);
   w.flareReady = Math.max(0, w.flareReady - dt);
   w.pushReady = Math.max(0, w.pushReady - dt);
   w.pathWait = Math.max(0, w.pathWait - dt);
@@ -307,7 +316,12 @@ function tick(
 
   if (w.state === 'stunned') {
     w.stunFor -= dt;
-    if (w.stunFor <= 0) startWithdraw(w, player, world);
+    if (w.stunFor > 0) return;
+    if (w.staggered) {
+      // Back on you at once: it knows where you are.
+      w.staggered = false;
+      enter(w, 'chase');
+    } else startWithdraw(w, player, world);
     return;
   }
   if (w.state === 'withdraw') return withdraw(w, world, dt);
@@ -402,18 +416,44 @@ function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: Watc
     w.pushReady = WATCHER.push.cooldown;
     stun(w, WATCHER.push.stun, player, events);
   } else if (stimulus.kind === 'melee') {
-    // Caught with its claws raised, a heavy blow stops the strike even if it has only just recovered.
-    const counter = stimulus.heavy && w.state === 'attack' && !w.struck;
-    if (d > WATCHER.melee.range || (w.immune > 0 && !counter) || w.state === 'stunned') return;
-    stun(w, stimulus.stun ?? WATCHER.melee.stun, player, events);
+    if (d > WATCHER.melee.range || !feelsBlow(w, !!stimulus.heavy)) return;
+    // A heavy blow, or a second light one close behind the first, drives it off.
+    if (stimulus.heavy || w.followUp > 0) stun(w, stimulus.stun ?? WATCHER.melee.stun, player, events);
+    else stagger(w, player, events);
   } else if (w.immune === 0 && w.state !== 'stunned') {
     stun(w, WATCHER.flinch, stimulus.from, events);
   }
 }
 
-/** A stun buys time, not safety: it remembers where the trouble came from. */
+/**
+ * Whether a pipe blow would tell on it now. Out of the hunt, already stunned or
+ * pulling back, it does not; just after a stun it is guarded, except that a heavy
+ * blow on raised claws stops the strike, and a light blow following a stagger
+ * always counts. The pipe asks this too, so a blow that does nothing does not feel solid.
+ */
+export function feelsBlow(w: Watcher, heavy: boolean): boolean {
+  if (!w.present || w.stage !== 'hunting' || w.state === 'withdraw') return false;
+  if (w.state === 'stunned' && !w.staggered) return false;
+  if (heavy) return w.immune === 0 || (w.state === 'attack' && !w.struck);
+  return w.followUp > 0 || w.immune === 0;
+}
+
+/** A light blow: it reels, and the next light blow within `followUp` drives it off. */
+function stagger(w: Watcher, from: Vec2, events: WatcherEvent[]) {
+  enter(w, 'stunned');
+  w.staggered = true;
+  w.stunFor = WATCHER.melee.stagger;
+  w.followUp = WATCHER.melee.followUp;
+  w.lastKnown = { x: from.x, z: from.z };
+  w.flareCharge = 0;
+  events.push('staggered');
+}
+
+/** A stun buys time, not safety: it remembers where the trouble came from. Afterwards it withdraws. */
 function stun(w: Watcher, seconds: number, from: Vec2, events: WatcherEvent[]) {
   enter(w, 'stunned');
+  w.staggered = false;
+  w.followUp = 0;
   w.stunFor = seconds;
   w.immune = seconds + WATCHER.stunImmunity;
   w.lastKnown = { x: from.x, z: from.z };

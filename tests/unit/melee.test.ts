@@ -52,6 +52,20 @@ describe('a swing of the pipe', () => {
     expect(inSwing(from, { x: 0.9, z: -1.2 }, 'light')).toBe(true);
     expect(inSwing(from, { x: 0.9, z: -1.2 }, 'heavy')).toBe(false);
   });
+
+  it('counts a body by its near edge and its width, not only its centre', () => {
+    const from = { x: 0, z: 0, yaw: 0 };
+    // Centre 2.4 m away: out of reach as a point, in reach as a 0.45 m body.
+    expect(inSwing(from, { x: 0, z: -2.4 }, 'light')).toBe(false);
+    expect(inSwing(from, { x: 0, z: -2.4 }, 'light', 0.45)).toBe(true);
+    expect(inSwing(from, { x: 0, z: -2.5 }, 'light', 0.45)).toBe(false);
+    // Centre just outside the heavy's 30 degrees, its side inside them.
+    const side = { x: Math.sin(0.62) * 1.5, z: -Math.cos(0.62) * 1.5 };
+    expect(inSwing(from, side, 'heavy')).toBe(false);
+    expect(inSwing(from, side, 'heavy', 0.45)).toBe(true);
+    // Standing inside it.
+    expect(inSwing(from, { x: 0, z: 0.2 }, 'light', 0.45)).toBe(true);
+  });
 });
 
 describe('the arm that holds it', () => {

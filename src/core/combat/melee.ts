@@ -48,11 +48,26 @@ export function stepMelee(melee: Melee, dt: number, asked: SwingKind | null, pay
   return { melee: { swing, queued }, started, contact };
 }
 
-/** Whether `at` is close enough, and near enough to straight ahead. `yaw` 0 faces -Z. */
-export function inSwing(from: { x: number; z: number; yaw: number }, at: { x: number; z: number }, kind: SwingKind) {
+/**
+ * Whether any of a body of `radius` round `at` is close enough, and near enough to
+ * straight ahead. `yaw` 0 faces -Z.
+ */
+export function inSwing(
+  from: { x: number; z: number; yaw: number },
+  at: { x: number; z: number },
+  kind: SwingKind,
+  radius = 0,
+) {
   const dx = at.x - from.x;
   const dz = at.z - from.z;
   const distance = Math.hypot(dx, dz);
+  // Standing inside it: it is in the way whichever way the swing goes.
+  if (radius > 0 && distance <= radius) return true;
   const facing = (-Math.sin(from.yaw) * dx - Math.cos(from.yaw) * dz) / (distance || 1);
-  return distance <= MELEE[kind].range && Math.acos(Math.max(-1, Math.min(1, facing))) <= MELEE[kind].halfAngle;
+  // Its near edge, and how far to either side of its centre it spreads as seen from here.
+  const spread = radius > 0 ? Math.asin(Math.min(1, radius / distance)) : 0;
+  return (
+    distance - radius <= MELEE[kind].range &&
+    Math.acos(Math.max(-1, Math.min(1, facing))) <= MELEE[kind].halfAngle + spread
+  );
 }

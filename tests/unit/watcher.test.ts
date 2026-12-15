@@ -7,6 +7,7 @@ import { BOUNDS, BUILDINGS, SPAWN } from '../../src/levels/level01/level01.confi
 import { toWorld } from '../../src/levels/level01/structures';
 import {
   createWatcher,
+  feelsBlow,
   updateWatcher,
   type HidingSpot,
   type Watcher,
@@ -243,12 +244,42 @@ describe('defence', () => {
     expect(again.events.filter((e) => e === 'stunned')).toEqual([]);
   });
 
-  it('staggers from a melee hit and flinches from a thrown object', () => {
-    for (const stimulus of [{ kind: 'melee' }, { kind: 'thrown', from: { x: 0, z: -8 } }] as const) {
+  it('staggers from a light blow, is stunned by a heavy one, and flinches from a thrown object', () => {
+    const cases = [
+      [{ kind: 'melee' }, 'staggered'],
+      [{ kind: 'melee', heavy: true }, 'stunned'],
+      [{ kind: 'thrown', from: { x: 0, z: -8 } }, 'stunned'],
+    ] as const;
+    for (const [stimulus, event] of cases) {
       const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
       const out = run(w, field(), 0.1, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [stimulus] : [] }));
-      expect(out.events).toEqual(['stunned']);
+      expect(out.events).toEqual([event]);
     }
+  });
+
+  it('feels the pipe only while it can be hurt', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([true, true]);
+    // Staggered: the follow-up and a heavy blow both count.
+    run(w, field(), 0.05, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
+    expect(w.state).toBe('stunned');
+    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([true, true]);
+    // Stunned for real, then pulling back: nothing counts.
+    run(w, field(), 0.05, (t) => ({ player: player({ z: -1.5 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
+    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([false, false]);
+    run(w, field(), 1.2, () => ({ player: player({ z: -1.5 }) }));
+    expect(w.state).toBe('withdraw');
+    expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([false, false]);
+  });
+
+  it('is reached by the pipe at its body, not only its centre', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    // 2.4 m centre to centre: within the swing's 2 m of its 0.45 m body.
+    const out = run(w, field(), 0.05, (t) => ({ player: player({ z: -2.4 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
+    expect(out.events).toEqual(['staggered']);
+    const far = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    const none = run(far, field(), 0.05, (t) => ({ player: player({ z: -2.6 }), stimuli: t === 0 ? [{ kind: 'melee' }] : [] }));
+    expect(none.events).not.toContain('staggered');
   });
 });
 

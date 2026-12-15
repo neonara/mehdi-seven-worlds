@@ -37,7 +37,12 @@ export const WATCHER = {
     flare: { range: 9, halfAngle: (12 * Math.PI) / 180, hold: 0.8, stun: 3, cooldown: 25 },
   },
   push: { range: 1.8, stun: 1.5, cooldown: 40 },
-  melee: { range: 2, stun: 1 },
+  /**
+   * The pipe. `range` is centre to centre: the swing's 2 m plus its body. A light blow
+   * only staggers it for `stagger` seconds; a second light blow within `followUp`
+   * seconds, or one heavy blow, stuns it and drives it off (`withdraw`).
+   */
+  melee: { range: 2.5, stun: 1, stagger: 0.6, followUp: 4 },
   flinch: 0.5,
   /**
    * How it is shaded in the game: 1 is as modelled. `skin` is its hands, left a
@@ -46,7 +51,7 @@ export const WATCHER = {
    */
   look: { cloth: 0.22, skin: 0.4, face: 0.2, sheen: 0.15, eyes: 1.6 },
   /**
-   * After any stun, it cannot be stunned again for this long. A heavy blow that
+   * After any stun (not a stagger), it cannot be stunned again for this long. A heavy blow that
    * catches its claws raised stops it regardless.
    */
   stunImmunity: 2,

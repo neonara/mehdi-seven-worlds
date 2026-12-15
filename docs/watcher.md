@@ -21,9 +21,21 @@ The model is `public/assets/characters/watcher.glb` (a copy of the approved
 
 Review material for the approval: `game_media/review/watcher-approval-12-14/`.
 
+## Light blows stagger, heavy blows drive it off (Option B, 15 Dec 2026)
+
+- A **light** pipe blow only staggers it: it reels for 0.6 s (the stunned clip, cut short) and comes
+  straight back at you. It scores nothing.
+- A **second light blow within 4 s** of the first stuns it for 1 s, and a **heavy** blow stuns it for
+  1.8 s. Either drives it off (below) and scores the stun points (+150, at most 5 a run).
+- Numbers: `WATCHER.melee` (`stagger`, `followUp`, `stun`); the rule is `react` and `feelsBlow` in
+  `watcher/brain.ts`.
+- The pipe reaches it by its body (0.45 m), not only its centre: `inSwing` in `core/combat/melee.ts`.
+- A blow it would not feel (already stunned, in its guard, pulling back, or not hunting) is no contact:
+  the arms do not stop on it (`watcherGuard`, read by `PipeControl.tsx`).
+
 ## After a stun it withdraws
 
-A stun (heavy 1.8 s, light 1 s) no longer ends in a search at the same spot. When it wears off the
+A stun (heavy 1.8 s, or a second light blow at 1 s) no longer ends in a search at the same spot. When it wears off the
 Watcher walks to the dark edge of the village that is farthest from you, taking the walk it would
 really make: never one that brings it nearer to you than it is, and preferring one it can reach in
 12 s. There it stands for 9 s, blind and deaf to you and out of reach of more stuns (so a stun cannot
@@ -48,10 +60,13 @@ the existing run and idle clips. The bell still drives it away for good.
 - Once it is near enough to strike it comes no nearer.
 - The warning text ("Dodge!") is placed by `ui/placeWarning.ts` over or under the face, or beside
   it when neither fits, and is tested never to overlap it at three screen sizes.
-- Fairness: the strike warning is 0.8 s; the guard after a stagger is 2 s; a heavy pipe blow on raised
-  claws stops the strike regardless; a claw that lands first knocks Mehdi's swing away.
-- Hitting it is part of the pipe (desktop only until the touch layout is approved; `docs/prototypes.md`).
-  On a touch screen the Watcher is there but the player has only Dodge and the bandage.
+- Fairness: the strike warning is 0.8 s; the guard after a stun is 2 s (a stagger has none, its
+  follow-up always counts); a heavy pipe blow on raised claws stops the strike regardless; a claw that
+  lands first knocks Mehdi's swing away.
+- Hitting it is part of the pipe. On desktop, left click is light and right click heavy; the click that
+  takes the mouse back after a pause is not a swing. On a touch screen the Strike and Heavy buttons
+  are on by default in the code (`TOUCH_ATTACK` in `src/player/arms/preview.ts`); whether that default
+  is approved is still to be confirmed by the user.
 - Not yet connected: hiding places (there are none), throwing something to distract it, stunning it
   with the light, and pushing it.
 

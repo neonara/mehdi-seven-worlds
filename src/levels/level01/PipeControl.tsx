@@ -17,7 +17,7 @@ import { wallsFor } from './level01.colliders';
 import { pipe, resetPipe, usePipeItem, useSwing } from './melee';
 import { PIPE_SPOT } from './pipeSpot';
 import { inIntro, useGame } from './story/store';
-import { watcherBody } from './watcher/encounter';
+import { watcherBody, watcherGuard } from './watcher/encounter';
 
 export default function PipeControl() {
   const lying = useLoader(GLTFLoader, PIPE_FLOOR_URL);
@@ -69,7 +69,10 @@ export default function PipeControl() {
     const step = stepMelee(pipe.melee, dt, asked, (cost) => useVitals.getState().spend(cost));
     pipe.melee = step.melee;
     if (step.started) useSwing.setState((s) => ({ count: s.count + 1, kind: step.started! }));
-    if (!step.contact || watcherBody.radius === 0 || !inSwing(body, watcherBody, step.contact)) return;
+    if (!step.contact || watcherBody.radius === 0) return;
+    if (!inSwing(body, watcherBody, step.contact, watcherBody.radius)) return;
+    // A blow it would not feel (stunned, guarded, pulling back) is no contact: nothing stops the arms.
+    if (!watcherGuard[step.contact]) return;
     // Not through a wall.
     const walls = wallsFor({ churchOpen: story.churchOpen });
     if (walls.some((wall) => segmentHitsBox(body, watcherBody, wall))) return;

@@ -1,0 +1,16 @@
+# CCGS project configuration for MEHDI: THE SEVEN WORLDS (existing project).
+schema_version: 1
+
+framework:
+  version: 1.3.0
+  last_upgraded: 2026-12-15
+
+engine:
+  name: "Web"          # React + TypeScript + Vite + three.js / React Three Fiber; code root src/, tests in tests/
+
+features:
+  session_state: off   # no production/session-state or session logs
+  read_guard: off      # whole-file reads of our design and architecture docs stay allowed
+
+updates:
+  check: false         # no network call to GitHub

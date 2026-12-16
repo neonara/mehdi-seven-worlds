@@ -81,3 +81,12 @@ export const SPARKS = {
   /** Left out for people who ask for less motion: a third as many. */
   stillShare: 0.34,
 } as const;
+
+/**
+ * The firearms the player may find (optional discoveries). Finding one gives its starting load once; the rest of
+ * their numbers (damage, rate, reload, recoil, range) come with the firing rules. All of it is configurable.
+ */
+export const FIREARMS = {
+  handgun: { name: 'Handgun', magazine: 12, spare: 12, carry: 36 },
+  rifle: { name: 'Assault rifle', magazine: 30, spare: 30, carry: 90 },
+} as const;

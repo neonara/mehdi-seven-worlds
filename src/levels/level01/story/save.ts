@@ -1,5 +1,6 @@
 /** Checkpoint save: the story facts plus where to put the player. Rejects anything impossible. */
 import { COMBAT } from '../../../core/combat/config';
+import { validArsenal, type Arsenal } from '../../../core/combat/arsenal';
 import type { Score } from '../../../core/combat/score';
 import { validDirector, type DirectorSave } from '../director/save';
 import { COMPONENTS, newStory, SUPPLIES, type StoryState } from './story';
@@ -16,6 +17,8 @@ export interface Save {
   checkpoint: Place;
   health?: number;
   score?: Score;
+  /** The firearms found, their ammunition and the weapon in hand. Absent in older saves: nothing found. */
+  arsenal?: Arsenal;
   /** The event director: its seed, what has happened and the rooms it has changed. Absent in older saves. */
   director?: DirectorSave;
 }
@@ -74,6 +77,7 @@ export function parseSave(raw: string | null): Save | null {
     if (health !== undefined && !(health > 0 && health <= COMBAT.maxHealth)) return null;
     if (score !== undefined && !scored(score)) return null;
     if (save.director !== undefined && !validDirector(save.director)) return null;
+    if (save.arsenal !== undefined && !validArsenal(save.arsenal)) return null;
     return valid(story) ? { ...save, story } : null;
   } catch {
     return null;

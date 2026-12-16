@@ -166,8 +166,13 @@ describe('saving', () => {
   });
 });
 
-it('only Mehdi moving is heard: nothing else has been asked for', () => {
-  expect([...APPROVED_SOUNDS].sort()).toEqual(
-    ['player.breath', 'player.cloth', 'player.land', 'step.cobble', 'step.mud', 'step.stone', 'step.wood'],
-  );
+const MOVEMENT = ['player.breath', 'player.cloth', 'player.land', 'step.cobble', 'step.mud', 'step.stone', 'step.wood'];
+// Turned on by the owner on 16 December: the Watcher and the fight.
+const WATCHER_AND_FIGHT = [
+  'action.impact', 'action.swing', 'player.death', 'player.hurt', 'watcher.attack', 'watcher.breath', 'watcher.chase',
+  'watcher.growl', 'watcher.hit', 'watcher.investigate', 'watcher.retreat', 'watcher.step', 'watcher.stunned',
+];
+
+it('only what the owner has asked for is heard: Mehdi moving, then the Watcher and the fight', () => {
+  expect([...APPROVED_SOUNDS].sort()).toEqual([...MOVEMENT, ...WATCHER_AND_FIGHT].sort());
 });

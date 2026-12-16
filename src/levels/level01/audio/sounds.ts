@@ -26,8 +26,8 @@ const step = (volume: number): Mix => fx(volume, 'essential', { vary: 0.08, voic
 /** Needs a mechanic that does not exist yet. */
 const later = (volume: number, extra: Partial<Mix> = {}): Mix => fx(volume, 'demand', { inGame: false, ...extra });
 const monster = (volume: number, extra: Partial<Mix> = {}): Mix =>
-  later(volume, { spatial: { ref: 4, rolloff: 1.1, max: 60 }, vary: 0.1, voices: 1, ...extra });
-/** A fight sound the game now calls. It stays silent until the owner approves it (see approved.ts). */
+  fx(volume, 'demand', { spatial: { ref: 4, rolloff: 1.1, max: 60 }, vary: 0.1, voices: 1, ...extra });
+/** A fight sound the game calls. It plays only once it is in approved.ts. */
 const fight = (volume: number, extra: Partial<Mix> = {}): Mix => fx(volume, 'demand', extra);
 const fightMonster = (volume: number, extra: Partial<Mix> = {}): Mix =>
   fight(volume, { spatial: { ref: 4, rolloff: 1.1, max: 60 }, vary: 0.1, voices: 1, ...extra });

@@ -5,7 +5,7 @@ import { useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { bandages } from '../levels/level01/story/story';
 import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
-import { weapons, useLoadout } from '../levels/level01/loadout';
+import { useLoadout, useSlots } from '../levels/level01/loadout';
 import { useVitals } from '../player/vitals';
 
 /** A swing or dodge refused for stamina: `n` counts them, `cost` is what it needed. */
@@ -35,6 +35,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
   const last = useScore((s) => s.last);
   const kits = useGame((s) => bandages(s.story));
   const armed = useGame((s) => s.story.weapon);
+  const anyFirearm = useSlots().some((w, i) => i > 0 && w.enabled);
   // Refusals before this bar was mounted (the pause screen, a new run) are not shown again.
   const seen = useRef(useVitals.getState().refused);
   const refused = useVitals((s) => s.refused);
@@ -49,7 +50,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
           Score {total}
           {last > 0 && <b key={total}>+{last}</b>}
         </span>
-        {SLOTS_ENABLED ? armed ? <Slots isTouch={isTouch} /> : <span className="weapon">Unarmed</span> : PIPE_ENABLED && <span className="weapon">{armed ? 'Steel pipe' : 'Unarmed'}</span>}
+        {SLOTS_ENABLED ? armed || anyFirearm ? <Slots isTouch={isTouch} /> : <span className="weapon">Unarmed</span> : PIPE_ENABLED && <span className="weapon">{armed ? 'Steel pipe' : 'Unarmed'}</span>}
         <span className="kits">
           Bandages {kits}
           {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
@@ -64,16 +65,18 @@ function Slots({ isTouch }: { isTouch: boolean }) {
   const active = useLoadout((s) => s.l.active);
   const changing = useLoadout((s) => s.l.to);
   const refused = useLoadout((s) => s.refused);
+  const refusedSlot = useLoadout((s) => s.refusedSlot);
   const shown = changing ?? active;
+  const weapons = useSlots();
   return (
     <span className="weapon slots" data-testid="slots">
       {weapons.map((w, i) => (
         <span
-          key={w.enabled ? w.id : `${w.id}-${refused}`}
+          key={w.enabled || i !== refusedSlot ? w.id : `${w.id}-${refused}`}
           className={`slot${i === shown ? ' on' : ''}${w.enabled ? '' : ' empty'}`}
           data-slot={i + 1}
           // A new refusal starts the flash again.
-          data-refused={i === 1 && !w.enabled ? refused : undefined}
+          data-refused={!w.enabled && i === refusedSlot ? refused : undefined}
         >
           {!isTouch && <kbd>{i + 1}</kbd>} {w.enabled ? w.name : '–'}
         </span>

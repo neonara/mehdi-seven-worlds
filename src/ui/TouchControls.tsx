@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
-import { canSwitch, useLoadout } from '../levels/level01/loadout';
+import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
 import { takePipe, usePipeItem } from '../levels/level01/melee';
 import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
 import { inIntro, useGame } from '../levels/level01/story/store';
@@ -21,6 +21,9 @@ export function TouchControls() {
   const torch = useGame((s) => (s.story.items.includes('flashlight') ? s.story.flashlightOn : null));
   const kits = useGame((s) => bandages(s.story));
   const armed = useGame((s) => PIPE_ENABLED && s.story.weapon);
+  // The pipe's buttons are for the pipe: a firearm in hand has its own controls.
+  const pipeInHand = useLoadout((s) => (s.l.to ?? s.l.active) === 0);
+  const canSwitch = useCanSwitch();
   const mapOpen = useMap((s) => s.open);
   const hurt = useVitals((s) => s.v.health < COMBAT.maxHealth);
   const move = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -107,7 +110,7 @@ export function TouchControls() {
         onPointerDown={() => setCrouch((input.touchCrouch = !input.touchCrouch))}>
         Crouch
       </button>
-      {armed && (
+      {armed && pipeInHand && (
         <>
           <button className="touch-button strike" onPointerDown={() => (input.attack = 'light')}>
             Strike
@@ -115,12 +118,12 @@ export function TouchControls() {
           <button className="touch-button heavy" onPointerDown={() => (input.attack = 'heavy')}>
             Heavy
           </button>
-          {SLOTS_ENABLED && canSwitch && (
-            <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
-              Switch
-            </button>
-          )}
         </>
+      )}
+      {SLOTS_ENABLED && canSwitch && (
+        <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
+          Switch
+        </button>
       )}
       {kits > 0 && hurt && (
         <button className="touch-button heal" onPointerDown={() => useGame.getState().heal()}>

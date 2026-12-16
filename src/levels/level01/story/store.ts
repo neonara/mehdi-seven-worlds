@@ -10,6 +10,7 @@ import { body, placePlayer } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
 import { COMBAT } from '../../../core/combat/config';
 import { useScore, storyAwards } from '../score';
+import { useArsenal } from '../arsenal';
 import { VOICE_LINES } from '../audio/sounds';
 import { SPAWN } from '../level01.config';
 import { liveSave, resumeLive, startLive } from '../director/live';
@@ -112,6 +113,7 @@ function writeSave(story: StoryState) {
       // Dead is not a state to resume into.
       health: useVitals.getState().v.health || COMBAT.maxHealth,
       score: useScore.getState().score,
+      arsenal: useArsenal.getState().a,
       director: liveSave(),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
@@ -205,6 +207,7 @@ export const useGame = create<Game>((set, get) => ({
     startLive();
     useVitals.getState().reset();
     useScore.getState().load();
+    useArsenal.getState().load();
     // The narration starts looking aside and slowly comes round to the village.
     placePlayer(SPAWN.x, SPAWN.z, SPAWN.yaw + 0.55, 0.16);
     set({
@@ -226,6 +229,7 @@ export const useGame = create<Game>((set, get) => ({
     resumeLive(save.director);
     useVitals.getState().reset(health);
     useScore.getState().load(score);
+    useArsenal.getState().load(save.arsenal);
     placePlayer(checkpoint.x, checkpoint.z, checkpoint.yaw);
     set({
       story: { ...story, playSeconds: played },

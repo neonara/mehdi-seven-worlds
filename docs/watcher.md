@@ -58,6 +58,31 @@ its body) costs Resolve and shows. Numbers: `WATCHER.resolve`, `WATCHER.blow`, `
 - A blow on a Watcher that is withdrawing or not hunting is no contact: the arms do not stop on it
   (`watcherGuard`, read by `PipeControl.tsx`), and the "Driven off" label says why.
 
+## It never just stands beside you (15 Dec 2026, night)
+
+Reported: the Watcher came right up to the player and did nothing. What was found and changed:
+
+- **Before the second component it is a glimpse, and the distant introduction is unchanged** (`watcherStage`: 1 of 3
+  components = `glimpse`; it shows itself far off and leaves). The player's screenshot showed exactly that stage
+  (objective "Search the houses", only the fuel canister carried).
+- **The first close encounter is a fight (decision of 16 Dec).** Walk up to the glimpse Watcher within
+  `WATCHER.glimpse.provoke` (8 m, with a clear line, not through a wall) and it turns on you: `Encounter.provoked`
+  makes the stage `hunting` for this one fight, so it stops retreating, chases, shows the strike warning and
+  attacks for real. The pipe staggers it and drives it off like any hunt. When it is driven off (or loses you),
+  `fought` is set: it goes back to being a glimpse (walks to the nearest dark edge and leaves), and it does not
+  provoke again. Combat never touches the story: no objective, item, part or door is completed by the fight. The
+  story's own hunt still starts with the second component. It is never aggressive from the start of the level.
+  Damage and Resolve numbers are unchanged.
+- **A hunter that sees you but has no route** (its path search finds nothing, or it is wedged) used to stay in
+  `chase` for good. It now presses in on you directly (`pressIn`), and if even that gets it nowhere and you are
+  within claw reach, it winds up and strikes. Found by placing the Watcher inside a prop in a real browser run
+  (a placement error, not a case the village scan produced).
+- An `alert` that has run out (awareness back to 0, nothing sensed) goes back to its round instead of standing.
+- Checked and found sound: 6,817 player positions across the village (0.75 m grid) with a hunter 7 m off,
+  120 random 60-second runs with a moving, dodging, striking player, and a static player in every state at 0.9 to 2.5 m.
+  A hunting Watcher always wound up within about 2 s of reaching you. Still by design: it does not notice a silent
+  player 1.5 to 2 m beside or behind it while on its round, and after a drive-off it withdraws and holds for 9 s.
+
 ## Fight effects and weapon slots (15 Dec 2026, night)
 
 All of this is presentation or opt-in; none of it changes the Resolve rules above.
@@ -75,13 +100,17 @@ All of this is presentation or opt-in; none of it changes the Resolve rules abov
 - **Sounds.** `action.swing`, `action.impact`, `watcher.hit`, `watcher.stunned`, `watcher.attack`, `watcher.retreat`,
   `player.hurt` and `player.death` are called from `audio/runtime.ts`. **None is in `APPROVED_SOUNDS`, so the game is
   silent for all of them** until the owner picks sounds from the listening sheet.
-- **Weapon slots** (`?slots`, off by default; `core/combat/loadout.ts`, `levels/level01/loadout.ts`): keys 1 and 2,
-  a slot label in the HUD, a touch Switch button (only when two slots have a weapon). Switching puts the weapon away
-  (0.25 s, arms empty), then raises the next (0.45 s, the pick-up clip); nothing can be swung in between, and a swing
-  in progress is not interrupted. **Slot 2 is empty and disabled**: pressing 2 flashes the dash and nothing else happens
-  until a second weapon is approved. `?slots=test` puts a second copy of the pipe in slot 2 only so the switch can be
-  tried. Slots are not saved. Candidate second weapons (CC0, none downloaded): a crowbar (Poly Haven `crowbar_01`) fits the
-  pipe's arm clips best; axes would need new clips.
+- **Weapon slots** (on by default since 16 Dec; `core/combat/loadout.ts`, `core/combat/arsenal.ts`,
+  `levels/level01/loadout.ts`, `levels/level01/arsenal.ts`): three slots, keys 1, 2 and 3: 1 steel pipe, 2 handgun,
+  3 assault rifle. A slot can be chosen only once its weapon is found (the pipe: `story.weapon`; the firearms: the
+  arsenal, which the story never reads). The HUD shows the slot row, the one in hand lit and an unfound one a dash that
+  flashes when asked for. Touch has a Switch button, shown only when two weapons are owned; the Strike and Heavy buttons
+  are for the pipe and go while another weapon is in hand. Switching puts the weapon away (0.25 s, arms empty), then
+  raises the next (0.45 s); it works while walking. Nothing can be swung in between. A change asked for during a swing is
+  held for 0.4 s and made when the swing ends (a swing is never interrupted); one asked for during another change waits
+  for it. **No firearm can be found in play yet** (no approved model, no pickup): tests find one through `?debug`'s
+  `__arsenal`, and a firearm slot shows empty hands and fires nothing. The arsenal (found guns, ammunition, the weapon in
+  hand) is saved with the checkpoint and validated on load; see docs/combat-expansion-audit.md section 1b.
 - **Enemy roles** are not built: that needs new enemies and models, which need the owner's approval first.
 
 ## When it withdraws
@@ -190,3 +219,16 @@ house door, by keyboard and on two emulated phone sizes. **Nothing has been trie
 - The cloth follows the bones; there is no cloth simulation, so a little leg can still show through.
 - Claws can still pass into a wall it faces closely: they reach up to 1.3 m ahead of its centre.
 - You can walk up to 0.8 m from it, where it fills much of the view.
+
+## Its sound (16 Dec 2026)
+
+The owner turned on the Watcher and fight sounds (`audio/approved.ts`): growl, step, breath, investigate, chase,
+attack, stunned, hit, retreat, plus the blow, swing, `player.hurt` and `player.death`. They had been wired but muted.
+- **Presence** (`watcherSound.ts`, fed by `watcherSignal` in `encounter.ts`, drained in `runtime.ts`): steps as it
+  walks (closer together when it runs), a growl every 11-25 s while it is quiet, breath within 9 m when it is not on
+  you, and one voice for noticing (`investigate`), spotting (`chase`) and losing you (`investigate`).
+- **Fight** (`runtime.ts` `onFight`, from the combat events): windup -> `watcher.attack`, blows -> `action.impact` and
+  `watcher.hit` / `watcher.stunned`, driven off -> `watcher.retreat`. The brain's own windup, stunned and retreating
+  events are filtered out of the presence sounds so nothing plays twice.
+- Still off: `music.chase`, `player.heartbeat`, and every other unapproved sound. Not yet judged by ear in play.
+- Test: `tests/e2e/watcher-sound.spec.ts` samples what really sounds in the browser with the real approval list.

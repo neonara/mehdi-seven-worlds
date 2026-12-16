@@ -12,6 +12,8 @@ import { useDesktopInput } from '../player/useDesktopInput';
 import { useVitals } from '../player/vitals';
 import { useBell } from '../levels/level01/bell';
 import { useScore } from '../levels/level01/score';
+import { useArsenal } from '../levels/level01/arsenal';
+import { useLoadout } from '../levels/level01/loadout';
 import { directorDebug } from '../levels/level01/director/debug';
 import { Ending } from '../ui/Ending';
 import { FpsMeter } from '../ui/FpsMeter';
@@ -105,6 +107,8 @@ export function App() {
     window.__score = useScore;
     window.__strike = strikePlayer;
     window.__bell = useBell;
+    window.__arsenal = useArsenal;
+    window.__loadout = useLoadout;
     window.__director = directorDebug();
   }, []);
 

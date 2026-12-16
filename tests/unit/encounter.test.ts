@@ -173,6 +173,75 @@ describe('the encounter', () => {
   });
 });
 
+describe('the first close encounter is a fight', () => {
+  /** After the first component only: the Watcher is showing itself `away` m ahead of the player, as a glimpse. */
+  function glimpse(away: number) {
+    const e = createEncounter(1);
+    e.grace = 0;
+    Object.assign(e.watcher, { x: 6 + away, z: 2, yaw: Math.PI / 2, present: true, stage: 'glimpse', state: 'patrol', pause: 20, route: [[40, 2]] });
+    return e;
+  }
+
+  it('does not hunt from afar: the distant introduction is kept', () => {
+    const e = glimpse(WATCHER.glimpse.provoke + 6);
+    const out = run(e, stand(), sighting, 15);
+    expect(e.provoked).toBe(false);
+    expect(out.some((h) => h.kind === 'strike' || h.kind === 'spotted')).toBe(false);
+  });
+
+  it('turns on you when you walk up to it: spots, warns and strikes, with only the first component', () => {
+    const e = glimpse(WATCHER.glimpse.provoke - 1);
+    const story = sighting;
+    const out = run(e, stand(), story, 6, (o) => o.some((h) => h.kind === 'strike'));
+    expect(e.provoked).toBe(true);
+    expect(e.watcher.stage).toBe('hunting');
+    expect(out.filter((h) => h.kind === 'spotted')).toHaveLength(1);
+    expect(out.find((h) => h.kind === 'strike')).toMatchObject({ damage: WATCHER.attack.damage });
+    // It is a fight and not a story step: nothing in the story has moved.
+    expect(story).toEqual(sighting);
+  });
+
+  it('does not hunt through a wall', () => {
+    const e = createEncounter(1);
+    e.grace = 0;
+    // House C (a solid house): the player outside its wall, the Watcher on the other side of it, 6 m away.
+    const body = { ...stand(), x: -21, z: 11 };
+    Object.assign(e.watcher, { x: -15, z: 11, yaw: Math.PI / 2, present: true, stage: 'glimpse', state: 'patrol', pause: 20, route: [] });
+    run(e, body, sighting, 3);
+    expect(e.provoked).toBe(false);
+  });
+
+  it('can be driven off with the pipe, and then it goes; the hunt proper still waits for the second component', () => {
+    const e = glimpse(2);
+    const w = world();
+    const body = stand();
+    const all: Happening[] = [];
+    // Until it has drawn back to strike, then blows until it is driven off and has pulled away.
+    for (let t = 0; t < 4 && e.watcher.state !== 'attack'; t += DT) all.push(...stepEncounter(e, body, sighting, w, DT));
+    expect(e.provoked).toBe(true);
+    e.watcher.resolve = 5;
+    all.push(...stepEncounter(e, body, sighting, w, DT, [{ kind: 'melee', heavy: true }]));
+    expect(all.filter((h) => h.kind === 'driven')).toHaveLength(1);
+    for (let t = 0; t < 60 && !e.fought; t += DT) all.push(...stepEncounter(e, body, sighting, w, DT));
+    expect(e.fought).toBe(true);
+    expect(e.provoked).toBe(false);
+    // Afterwards it is a glimpse again and goes; it does not hunt again before the story's own hunt.
+    for (let t = 0; t < 60; t += DT) all.push(...stepEncounter(e, body, sighting, w, DT));
+    expect(e.provoked).toBe(false);
+    expect(e.watcher.stage).toBe('glimpse');
+    expect(all.filter((h) => h.kind === 'strike')).toHaveLength(0);
+  });
+
+  it('the story\'s own hunt takes over once the second component is in', () => {
+    const e = glimpse(WATCHER.glimpse.provoke - 1);
+    run(e, stand(), sighting, 1);
+    expect(e.provoked).toBe(true);
+    run(e, stand(), hunting, 0.5);
+    expect(e.provoked).toBe(false);
+    expect(e.watcher.stage).toBe('hunting');
+  });
+});
+
 describe('a blow from the pipe', () => {
   const blow = () => [{ kind: 'melee' as const }];
   const heavy = [{ kind: 'melee' as const, heavy: true }];

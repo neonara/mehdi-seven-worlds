@@ -5,6 +5,10 @@ interface Window {
   __story?: typeof import('./levels/level01/story/store').useGame;
   /** Present only with ?debug: health and stamina, and a way to strike the player. */
   __vitals?: typeof import('./player/vitals').useVitals;
+  /** Present only with ?debug: the firearms found, so that tests can find one (nothing in play grants them yet). */
+  __arsenal?: typeof import('./levels/level01/arsenal').useArsenal;
+  /** Present only with ?debug: the weapon slots in hand. */
+  __loadout?: typeof import('./levels/level01/loadout').useLoadout;
   __score?: typeof import('./levels/level01/score').useScore;
   /** Present only with ?debug: how far the bell has been pulled. */
   __bell?: typeof import('./levels/level01/bell').useBell;

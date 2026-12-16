@@ -240,8 +240,11 @@ for (const { label, viewport } of SIZES) {
 
     test('the Switch button appears only with two weapons, and does not overlap another button', async ({ page }) => {
       const problems = watch(page);
-      await arena(page, true, 6, '&slots=test');
+      await arena(page, true, 6);
       const switchButton = button(page, 'Switch');
+      // One weapon: nothing to switch to. Find the handgun (ownership only: there is no model yet) and it appears.
+      await expect(switchButton).toHaveCount(0);
+      await page.evaluate(() => window.__arsenal!.getState().collect('handgun'));
       await expect(switchButton).toBeVisible();
       const rects = await page.evaluate(() => {
         const all = [...document.querySelectorAll('.touch-button')].map((el) => ({ name: el.textContent!.trim(), r: el.getBoundingClientRect().toJSON() }));
@@ -257,11 +260,19 @@ for (const { label, viewport } of SIZES) {
       }
       await switchButton.tap();
       await expect(page.locator('.slot[data-slot="2"]')).toHaveClass(/on/);
+      // The pipe's buttons are for the pipe: with a firearm in hand they are gone, and Switch still cycles on.
+      await expect(button(page, 'Strike')).toHaveCount(0);
+      await expect(button(page, 'Heavy')).toHaveCount(0);
+      await expect(switchButton).toBeVisible();
+      await page.waitForTimeout(800);
+      await switchButton.tap();
+      await expect(page.locator('.slot[data-slot="1"]')).toHaveClass(/on/);
+      await expect(button(page, 'Strike')).toBeVisible();
       expect(problems).toEqual([]);
     });
 
     test('with only the pipe there is no Switch button', async ({ page }) => {
-      await arena(page, true, 6, '&slots');
+      await arena(page, true, 6);
       await expect(button(page, 'Strike')).toBeVisible();
       await expect(button(page, 'Switch')).toHaveCount(0);
     });

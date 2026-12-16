@@ -199,6 +199,18 @@ describe('the Watcher', () => {
     expect(patrol.filter((id) => id === 'watcher.growl').length).toBeLessThanOrEqual(5);
     expect(run('chase', 4.2)).not.toContain('watcher.growl');
   });
+
+  it('breathes when it is close and not on you, and not from far away or in a chase', () => {
+    const run = (state: Threat['state'], distance: number) => {
+      const sound = createWatcherSound(() => 0.5);
+      const ids: string[] = [];
+      for (let i = 0; i < 600; i++) ids.push(...sound.update([], threat({ state, distance }), 0.1).map((c) => c.id));
+      return ids.filter((id) => id === 'watcher.breath').length;
+    };
+    expect(run('patrol', 6)).toBeGreaterThanOrEqual(4);
+    expect(run('patrol', 20)).toBe(0);
+    expect(run('chase', 6)).toBe(0);
+  });
 });
 
 describe('the audio files', () => {
@@ -214,7 +226,7 @@ describe('the audio files', () => {
   });
 
   it('are labelled in game only if the game plays them', () => {
-    const code = ['runtime', 'scene'].map((name) => readFileSync(`src/levels/level01/audio/${name}.ts`, 'utf8')).join();
+    const code = ['runtime', 'scene', 'watcherSound'].map((name) => readFileSync(`src/levels/level01/audio/${name}.ts`, 'utf8')).join();
     // These two are written but the game always reports no Watcher, so they cannot sound.
     expect(code).toMatch(/chase: false,\s+danger: 0,/);
     const silenced = ['music.chase', 'player.heartbeat'];
@@ -249,12 +261,28 @@ describe('the fight sounds', () => {
     'watcher.attack', 'watcher.stunned', 'watcher.hit', 'watcher.retreat',
   ];
 
-  it('are called by the game but stay muted until the owner approves them', () => {
+  const PRESENCE = ['watcher.growl', 'watcher.step', 'watcher.breath', 'watcher.investigate', 'watcher.chase'];
+
+  it('are called by the game and approved by the owner (16 December)', () => {
     const code = readFileSync('src/levels/level01/audio/runtime.ts', 'utf8');
     for (const id of FIGHT) {
       expect(code, id).toContain(`'${id}'`);
       expect(MIX[id as keyof typeof MIX].inGame, id).not.toBe(false);
-      expect(APPROVED_SOUNDS.has(id), id).toBe(false);
+      expect(APPROVED_SOUNDS.has(id), id).toBe(true);
     }
+  });
+
+  it('the Watcher is heard before it is seen: steps, growl, breath and the cues are called and approved', () => {
+    const code = readFileSync('src/levels/level01/audio/watcherSound.ts', 'utf8');
+    for (const id of PRESENCE) {
+      expect(code, id).toContain(`'${id}'`);
+      expect(MIX[id as keyof typeof MIX].inGame, id).not.toBe(false);
+      expect(APPROVED_SOUNDS.has(id), id).toBe(true);
+    }
+  });
+
+  it('is not played twice: the fight cues come from the combat events, not from the brain', () => {
+    const code = readFileSync('src/levels/level01/audio/runtime.ts', 'utf8');
+    expect(code).toMatch(/e !== 'windup' && e !== 'stunned' && e !== 'retreating'/);
   });
 });

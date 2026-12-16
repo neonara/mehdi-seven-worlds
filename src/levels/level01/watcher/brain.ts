@@ -305,6 +305,7 @@ function appear(w: Watcher, player: PlayerSense, lines: Sightlines) {
 }
 
 function changeStage(w: Watcher, stage: WatcherStage, player: PlayerSense, events: WatcherEvent[]) {
+  const before = w.stage;
   w.stage = stage;
   w.awareness = 0;
   w.lastKnown = null;
@@ -319,7 +320,16 @@ function changeStage(w: Watcher, stage: WatcherStage, player: PlayerSense, event
     events.push('retreating');
   } else if (stage === 'hunting') {
     w.route = [];
-    enter(w, 'return');
+    // You walked up to the glimpse: it turns on you at once. Any other time it goes back to its round.
+    if (before === 'glimpse' && distance(w, player) <= WATCHER.glimpse.provoke + 2) {
+      w.lastKnown = { x: player.x, z: player.z };
+      startChase(w, events);
+    } else enter(w, 'return');
+  } else if (stage === 'glimpse') {
+    // The hunt it was dragged into is over: it leaves by the nearest dark edge.
+    w.pause = 0;
+    w.route = [[...EDGES].sort((a, b) => distance(a, w) - distance(b, w))[0]];
+    enter(w, 'patrol');
   }
 }
 
@@ -409,6 +419,8 @@ function tick(
     }
     case 'alert': {
       if (roused) return startChase(w, events);
+      // It never stands alert for good: once it has lost the thread it goes back to its round.
+      if (!sensed && w.awareness <= 0) return enter(w, 'return');
       if (w.lastKnown) turn(w, yawTowards(w, w.lastKnown), dt);
       if (!sensed && w.time >= WATCHER.alertHold && w.lastKnown) investigate(w, w.lastKnown, events);
       return;
@@ -682,6 +694,25 @@ function walk(w: Watcher, goal: Vec2, speed: number, world: World, dt: number): 
   return !w.path.length;
 }
 
+/** A straight step towards `at`, sliding along what is in the way. True if it got anywhere. */
+function pressIn(w: Watcher, at: Vec2, world: World, dt: number): boolean {
+  const d = distance(w, at);
+  if (d < 1e-6) return false;
+  const step = WATCHER.speed.chase * dt;
+  const moved = moveWithCollision(
+    w,
+    { x: ((at.x - w.x) / d) * step, z: ((at.z - w.z) / d) * step },
+    WATCHER.radius,
+    world.colliders,
+    world.bounds,
+  );
+  const travelled = distance(moved, w);
+  turn(w, yawTowards(w, at), dt);
+  w.x = moved.x;
+  w.z = moved.z;
+  return travelled > step * 0.25;
+}
+
 function showItself(w: Watcher, player: PlayerSense, world: World, dt: number) {
   if (w.pause > 0) {
     // Standing, watching you, until you have seen it.
@@ -763,6 +794,15 @@ function chase(
     }
   }
   const arrived = walk(w, w.lastKnown!, WATCHER.speed.chase, world, dt);
+  // In sight but out of range and with nowhere further to path to (no route, or wedged): it never just stands there.
+  // It presses in on you directly; if even that gets it nowhere and you are within its claws' reach, it strikes.
+  if (seen && arrived && distance(w, player) > WATCHER.attack.range) {
+    if (!pressIn(w, player, world, dt) && distance(w, player) <= WATCHER.attack.reach + 0.3) {
+      enter(w, 'attack');
+      events.push('windup');
+    }
+    return;
+  }
   if (!seen && (arrived || w.lost >= WATCHER.loseAfter)) {
     events.push('lost');
     startSearch(w, world);

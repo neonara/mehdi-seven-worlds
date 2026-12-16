@@ -277,7 +277,7 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .clock .flag { margin-top: 0.2rem; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; animation: gone 4s ease-in forwards; }
 @keyframes beat { 50% { opacity: 0.55; } }
 .tally .weapon { color: var(--amber); }
-/* Weapon slots (?slots): the one in hand is lit, an empty one is a dash that flashes when asked for. */
+/* Weapon slots: the one in hand is lit; one not yet found is a dash that flashes when asked for. */
 .tally .slots { display: inline-flex; gap: 0.6rem; }
 .slot { opacity: 0.55; }
 .slot.on { opacity: 1; }

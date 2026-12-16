@@ -5,7 +5,7 @@
 import type { Collider } from '../../../core/collision';
 import { createGait, RUNNING } from '../../../player/gait';
 import { watcherStage, type LineId, type StoryState } from '../story/story';
-import { createWatcher, updateWatcher, type BlowRecord, type Stimulus, type World } from './brain';
+import { createWatcher, updateWatcher, type BlowRecord, type Stimulus, type WatcherEvent, type WatcherState, type World } from './brain';
 import { angleTo, blocked, distance, footstepNoise, type Noise, type PlayerSense } from './senses';
 import { NOISE, WATCHER } from './watcher.config';
 
@@ -14,6 +14,17 @@ import { NOISE, WATCHER } from './watcher.config';
  * far off and without size, it blocks nothing.
  */
 export const watcherBody: Extract<Collider, { kind: 'circle' }> = { kind: 'circle', x: 1e6, z: 1e6, radius: 0 };
+
+/**
+ * What the Watcher is doing, for the sound only: its state and speed, and the brain events since the sound last
+ * looked. Nothing in the game reads it back.
+ */
+export const watcherSignal: { present: boolean; state: WatcherState; speed: number; events: WatcherEvent[] } = {
+  present: false,
+  state: 'idle',
+  speed: 0,
+  events: [],
+};
 
 /** Whether a light or a heavy pipe blow would tell on it right now (brain `feelsBlow`), for the pipe. */
 export const watcherGuard = { light: false, heavy: false };
@@ -55,6 +66,11 @@ export function createEncounter(seed = 1) {
     sighted: false,
     unseenFor: 0,
     chased: false,
+    /** You walked up to the first glimpse: it hunts you for this one fight, whatever the story says. */
+    provoked: false,
+    /** That fight has happened; it does not come again before the story's own hunt. */
+    fought: false,
+    wasWithdrawing: false,
     airborne: false,
     last: null as { x: number; z: number } | null,
   };
@@ -97,8 +113,19 @@ export function stepEncounter(
   e.airborne = body.y > 0;
 
   e.grace = Math.max(0, e.grace - dt);
-  const stage = e.grace > 0 ? 'absent' : watcherStage(story);
+  const natural = watcherStage(story);
+  // The first close encounter is a fight: walk up to the glimpse (nothing between you) and it hunts you.
+  if (
+    !e.provoked && !e.fought && natural === 'glimpse' && e.grace === 0 && w.present && w.stage === 'glimpse' &&
+    distance(w, player) <= WATCHER.glimpse.provoke && !blocked(w, player, world.lines.walls)
+  ) {
+    e.provoked = true;
+  }
+  // The story's own hunt, or the bell, takes over from a provoked one.
+  if (e.provoked && natural !== 'glimpse') e.provoked = false;
+  const stage = e.grace > 0 ? 'absent' : e.provoked ? 'hunting' : natural;
   for (const event of updateWatcher(w, { player, stage, noises, stimuli }, world, dt)) {
+    if (watcherSignal.events.length < 32) watcherSignal.events.push(event);
     // A stagger does not score. Breaking a segment of its Resolve does, and driving it off scores more.
     if (event === 'blow') {
       out.push({ kind: 'blow', blow: { ...w.blow } });
@@ -122,6 +149,16 @@ export function stepEncounter(
 
   // Driven off by a stun: that is not an escape, and the next sighting is a new chase.
   if (w.state === 'withdraw') e.chased = false;
+
+  // A provoked fight ends when it has been driven off and has finished pulling back, or when you have lost it.
+  if (e.provoked) {
+    const lost = w.state === 'return' && !e.chased;
+    if ((e.wasWithdrawing && w.state !== 'withdraw') || lost) {
+      e.provoked = false;
+      e.fought = true;
+    }
+  }
+  e.wasWithdrawing = w.state === 'withdraw';
 
   // It has given up and is walking back to its round.
   if (e.chased && w.present && w.stage === 'hunting' && w.state === 'return') {

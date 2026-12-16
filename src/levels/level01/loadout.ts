@@ -1,16 +1,26 @@
-/** The player's weapon slots in play (behind `?slots`). The rules are in core/combat/loadout.ts. */
+/** The player's three weapon slots in play. The rules are in core/combat/loadout.ts and core/combat/arsenal.ts. */
+import { useMemo } from 'react';
 import { create } from 'zustand';
-import { choose, newLoadout, nextSlot, SLOTS, stepLoadout, type Loadout, type Weapon } from '../../core/combat/loadout';
-import { SLOTS_TEST } from '../../player/arms/preview';
+import { slotsFor, WEAPON_ORDER, type WeaponId } from '../../core/combat/arsenal';
+import { ask, newLoadout, nextSlot, stepLoadout, type Loadout, type Weapon } from '../../core/combat/loadout';
+import { useArsenal } from './arsenal';
 import { pipe } from './melee';
+import { useGame } from './story/store';
 
-/**
- * The slots as played. `?slots=test` (with `?debug`) fills slot 2 with a second copy of the pipe, only so
- * that the holster-and-draw can be felt before a second weapon model has been approved.
- */
-export const weapons: readonly Weapon[] = SLOTS_TEST
-  ? [SLOTS[0], { id: 'test-pipe', name: 'Test pipe', enabled: true }]
-  : SLOTS;
+/** The slots as they stand: the pipe once it is taken, a firearm once it is found. */
+export const currentSlots = (): Weapon[] => slotsFor(useArsenal.getState().a, useGame.getState().story.weapon);
+
+export function useSlots(): Weapon[] {
+  const a = useArsenal((s) => s.a);
+  const hasPipe = useGame((s) => s.story.weapon);
+  return useMemo(() => slotsFor(a, hasPipe), [a, hasPipe]);
+}
+
+/** More than one weapon to change between. */
+export const useCanSwitch = () => useSlots().filter((w) => w.enabled).length > 1;
+
+/** What holds the hand: a swing now; reloading and firing join it with the firearms. */
+const busy = () => !!pipe.melee.swing;
 
 interface Store {
   l: Loadout;
@@ -18,34 +28,44 @@ interface Store {
   drew: number;
   /** Goes up when a slot was asked for and could not be had. */
   refused: number;
+  /** Which slot that was. */
+  refusedSlot: number;
   choose: (slot: number) => void;
   /** To the next slot that has a weapon in it, if there is one. */
   cycle: () => void;
   tick: (dt: number) => void;
+  /** A new run, or a continued one: the weapon that was in hand, if it can still be. */
   reset: () => void;
 }
+
+const slotOf = (id: WeaponId) => WEAPON_ORDER.indexOf(id);
 
 export const useLoadout = create<Store>((set, get) => ({
   l: newLoadout(),
   drew: 0,
   refused: 0,
+  refusedSlot: -1,
   choose(slot) {
-    const next = choose(get().l, slot, weapons, !!pipe.melee.swing);
-    if (next) set({ l: next });
-    else if (slot !== get().l.active) set((s) => ({ refused: s.refused + 1 }));
+    const { loadout, refused } = ask(get().l, slot, currentSlots(), busy());
+    set((s) => ({ l: loadout, ...(refused ? { refused: s.refused + 1, refusedSlot: slot } : {}) }));
   },
   cycle() {
-    const slot = nextSlot(get().l.active, weapons);
+    const { l } = get();
+    const slot = nextSlot(l.to ?? l.active, currentSlots());
     if (slot !== null) get().choose(slot);
   },
   tick(dt) {
     const { l } = get();
-    if (l.to === null && l.left <= 0) return;
-    const step = stepLoadout(l, dt);
-    set(step.drew ? { l: step.loadout, drew: get().drew + 1 } : { l: step.loadout });
+    if (l.to === null && l.left <= 0 && l.queued === null) return;
+    const step = stepLoadout(l, dt, currentSlots(), busy());
+    if (!step.drew) return set({ l: step.loadout });
+    set({ l: step.loadout, drew: get().drew + 1 });
+    useArsenal.getState().setEquipped(WEAPON_ORDER[step.loadout.active]);
+    useGame.getState().checkpoint();
   },
-  reset: () => set({ l: newLoadout(), drew: 0, refused: 0 }),
+  reset() {
+    const slots = currentSlots();
+    const wanted = slotOf(useArsenal.getState().a.equipped);
+    set({ l: newLoadout(slots[wanted]?.enabled ? wanted : 0), drew: 0, refused: 0, refusedSlot: -1 });
+  },
 }));
-
-/** More than one weapon to change between. */
-export const canSwitch = weapons.filter((w) => w.enabled).length > 1;

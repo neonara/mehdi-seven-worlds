@@ -12,4 +12,19 @@ export const APPROVED_SOUNDS: ReadonlySet<string> = new Set<string>([
   'player.land',
   'player.cloth',
   'player.breath',
+  // The Watcher and the fight, turned on at the owner's request on 16 December (chosen from the listening
+  // sheet's list: "Watcher + fight sounds"), before they had judged them in play.
+  'watcher.growl',
+  'watcher.step',
+  'watcher.breath',
+  'watcher.investigate',
+  'watcher.chase',
+  'watcher.attack',
+  'watcher.stunned',
+  'watcher.hit',
+  'watcher.retreat',
+  'action.swing',
+  'action.impact',
+  'player.hurt',
+  'player.death',
 ]);

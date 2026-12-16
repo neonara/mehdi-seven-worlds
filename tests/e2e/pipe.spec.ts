@@ -386,25 +386,24 @@ test('with reduced motion there is no shake, no view punch and no slow beat, and
   expect(problems).toEqual([]);
 });
 
-test('weapon slots are off by default: the HUD is as before and 1 and 2 do nothing', async ({ page }) => {
-  const problems = watch(page);
-  await arena(page);
-  await expect(page.locator('.tally .weapon')).toHaveText('Steel pipe');
-  await expect(page.getByTestId('slots')).toHaveCount(0);
-  await page.keyboard.press('Digit2');
-  await expect.poll(async () => (await arms(page)).pipe).not.toBeNull();
-  expect(problems).toEqual([]);
-});
+// The weapon slots. Nothing in play grants a firearm yet (no approved model), so these tests find one through the
+// ?debug hook, which gives ownership only: the slot can then be chosen, and the hands stay empty.
+const slotsRow = (page: Page) => page.getByTestId('slots');
+const found = (page: Page, id: 'handgun' | 'rifle') => page.evaluate((id) => window.__arsenal!.getState().collect(id), id);
 
-test('?slots shows both slots, slot 2 is empty and refuses, and the pipe stays in hand and swings', async ({ page }) => {
+test('three weapon slots: the pipe is in 1, 2 and 3 are empty and refuse, and the pipe stays in hand and swings', async ({ page }) => {
   const problems = watch(page);
-  await arena(page, 2.3, '&slots');
-  const slots = page.getByTestId('slots');
-  await expect(slots.locator('.slot')).toHaveCount(2);
+  await arena(page, 2.3);
+  const slots = slotsRow(page);
+  await expect(slots.locator('.slot')).toHaveCount(3);
   await expect(slots.locator('.slot[data-slot="1"]')).toHaveClass(/on/);
-  await expect(slots.locator('.slot[data-slot="2"]')).toHaveClass(/empty/);
+  await expect(slots.locator('.slot[data-slot="1"]')).toContainText('Steel pipe');
+  for (const n of [2, 3]) await expect(slots.locator(`.slot[data-slot="${n}"]`)).toHaveClass(/empty/);
   await page.keyboard.press('Digit2');
   await expect(slots.locator('.slot[data-slot="2"]')).toHaveAttribute('data-refused', '1');
+  await expect(slots.locator('.slot[data-slot="3"]')).not.toHaveAttribute('data-refused', /.+/);
+  await page.keyboard.press('Digit3');
+  await expect(slots.locator('.slot[data-slot="3"]')).toHaveAttribute('data-refused', '2');
   await expect(slots.locator('.slot[data-slot="1"]')).toHaveClass(/on/);
   expect((await arms(page)).pipe).not.toBeNull();
   await click(page);
@@ -412,27 +411,94 @@ test('?slots shows both slots, slot 2 is empty and refuses, and the pipe stays i
   expect(problems).toEqual([]);
 });
 
-test('?slots=test: the pipe is put away and drawn again, and nothing can be swung in between', async ({ page }) => {
+test('a found firearm can be chosen with its key; the pipe is put away, cannot be swung, and comes back with 1', async ({ page }) => {
   const problems = watch(page);
-  await arena(page, 2.3, '&slots=test');
-  const slots = page.getByTestId('slots');
-  await expect(slots.locator('.slot[data-slot="2"]')).toContainText('Test pipe');
+  await arena(page, 30);
+  const slots = slotsRow(page);
+  expect(await found(page, 'handgun')).toBe(true);
+  // Found twice is found once: nothing doubles.
+  expect(await found(page, 'handgun')).toBe(false);
+  expect(await page.evaluate(() => window.__arsenal!.getState().a.handgun)).toEqual({ owned: true, mag: 12, reserve: 12 });
+  await expect(slots.locator('.slot[data-slot="2"]')).toContainText('Handgun');
+  await expect(slots.locator('.slot[data-slot="3"]')).toHaveClass(/empty/);
   const before = await stamina(page);
   await page.keyboard.press('Digit2');
   await expect(slots.locator('.slot[data-slot="2"]')).toHaveClass(/on/);
-  // Hands empty while it is put away; a click then is no swing.
+  // The pipe is away and, with no firearm model yet, the hands stay empty; a click is no swing.
   await expect.poll(async () => (await arms(page)).pipe, { intervals: [10], timeout: 2000 }).toBeNull();
+  await page.waitForTimeout(900);
+  expect((await arms(page)).pipe).toBeNull();
   await click(page);
+  await click(page, 'right');
   expect((await watcher(page)).blow.n).toBe(0);
   expect(await stamina(page)).toBeGreaterThanOrEqual(before - 1);
-  // Drawn again, and then it swings.
-  await expect.poll(async () => (await arms(page)).pipe, { intervals: [20], timeout: 3000 }).not.toBeNull();
-  await page.waitForTimeout(700);
-  await click(page);
-  await expect.poll(async () => (await watcher(page)).blow.n, { intervals: [20] }).toBe(1);
-  // Back to slot 1, once the swing is over (a swing in progress is not interrupted).
-  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.__arsenal!.getState().a.equipped)).toBe('handgun');
+  // Back to the pipe: it is drawn again and swings.
   await page.keyboard.press('Digit1');
   await expect(slots.locator('.slot[data-slot="1"]')).toHaveClass(/on/);
+  await expect.poll(async () => (await arms(page)).pipe, { intervals: [20], timeout: 3000 }).not.toBeNull();
+  await page.waitForTimeout(800);
+  await page.evaluate(() => window.__watcher!.place(window.__game!.getState().x + 2.3, window.__game!.getState().z, Math.PI / 2));
+  await click(page);
+  await expect.poll(async () => (await watcher(page)).blow.n, { intervals: [20] }).toBe(1);
+  expect(await page.evaluate(() => window.__arsenal!.getState().a.equipped)).toBe('pipe');
   expect(problems).toEqual([]);
+});
+
+test('switching works while walking, and a change asked for during a swing is made when the swing ends', async ({ page }) => {
+  const problems = watch(page);
+  await arena(page, 30);
+  const slots = slotsRow(page);
+  await found(page, 'handgun');
+  await found(page, 'rifle');
+  const at = () => page.evaluate(() => { const g = window.__game!.getState(); return g.x; });
+  // Walking: hold W, ask for slot 3, keep walking.
+  await page.keyboard.down('KeyW');
+  const x0 = await at();
+  await page.keyboard.press('Digit3');
+  await expect(slots.locator('.slot[data-slot="3"]')).toHaveClass(/on/);
+  await page.waitForTimeout(400);
+  await page.keyboard.up('KeyW');
+  expect(Math.abs((await at()) - x0)).toBeGreaterThan(0.5);
+  await expect.poll(() => page.evaluate(() => window.__loadout!.getState().l.active), { timeout: 3000 }).toBe(2);
+  // A swing needs the pipe, so go back to it; then ask for slot 2 in the middle of a swing.
+  await page.keyboard.press('Digit1');
+  await expect.poll(() => page.evaluate(() => window.__loadout!.getState().l), { timeout: 3000 }).toMatchObject({ active: 0, to: null, left: 0 });
+  await click(page);
+  await page.keyboard.press('Digit2');
+  // The swing is not interrupted: slot 1 is still the one in hand at once; then the change is made.
+  expect(await page.evaluate(() => window.__loadout!.getState().l.active)).toBe(0);
+  await expect(slots.locator('.slot[data-slot="2"]')).toHaveClass(/on/, { timeout: 3000 });
+  expect(problems).toEqual([]);
+});
+
+test('what was found, its ammunition and the weapon in hand come back with Continue', async ({ page }) => {
+  const problems = watch(page);
+  await arena(page, 30);
+  await found(page, 'rifle');
+  await page.keyboard.press('Digit3');
+  await expect.poll(() => page.evaluate(() => window.__arsenal!.getState().a.equipped), { timeout: 3000 }).toBe('rifle');
+  await page.evaluate(() => window.__story!.getState().checkpoint());
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Click to enter' }).click();
+  await page.waitForFunction(() => window.__game?.getState().phase === 'playing');
+  const a = await page.evaluate(() => window.__arsenal!.getState().a);
+  expect(a.rifle).toEqual({ owned: true, mag: 30, reserve: 30 });
+  expect(a.handgun.owned).toBe(false);
+  expect(a.equipped).toBe('rifle');
+  await expect(slotsRow(page).locator('.slot[data-slot="3"]')).toHaveClass(/on/);
+  await expect(slotsRow(page).locator('.slot[data-slot="2"]')).toHaveClass(/empty/);
+  expect(problems).toEqual([]);
+});
+
+test('a new game forgets what was found', async ({ page }) => {
+  await arena(page, 30);
+  await found(page, 'handgun');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Restart level' }).click();
+  await page.getByRole('button', { name: 'Lose progress?' }).click();
+  await page.getByRole('button', { name: 'Click to enter' }).click();
+  await page.waitForFunction(() => window.__game?.getState().phase === 'playing');
+  expect(await page.evaluate(() => window.__arsenal!.getState().a)).toMatchObject({ handgun: { owned: false }, rifle: { owned: false }, equipped: 'pipe' });
 });

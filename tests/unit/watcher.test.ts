@@ -400,6 +400,30 @@ describe('escape and hiding', () => {
   });
 });
 
+describe('never stands beside you for good', () => {
+  it('presses in on a player it can see when its route finds nothing, and then attacks', () => {
+    const base = field();
+    // A navigator that finds no way at all: the old behaviour was to stand where it was for ever.
+    const world: World = { ...base, navigator: { ...base.navigator, clear: () => false, path: () => null } };
+    const who = player({ x: 0, z: -5, flashlightOn: true });
+    const w = hunter({ x: 0, z: 0 }, who);
+    Object.assign(w, { state: 'chase', awareness: 1, lastKnown: { x: who.x, z: who.z } });
+    const out = run(w, world, 6, () => ({ player: who }), 60, (_, e) => has(e, 'windup'));
+    expect(has(out.events, 'windup')).toBe(true);
+    expect(gap(w, who)).toBeLessThanOrEqual(WATCHER.attack.range + 0.05);
+  });
+
+  it('goes back to its round when an alert has run out with nothing to go on', () => {
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: 1 });
+    Object.assign(w, { state: 'alert', awareness: 0.5, lastKnown: null, time: 0 });
+    const who = player({ x: 0, z: -9 });
+    const states = new Set<string>();
+    run(w, field(), 20, () => ({ player: who }), 60, (x) => (states.add(x.state), false));
+    expect(states).toContain('return');
+    expect(w.state).not.toBe('alert');
+  });
+});
+
 describe('story stages', () => {
   const p = () => player({ x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw });
   const step = (w: Watcher, world: World, stage: WatcherInput['stage'], who = p()) =>
@@ -426,6 +450,32 @@ describe('story stages', () => {
     expect(w.present).toBe(false);
     expect(w.glimpsed).toBe(true);
     expect(events).toEqual([]);
+  });
+
+  it('goes straight for you when the hunt is declared with you close, and back to its round when you are far', () => {
+    const world = village();
+    const near = player({ x: -8, z: 2, yaw: Math.PI / 2 });
+    const w = hunter({ x: -3, z: 2 }, near);
+    Object.assign(w, { stage: 'glimpse', state: 'patrol', pause: 20 });
+    const events = step(w, world, 'hunting', near);
+    expect(events).toContain('spotted');
+    expect(w.state).toBe('chase');
+
+    const far = hunter({ x: 20, z: 2 }, near);
+    Object.assign(far, { stage: 'glimpse', state: 'patrol', pause: 20 });
+    step(far, world, 'hunting', near);
+    expect(far.state).toBe('return');
+  });
+
+  it('leaves by the nearest dark edge when a hunt it was dragged into is over', () => {
+    const world = village();
+    const who = player({ x: -8, z: 2, yaw: Math.PI / 2 });
+    const w = hunter({ x: 4, z: 2 }, who);
+    Object.assign(w, { stage: 'hunting', state: 'return' });
+    step(w, world, 'glimpse', who);
+    expect(w.stage).toBe('glimpse');
+    expect(w.route.length).toBe(1);
+    expect(w.pause).toBe(0);
   });
 
   it('enters the hunt far away and out of view', () => {

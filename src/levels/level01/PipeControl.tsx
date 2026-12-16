@@ -64,6 +64,9 @@ export default function PipeControl() {
       useLoadout.getState().reset();
     }
     if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return;
+    const dt = Math.min(delta, MAX_FRAME);
+    // The hand changes between weapons whether or not the pipe has been found yet.
+    if (SLOTS_ENABLED) useLoadout.getState().tick(dt);
     if (!story.weapon) {
       const walls = wallsFor({ churchOpen: story.churchOpen });
       // Whatever the story offers comes first.
@@ -74,13 +77,13 @@ export default function PipeControl() {
       if (offered !== usePipeItem.getState().offered) usePipeItem.setState({ offered });
       return;
     }
-    const dt = Math.min(delta, MAX_FRAME);
     pipe.hitStop = Math.max(0, pipe.hitStop - dt);
-    // Nothing can be swung while one weapon is put away and the next brought up.
+    // The pipe is swung only with the pipe in hand: not while another weapon is, and not while one is put away
+    // and the next brought up.
     let allowed = asked;
     if (SLOTS_ENABLED) {
-      useLoadout.getState().tick(dt);
-      if (!ready(useLoadout.getState().l)) allowed = null;
+      const l = useLoadout.getState().l;
+      if (!ready(l) || l.active !== 0) allowed = null;
     }
     const step = stepMelee(pipe.melee, dt, allowed, (cost) => useVitals.getState().spend(cost));
     pipe.melee = step.melee;

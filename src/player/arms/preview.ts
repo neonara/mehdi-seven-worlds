@@ -21,9 +21,5 @@ export const ARMS_URL = `${SHIPPED}characters/${PIPE_ENABLED ? 'mehdi-arms-pipe'
 /** The pipe lying where it is found. */
 export const PIPE_FLOOR_URL = `${SHIPPED}props/PROP_SteelPipe.glb`;
 
-/**
- * Weapon slots (keys 1 and 2, a switch button on touch, a slot label). Off unless `?slots`: slot 2 has no
- * weapon until one is approved. `?slots=test` fills it with a second copy of the pipe, for trying the switch.
- */
-export const SLOTS_ENABLED = PIPE_ENABLED && params!.has('slots');
-export const SLOTS_TEST = SLOTS_ENABLED && params!.get('slots') === 'test';
+/** Weapon slots (keys 1, 2 and 3, a switch button on touch, the slot row): on with the pipe. A slot is empty until its weapon is found. */
+export const SLOTS_ENABLED = PIPE_ENABLED;

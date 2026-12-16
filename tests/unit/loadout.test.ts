@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import {
-  choose, holstered, newLoadout, nextSlot, ready, SLOTS, stepLoadout, SWITCH, type Loadout, type Weapon,
-} from '../../src/core/combat/loadout';
+import { ask, holstered, newLoadout, nextSlot, QUEUE_SECONDS, ready, stepLoadout, SWITCH, type Loadout, type Weapon } from '../../src/core/combat/loadout';
 
-const two: Weapon[] = [
-  { id: 'a', name: 'A', enabled: true },
-  { id: 'b', name: 'B', enabled: true },
-];
+const slot = (enabled: boolean): Weapon => ({ id: 'x', name: 'X', enabled });
+const three = [slot(true), slot(true), slot(true)];
+const pipeOnly = [slot(true), slot(false), slot(false)];
 
-const run = (l: Loadout, seconds: number) => {
+/** Runs a loadout for `seconds` and counts the draws. */
+const run = (l: Loadout, seconds: number, slots = three, busy = (_t: number) => false) => {
   let drew = 0;
-  for (let t = 0; t < seconds; t += 1 / 60) {
-    const s = stepLoadout(l, 1 / 60);
+  for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+    const s = stepLoadout(l, 1 / 60, slots, busy(t));
     l = s.loadout;
     if (s.drew) drew++;
   }
@@ -19,13 +17,6 @@ const run = (l: Loadout, seconds: number) => {
 };
 
 describe('weapon slots', () => {
-  it('ship with the pipe in slot 1 and slot 2 empty and disabled', () => {
-    expect(SLOTS[0]).toMatchObject({ id: 'pipe', enabled: true });
-    expect(SLOTS[1].enabled).toBe(false);
-    expect(choose(newLoadout(), 1, SLOTS, false)).toBeNull();
-    expect(nextSlot(0)).toBeNull();
-  });
-
   it('start ready with slot 1 in hand', () => {
     const l = newLoadout();
     expect(l.active).toBe(0);
@@ -33,17 +24,18 @@ describe('weapon slots', () => {
     expect(holstered(l)).toBe(false);
   });
 
-  it('refuse the slot in hand, a swing in progress, and a second change', () => {
+  it('refuse a slot whose weapon has not been collected, and the one in hand', () => {
     const l = newLoadout();
-    expect(choose(l, 0, two, false)).toBeNull();
-    expect(choose(l, 1, two, true)).toBeNull();
-    const first = choose(l, 1, two, false)!;
-    expect(first.to).toBe(1);
-    expect(choose(first, 0, two, false)).toBeNull();
+    expect(ask(l, 1, pipeOnly, false)).toEqual({ loadout: l, refused: true });
+    expect(ask(l, 2, pipeOnly, false).refused).toBe(true);
+    expect(ask(l, 0, three, false)).toEqual({ loadout: l, refused: true });
+    expect(ask(l, 7, three, false).refused).toBe(true);
+    expect(nextSlot(0, pipeOnly)).toBeNull();
   });
 
   it('holster, draw once, and be ready only after the draw', () => {
-    let l = choose(newLoadout(), 1, two, false)!;
+    let l = ask(newLoadout(), 1, three, false).loadout;
+    expect(l.to).toBe(1);
     expect(holstered(l)).toBe(true);
     expect(ready(l)).toBe(false);
     ({ l } = run(l, SWITCH.holster - 0.05));
@@ -59,9 +51,64 @@ describe('weapon slots', () => {
     expect(ready(done.l)).toBe(true);
   });
 
-  it('cycle to the next enabled slot only', () => {
-    expect(nextSlot(0, two)).toBe(1);
-    expect(nextSlot(1, two)).toBe(0);
-    expect(nextSlot(0, [two[0], { ...two[1], enabled: false }])).toBeNull();
+  it('go to any of the three, and cycle through the collected ones only', () => {
+    expect(nextSlot(0, three)).toBe(1);
+    expect(nextSlot(1, three)).toBe(2);
+    expect(nextSlot(2, three)).toBe(0);
+    expect(nextSlot(0, [slot(true), slot(false), slot(true)])).toBe(2);
+    expect(nextSlot(2, [slot(true), slot(false), slot(true)])).toBe(0);
+    let l = newLoadout();
+    for (const target of [2, 1, 0]) {
+      l = ask(l, target, three, false).loadout;
+      l = run(l, SWITCH.holster + SWITCH.draw + 0.1).l;
+      expect(l.active).toBe(target);
+      expect(ready(l)).toBe(true);
+    }
+  });
+
+  it('are not changed during a swing or reload: the request is held, then made when the hand is free', () => {
+    const asked = ask(newLoadout(), 1, three, true);
+    expect(asked.refused).toBe(false);
+    expect(asked.loadout.to).toBeNull();
+    expect(asked.loadout.queued).toEqual({ slot: 1, left: QUEUE_SECONDS });
+    // Busy for 0.2 s of the 0.4 it is kept: then the hand is free and the change starts.
+    const after = run(asked.loadout, 0.5, three, (t) => t < 0.2);
+    expect(after.drew).toBe(1);
+    expect(after.l.active).toBe(1);
+    expect(after.l.queued).toBeNull();
+  });
+
+  it('drop a held request that waits too long, so a late swing is never followed by a surprise change', () => {
+    const asked = ask(newLoadout(), 1, three, true).loadout;
+    const after = run(asked, 1.5, three, () => true);
+    expect(after.l.queued).toBeNull();
+    expect(after.l.active).toBe(0);
+    expect(after.drew).toBe(0);
+  });
+
+  it('hold a second request made during a change, and do it after the draw', () => {
+    const first = ask(newLoadout(), 1, three, false).loadout;
+    const second = ask(first, 2, three, false);
+    expect(second.loadout.to).toBe(1);
+    expect(second.loadout.queued?.slot).toBe(2);
+    // The same slot again is no new request.
+    expect(ask(first, 1, three, false)).toEqual({ loadout: first, refused: false });
+    // The first change takes 0.7 s, then the held request starts the second: 1.5 s later slot 3 is in hand, drawn twice in all.
+    const done = run(second.loadout, 2 * (SWITCH.holster + SWITCH.draw) + 0.1, three);
+    expect(done.l.active).toBe(2);
+    expect(done.drew).toBe(2);
+    expect(done.l.queued).toBeNull();
+    expect(ready(done.l)).toBe(true);
+  });
+
+  it('take back a held request by asking for the weapon in hand', () => {
+    const held = ask(newLoadout(), 1, three, true).loadout;
+    expect(ask(held, 0, three, true)).toEqual({ loadout: { ...held, queued: null }, refused: false });
+  });
+
+  it('drop a held request for a weapon that is no longer there', () => {
+    const held = ask(newLoadout(), 1, three, true).loadout;
+    const after = run(held, 0.3, pipeOnly, () => true);
+    expect(after.l.queued).toBeNull();
   });
 });

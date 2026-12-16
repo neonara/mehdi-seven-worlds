@@ -64,6 +64,7 @@ export function useDesktopInput() {
         if (e.code === 'KeyV') return void (input.dodge = true);
         if (SLOTS_ENABLED && (e.code === 'Digit1' || e.code === 'Numpad1')) return useLoadout.getState().choose(0);
         if (SLOTS_ENABLED && (e.code === 'Digit2' || e.code === 'Numpad2')) return useLoadout.getState().choose(1);
+        if (SLOTS_ENABLED && (e.code === 'Digit3' || e.code === 'Numpad3')) return useLoadout.getState().choose(2);
         if (isMapKey(e)) return useMap.getState().toggle();
         if (e.code === 'KeyJ') return openJournal();
         // During the opening, Space and Enter skip it. Afterwards Space jumps.

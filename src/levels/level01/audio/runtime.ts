@@ -6,7 +6,8 @@ import script from '../../../data/level01.dialogue.json';
 import { body } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
 import { combatEvents, type CombatEvent } from '../combatEvents';
-import { watcherBody } from '../watcher/encounter';
+import { watcherBody, watcherSignal } from '../watcher/encounter';
+import { createWatcherSound } from './watcherSound';
 import { inIntro, useGame, type StoryAction } from '../story/store';
 import { APPROVED_SOUNDS } from './approved';
 import { watcherStage, type LineId } from '../story/story';
@@ -39,6 +40,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
   const moves = createMoves();
   const exertion = createExertion();
   const creak = createOccasional(8, 11, 28);
+  let watcherVoice = createWatcherSound();
   let time = 0;
   /** Null while the generator is off. */
   let generatorFor: number | null = null;
@@ -64,7 +66,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         generatorFor: generatorFor ?? 0,
         complete: story.complete,
         exertion: winded,
-        // The Watcher is not in the game yet: see watcherSound.ts.
+        // The chase music and the heartbeat stay off: see watcherSound.ts for what it does sound like.
         chase: false,
         danger: 0,
       }),
@@ -114,7 +116,18 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         position: { x: body.x + Math.sin(angle) * reach, y: 2.5, z: body.z + Math.cos(angle) * reach },
       });
     }
+    watcherSounds(dt);
     apply();
+  }
+
+  /** Its steps, growl, breath and the cues for noticing, spotting and losing you. The fight itself is `onFight`. */
+  function watcherSounds(dt: number) {
+    // The fight sounds (windup, stagger, retreat) are played from the combat events; leave them out here.
+    const events = watcherSignal.events.splice(0).filter((e) => e !== 'windup' && e !== 'stunned' && e !== 'retreating');
+    if (!watcherSignal.present) return;
+    const distance = Math.hypot(watcherBody.x - body.x, watcherBody.z - body.z);
+    const threat = { present: true, state: watcherSignal.state, x: watcherBody.x, z: watcherBody.z, distance, speed: watcherSignal.speed };
+    for (const cue of watcherVoice.update(events, threat, dt)) engine.play(cue.id, { position: cue.position });
   }
 
   function onAction({ events, gained }: StoryAction) {
@@ -161,8 +174,7 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
   const watcherAt = () => ({ x: watcherBody.x, y: 1.6, z: watcherBody.z });
 
   /**
-   * The fight. All of these are muted until the owner approves them (see approved.ts): the calls
-   * are here so that approving a sound is the only change needed.
+   * The fight. These play only once they are in approved.ts.
    */
   function onFight(event: CombatEvent) {
     switch (event.kind) {
@@ -221,6 +233,8 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         moves.reset();
         exertion.reset();
         creak.reset();
+        watcherVoice = createWatcherSound();
+        watcherSignal.events.length = 0;
         generatorFor = null;
         winded = 0;
     }

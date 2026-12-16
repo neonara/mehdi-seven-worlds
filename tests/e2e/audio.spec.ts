@@ -90,6 +90,8 @@ test('sound starts with the first click and survives pause and restart', async (
   await page.keyboard.down('KeyW');
   await expect.poll(async () => (await calls(page)).filter((id) => id.startsWith('step.')).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(3);
   await page.keyboard.up('KeyW');
+  // He coasts a moment after the key is released, and may take one more step doing so: count once he has stopped.
+  await expect.poll(() => page.evaluate(() => Math.hypot(window.__game!.getState().vx, window.__game!.getState().vz))).toBeLessThan(0.01);
   await frames(page, 5);
   const stopped = (await calls(page)).filter((id) => id.startsWith('step.')).length;
   await frames(page, 30);

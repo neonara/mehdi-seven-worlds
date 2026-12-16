@@ -23,7 +23,7 @@ import { clipFor, createAnimator } from './watcher/animator';
 import { feelsBlow, type BlowRecord, type World } from './watcher/brain';
 import { applyLook, flashLook } from './watcher/look';
 import * as reaction from './watcher/reaction';
-import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, type Happening } from './watcher/encounter';
+import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, watcherSignal, type Happening } from './watcher/encounter';
 import { COVER, WAYPOINTS } from './watcher/posts';
 import { WATCHER_URL } from './watcher/preview';
 import { WATCHER } from './watcher/watcher.config';
@@ -64,6 +64,8 @@ function bend(bones: readonly (Object3D | undefined)[], angle: number, dx: numbe
 function calm() {
   Object.assign(watcherBody, { x: 1e6, z: 1e6, radius: 0 });
   Object.assign(watcherGuard, { light: false, heavy: false });
+  watcherSignal.present = false;
+  watcherSignal.speed = 0;
   if (useThreat.getState().level !== 'calm') useThreat.setState({ level: 'calm', bearing: 0, resolve: 1, face: null });
 }
 
@@ -223,6 +225,7 @@ export default function WatcherView() {
     if (!w.present || game.story.complete) return calm();
     Object.assign(watcherBody, { x: w.x, z: w.z, radius: WATCHER.bodyRadius });
     Object.assign(watcherGuard, { light: active && feelsBlow(w, false), heavy: active && feelsBlow(w, true) });
+    Object.assign(watcherSignal, { present: active, state: w.state, speed: last.speed });
     const warning = playing ? threat(e, body) : { level: 'calm' as const, bearing: 0, resolve: 1 };
     const shown = useThreat.getState();
     const head = gltf.scene.getObjectByName('head');

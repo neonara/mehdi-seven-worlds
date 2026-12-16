@@ -104,7 +104,20 @@ export const WATCHER = {
   attack: { range: 1.3, reach: 1.6, windup: 0.8, recover: 1.2, damage: 35 },
   alertHold: 1.5,
   /** The first sighting stands until you have looked at it this long, or gives up waiting. */
-  glimpse: { nearest: 18, farthest: 34, watched: 1.2, wait: 20, halfAngle: (40 * Math.PI) / 180, again: 10 },
+  glimpse: {
+    nearest: 18,
+    farthest: 34,
+    watched: 1.2,
+    wait: 20,
+    halfAngle: (40 * Math.PI) / 180,
+    again: 10,
+    /**
+     * The distant first glimpse is only a glimpse until you walk up to it: within this many metres (and no wall
+     * between) it stops retreating and hunts you, even before the second component. Once that fight is over (it is
+     * driven off, or loses you) it goes, and the hunt proper starts with the second component as before.
+     */
+    provoke: 8,
+  },
   /** Without sight of you for this long, a chase turns into a search. */
   loseAfter: 8,
   search: { duration: 20, radius: 6, points: 3, pause: 1.5, hidingChance: 0.5 },

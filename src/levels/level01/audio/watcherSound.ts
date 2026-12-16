@@ -1,6 +1,7 @@
 /**
- * What the Watcher sounds like, from what its brain reports. Ready for when it
- * enters the game; until then only the tests call it.
+ * What the Watcher sounds like, from what its brain reports: its steps, its growl and breath, and the
+ * cues for noticing, spotting and losing you. The fight sounds (windup, stagger, retreat) come from
+ * the combat events instead, see runtime.ts.
  */
 import type { Position } from '../../../core/audio/engine';
 import type { WatcherEvent, WatcherState } from '../watcher/brain';
@@ -57,9 +58,14 @@ const CUES: Partial<Record<WatcherEvent, SoundId>> = {
 
 const QUIET: ReadonlySet<WatcherState> = new Set<WatcherState>(['idle', 'patrol', 'search', 'return', 'withdraw']);
 
+/** Metres within which it can be heard breathing. */
+const BREATH_RANGE = 9;
+const QUIET_OR_LISTENING: ReadonlySet<WatcherState> = new Set<WatcherState>([...QUIET, 'alert', 'investigate']);
+
 export function createWatcherSound(random: () => number = Math.random) {
   let walked = 0;
   let growlIn = 6;
+  let breathIn = 3;
   const spoke = new Map<SoundId, number>();
   let clock = 0;
 
@@ -92,6 +98,13 @@ export function createWatcherSound(random: () => number = Math.random) {
       if (growlIn <= 0) {
         growlIn = 11 + random() * 14;
         if (!voiced && QUIET.has(threat.state)) say('watcher.growl', 8);
+      }
+
+      // Close and not hunting you: something breathing in the dark.
+      breathIn -= dt;
+      if (breathIn <= 0) {
+        breathIn = 6 + random() * 6;
+        if (!voiced && threat.distance < BREATH_RANGE && QUIET_OR_LISTENING.has(threat.state)) say('watcher.breath', 5);
       }
       return cues;
     },

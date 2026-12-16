@@ -192,7 +192,14 @@ export default function ArmsView() {
   );
 
   // A new weapon coming up from the holster: the same raise as taking it for the first time.
-  useEffect(() => useLoadout.subscribe(({ drew }, before) => drew !== before.drew && animator.play('pipe-pickup')), [animator]);
+  useEffect(
+    () =>
+      useLoadout.subscribe(({ drew, l }, before) => {
+        // Only the pipe has a model so far: a firearm slot shows empty hands until its model is approved.
+        if (drew !== before.drew && l.active === 0) animator.play('pipe-pickup');
+      }),
+    [animator],
+  );
 
   useEffect(
     () =>
@@ -269,7 +276,7 @@ export default function ArmsView() {
           grounded,
           crouched: body.crouch > 0.5,
           torchOn: story.items.includes('flashlight') && story.flashlightOn,
-          pipe: PIPE_ENABLED && story.weapon && !(SLOTS_ENABLED && holstered(useLoadout.getState().l)),
+          pipe: PIPE_ENABLED && story.weapon && !(SLOTS_ENABLED && (holstered(useLoadout.getState().l) || useLoadout.getState().l.active !== 0)),
         },
         // Where the pipe meets something the arms stop for an instant.
         (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),

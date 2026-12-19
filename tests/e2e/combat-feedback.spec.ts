@@ -268,6 +268,17 @@ for (const { label, viewport } of SIZES) {
       await switchButton.tap();
       await expect(page.locator('.slot[data-slot="1"]')).toHaveClass(/on/);
       await expect(button(page, 'Strike')).toBeVisible();
+      // All three owned: the slot row, with its longest names, still fits and hides no button.
+      await page.evaluate(() => window.__arsenal!.getState().collect('rifle'));
+      await expect(page.locator('.slot[data-slot="3"]')).toContainText('Assault rifle');
+      const row = (await page.locator('.slots').boundingBox())!;
+      expect(row.x).toBeGreaterThanOrEqual(0);
+      expect(row.x + row.width).toBeLessThanOrEqual(viewport.width);
+      for (const other of await page.evaluate(() => [...document.querySelectorAll('.touch-button')].map((el) => el.getBoundingClientRect().toJSON()))) {
+        const apart = other.left >= row.x + row.width || other.right <= row.x || other.top >= row.y + row.height || other.bottom <= row.y;
+        expect(apart, 'the slot row is under a button').toBe(true);
+      }
+      await page.screenshot({ path: `${process.env.SLOT_SHOTS ?? 'test-results'}/slots-${viewport.width}.png` });
       expect(problems).toEqual([]);
     });
 

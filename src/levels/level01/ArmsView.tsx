@@ -33,7 +33,12 @@ import { createGait } from '../../player/gait';
 import { createSway } from '../../player/arms/sway';
 import { armsActionFor } from './armsActions';
 import { wallsFor } from './level01.colliders';
+import { WEAPON_ORDER } from '../../core/combat/arsenal';
 import { holstered } from '../../core/combat/loadout';
+import { useArsenal } from './arsenal';
+import { combatEvents } from './combatEvents';
+import { useGunHud } from './firearm';
+import { createHeldGuns, HOLD } from './heldGuns';
 import { useLoadout } from './loadout';
 import { pipe, useSwing } from './melee';
 import { kick } from '../../player/kick';
@@ -103,6 +108,13 @@ const SUFFIX: Record<Side, string> = { left: 'L', right: 'R' };
 const narrow = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, IN_FRONT);
 const restore = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, 1);
 
+/** A gun's mesh: drawn in front of the world like the arms, and not lit by the torch's beam. */
+function prepareGunMesh(mesh: Mesh) {
+  mesh.onBeforeRender = narrow;
+  mesh.onAfterRender = restore;
+  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) withoutBeam(material);
+}
+
 function prepare(gltf: GLTF) {
   const scene = gltf.scene;
   const torch = scene.getObjectByName('Torch');
@@ -153,6 +165,13 @@ export default function ArmsView() {
   const gltf = useLoader(GLTFLoader, ARMS_URL);
   const model = useMemo(() => prepare(gltf), [gltf]);
   const animator = useMemo(createArmsAnimator, []);
+  const guns = useMemo(() => createHeldGuns(model.hands.left, prepareGunMesh), [model]);
+  useEffect(() => {
+    guns.start();
+    return () => guns.dispose();
+  }, [guns]);
+  // A shot kicks the gun in the hand.
+  useEffect(() => combatEvents.on((e) => e.kind === 'shot' && guns.fired(e.gun)), [guns]);
   const gait = useMemo(createGait, []);
   const still = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)'), []);
   const sway = useMemo(createSway, []);
@@ -195,10 +214,10 @@ export default function ArmsView() {
   useEffect(
     () =>
       useLoadout.subscribe(({ drew, l }, before) => {
-        // Only the pipe has a model so far: a firearm slot shows empty hands until its model is approved.
-        if (drew !== before.drew && l.active === 0) animator.play('pipe-pickup');
+        // The same raise for the pipe and for a gun; a gun whose model has not loaded yet shows empty hands.
+        if (drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as 'handgun' | 'rifle'))) animator.play('pipe-pickup');
       }),
-    [animator],
+    [animator, guns],
   );
 
   useEffect(
@@ -218,6 +237,7 @@ export default function ArmsView() {
       narrow(renderer);
       seen.current.drift = Math.max(seen.current.drift, held.current!.position.distanceTo(camera.position));
     };
+    window.__held = { hold: HOLD, place: guns.place, guns: () => guns.pieces, hand: model.hands.left, fired: guns.fired };
     window.__arms = {
       // Nothing in the game attacks bare-handed yet: outside the dev server that does nothing.
       play: (action) => (import.meta.env.DEV || action !== 'attack' ? animator.play(action) : false),
@@ -248,8 +268,9 @@ export default function ArmsView() {
     return () => {
       mesh.onBeforeRender = narrow;
       delete window.__arms;
+      delete window.__held;
     };
-  }, [animator, model]);
+  }, [animator, model, guns]);
 
   useEffect(() => () => void (torchBeam.held = false), []);
 
@@ -264,6 +285,11 @@ export default function ArmsView() {
     held.current!.visible =
       !inIntro(dialogue) && !story.complete && (playing || phase === 'paused' || phase === 'journal');
 
+    // A firearm in hand: held in the pipe's grip, with the pipe itself out of sight.
+    const loadout = useLoadout.getState().l;
+    const weapon = WEAPON_ORDER[loadout.active];
+    const gun = SLOTS_ENABLED && !holstered(loadout) && weapon !== 'pipe' && guns.ready(weapon) ? weapon : null;
+
     if (dt > 0 || !shown.current) {
       const grounded = body.y === 0;
       const stride = gait.update(body.x, body.z, dt, grounded);
@@ -276,7 +302,7 @@ export default function ArmsView() {
           grounded,
           crouched: body.crouch > 0.5,
           torchOn: story.items.includes('flashlight') && story.flashlightOn,
-          pipe: PIPE_ENABLED && story.weapon && !(SLOTS_ENABLED && (holstered(useLoadout.getState().l) || useLoadout.getState().l.active !== 0)),
+          pipe: PIPE_ENABLED && (gun !== null || (story.weapon && !(SLOTS_ENABLED && (holstered(loadout) || loadout.active !== 0)))),
         },
         // Where the pipe meets something the arms stop for an instant.
         (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),
@@ -292,8 +318,10 @@ export default function ArmsView() {
       }
       model.mixer.update(0);
       model.torch.visible = shown.current.torch;
-      if (model.pipe) model.pipe.visible = shown.current.pipe;
+      if (model.pipe) model.pipe.visible = shown.current.pipe && gun === null;
     }
+
+    guns.update(dt, { gun, reload: useGunHud.getState().reload, mag: gun ? useArsenal.getState().a[gun].mag : 0 });
 
     held.current!.position.copy(camera.position);
     held.current!.quaternion.copy(camera.quaternion);

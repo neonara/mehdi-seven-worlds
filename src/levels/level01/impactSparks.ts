@@ -14,6 +14,8 @@ export interface Sparks {
   /** Seconds left, and the life it started with. */
   left: Float32Array;
   life: Float32Array;
+  /** What each is made of (index into the colours in ImpactSparks.tsx): 0 is the warm spark of metal. */
+  tint: Uint8Array;
   /** Where the next one goes. */
   next: number;
   live: number;
@@ -25,6 +27,7 @@ export function newSparks(size: number = SPARKS.pool): Sparks {
     vel: new Float32Array(size * 3),
     left: new Float32Array(size),
     life: new Float32Array(size),
+    tint: new Uint8Array(size),
     next: 0,
     live: 0,
   };
@@ -41,6 +44,7 @@ export function burst(
   toward: { x: number; z: number },
   still = false,
   random: () => number = Math.random,
+  tint = 0,
 ) {
   const size = s.left.length;
   const count = Math.max(1, Math.round(SPARKS.count[kind] * (still ? SPARKS.stillShare : 1)));
@@ -58,6 +62,7 @@ export function burst(
     const life = SPARKS.life.min + random() * (SPARKS.life.max - SPARKS.life.min);
     s.left[i] = life;
     s.life[i] = life;
+    s.tint[i] = tint;
   }
   s.live = countLive(s);
 }

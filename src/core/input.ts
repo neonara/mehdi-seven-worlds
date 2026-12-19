@@ -13,6 +13,12 @@ export const input = {
   dodge: false,
   /** A swing asked for since the last frame. */
   attack: null as 'light' | 'heavy' | null,
+  /** The trigger is held (the fire button, or the left mouse button). */
+  fire: false,
+  /** The trigger was pulled since the last frame, even if let go again before it: a quick tap at a low frame rate still fires. */
+  pulled: false,
+  /** A reload asked for since the last frame. */
+  reload: false,
   /** The use button is held down: the bell is rung by holding it. */
   use: false,
   /** Look rotation accumulated since the last frame, in radians. */
@@ -25,6 +31,9 @@ export function resetInput() {
   input.jump = false;
   input.dodge = false;
   input.attack = null;
+  input.fire = false;
+  input.reload = false;
+  input.pulled = false;
   input.use = false;
   input.stickX = 0;
   input.stickY = 0;

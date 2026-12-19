@@ -3,7 +3,9 @@ import { placePlayer } from '../../player/body';
 import { PlayerController } from '../../player/PlayerController';
 import { findTarget, spot, SPOTS } from './interactables';
 import { inBox } from '../../core/collision';
+import { useBroken } from './breakables';
 import { collidersFor, wallsFor } from './level01.colliders';
+import { COLLIDER_OF } from './props';
 import { BOUNDS, BUILDINGS, SPAWN } from './level01.config';
 import { useScore } from './score';
 import { watcherBody } from './watcher/encounter';
@@ -29,7 +31,12 @@ export function StoryPlayer() {
     if (new URLSearchParams(location.search).has('debug')) window.__spots = SPOTS;
   }, []);
   // The Watcher's body goes first, so that walls have the last word on where you end up.
-  const colliders = useMemo(() => [watcherBody, ...collidersFor({ churchOpen })], [churchOpen]);
+  // What has been broken no longer stands in the way (the Watcher's own map is not changed).
+  const broken = useBroken((s) => s.keys);
+  const colliders = useMemo(() => {
+    const gone = new Set([...broken].map((key) => COLLIDER_OF.get(key)));
+    return [watcherBody, ...collidersFor({ churchOpen }).filter((c) => !gone.has(c))];
+  }, [churchOpen, broken]);
   const walls = useMemo(() => wallsFor({ churchOpen }), [churchOpen]);
 
   const stepBell = (game: ReturnType<typeof useGame.getState>, locked: boolean, dt: number) => {

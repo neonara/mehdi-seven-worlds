@@ -2,6 +2,7 @@
  * What happens in a fight, said once for whoever shows or sounds it: the sparks, the sounds.
  * Nothing here changes a rule; it only tells. Listeners must not throw.
  */
+import type { Firearm } from '../../core/combat/arsenal';
 import type { BlowRecord } from './watcher/brain';
 
 export type CombatEvent =
@@ -12,7 +13,21 @@ export type CombatEvent =
   /** The Watcher began a strike. */
   | { kind: 'windup' }
   /** The Watcher has been driven off. */
-  | { kind: 'driven' };
+  | { kind: 'driven' }
+  /** Something broke: a crate, a barrel, glass, a barricade. */
+  | { kind: 'broke'; what: 'crate' | 'barrel' | 'barricade' | 'glass'; x: number; y: number; z: number }
+  /** Something a bug did or had done to it: for the sound. */
+  | { kind: 'bug'; bug: 'crawler' | 'shellback'; what: 'noticed' | 'step' | 'windup' | 'strike' | 'hurt' | 'died'; x: number; z: number }
+  /** A gun or ammunition was picked up. */
+  | { kind: 'found'; what: 'gun' | 'ammo' }
+  /** A gun fired. */
+  | { kind: 'shot'; gun: Firearm }
+  /** The trigger was pulled on nothing: a click. */
+  | { kind: 'dry'; gun: Firearm }
+  /** A reload began, finished, or was dropped (the weapon was changed). */
+  | { kind: 'reload'; gun: Firearm; phase: 'start' | 'end' | 'cancel' }
+  /** A bullet landed: on the Watcher, on a wall or the ground, on a bug, on something breakable. */
+  | { kind: 'bullet'; gun: Firearm; on: 'watcher' | 'wall' | 'ground' | 'bug' | 'prop'; x: number; y: number; z: number };
 
 type Listener = (event: CombatEvent) => void;
 

@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { cinematicEnabled, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
 import { useApp } from '../core/appStore';
 import { assetUrl, loadImage } from '../core/assets';
 import { installAudioUnlock } from '../core/audio/context';
@@ -32,6 +33,8 @@ const query = new URLSearchParams(location.search);
 const NavBench = lazy(() => import('../ui/NavBench'));
 const AudioDebug = lazy(() => import('../ui/AudioDebug'));
 const Practice = lazy(() => import('../ui/Practice'));
+// The opening cinematic: its own chunk, fetched only when it is going to play (New Game, Watch the opening, ?cinematic).
+const CinematicPlayer = lazy(() => import('../cinematic/CinematicPlayer'));
 
 /** Catches a failed chunk download, a missing WebGL context or a render crash. */
 class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -48,6 +51,15 @@ class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
 export function App() {
   const phase = useApp((s) => s.phase);
   const [started, setStarted] = useState(false);
+  // The opening over the top of whatever is loading underneath. `?cinematic` mounts it by itself, for review.
+  // `village` is true when the opening is the way into the game (it ends on the real village and its own prompt), false when
+  // it is only being watched (the title menu, `?cinematic`): that one ends by fading back to what is underneath.
+  const [opening, setOpening] = useState<{ id: number; village: boolean } | null>(() =>
+    cinematicEnabled(location.search) ? { id: 0, village: false } : null,
+  );
+  const openings = useRef(0);
+  /** True from the moment the opening is asked for until it has left the screen. */
+  const openingActive = useRef(false);
   const sceneReady = useRef(false);
   const loadStart = useRef(0);
   const isTouch = useIsTouch();
@@ -71,11 +83,31 @@ export function App() {
       let done = 0;
       const step = () => setProgress(++done / 3);
       await Promise.all([importGame().then(step), loadImage('UI_BACKDROP').then(step)]);
+      // Building the village freezes the picture for a moment, so under the opening it waits for the dark beat.
+      if (openingActive.current) {
+        const { useCinematic } = await import('../cinematic/store');
+        await sceneMayMount(useCinematic, () => openingActive.current);
+      }
       setStarted(true);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
     }
   }, []);
+
+  /** Plays the opening if the flow says this way in should. The game loads underneath it either way. */
+  const playOpening = useCallback((entry: Entry) => {
+    if (!shouldPlayOpening({ entry, enabled: true, setting: readOpening(), hasSave: readSave() !== null })) return;
+    openingActive.current = true;
+    setOpening({ id: ++openings.current, village: entry !== 'watch' });
+  }, []);
+
+  // Whatever went wrong while it played, the player must see it.
+  useEffect(() => {
+    if (phase === 'error') {
+      openingActive.current = false;
+      setOpening(null);
+    }
+  }, [phase]);
 
   const onReady = useCallback(() => {
     sceneReady.current = true;
@@ -127,13 +159,25 @@ export function App() {
         <TitleScreen
           backdrop={assetUrl('UI_BACKDROP')}
           isTouch={isTouch}
-          onNewGame={() => begin()}
+          onNewGame={() => {
+            playOpening('new-game');
+            void begin();
+          }}
           onContinue={save ? () => begin(save) : undefined}
+          onWatchOpening={() => playOpening('watch')}
         />
       )}
-      {phase === 'worlds' && <WorldsScreen onPlay={() => begin(readSave())} />}
+      {phase === 'worlds' && (
+        <WorldsScreen
+          onPlay={() => {
+            playOpening('worlds');
+            void begin(readSave());
+          }}
+        />
+      )}
       {phase === 'loading' && <LoadingScreen />}
-      {phase === 'ready' && <ReadyScreen isTouch={isTouch} onStart={play} />}
+      {/* Under the opening the prompt is the opening's own, so the game's Ready screen is not shown as well. */}
+      {phase === 'ready' && !opening?.village && <ReadyScreen isTouch={isTouch} onStart={play} />}
       <HitFlash />
       <LowHealth />
       <Hud isTouch={isTouch} />
@@ -168,6 +212,30 @@ export function App() {
       {query.has('audiodebug') && (
         <Suspense fallback={null}>
           <AudioDebug />
+        </Suspense>
+      )}
+      {opening && (
+        <Suspense fallback={null}>
+          <CinematicPlayer
+            key={opening.id}
+            onDone={() => {
+              openingActive.current = false;
+              setOpening(null);
+            }}
+            handoff={
+              opening.village
+                ? {
+                    villageReady: phase === 'ready',
+                    // The same entry as the Ready screen's button: it must run inside the press, for fullscreen and the mouse lock.
+                    onEnter: () => {
+                      play();
+                      openingActive.current = false;
+                      setOpening(null);
+                    },
+                  }
+                : undefined
+            }
+          />
         </Suspense>
       )}
       <RotatePrompt />

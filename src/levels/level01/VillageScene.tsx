@@ -27,6 +27,12 @@ const ArmsView = ARMS_ENABLED ? lazy(() => import('./ArmsView')) : null;
 const ImpactSparks = WATCHER_ENABLED && PIPE_ENABLED ? lazy(() => import('./ImpactSparks')) : null;
 /** A prototype awaiting approval, only with `?pipe`. */
 const PipeControl = PIPE_ENABLED ? lazy(() => import('./PipeControl')) : null;
+const BreakableControl = PIPE_ENABLED ? lazy(() => import('./BreakableControl')) : null;
+const BugsView = PIPE_ENABLED ? lazy(() => import('./BugsView')) : null;
+const Debris = PIPE_ENABLED ? lazy(() => import('./Debris')) : null;
+const FirearmControl = PIPE_ENABLED ? lazy(() => import('./FirearmControl')) : null;
+const Casings = PIPE_ENABLED ? lazy(() => import('./Casings')) : null;
+const FindsView = PIPE_ENABLED ? lazy(() => import('./FindsView')) : null;
 /** Nour's photograph at the entrance (photograph.ts). */
 const NourPhotograph = lazy(() => import('./NourPhotograph'));
 const MehdiTrial =
@@ -55,6 +61,36 @@ export function VillageScene({ quality }: { quality: Quality }) {
       {PipeControl && (
         <Suspense fallback={null}>
           <PipeControl />
+        </Suspense>
+      )}
+      {BreakableControl && (
+        <Suspense fallback={null}>
+          <BreakableControl />
+        </Suspense>
+      )}
+      {BugsView && (
+        <Suspense fallback={null}>
+          <BugsView />
+        </Suspense>
+      )}
+      {Debris && (
+        <Suspense fallback={null}>
+          <Debris />
+        </Suspense>
+      )}
+      {Casings && (
+        <Suspense fallback={null}>
+          <Casings />
+        </Suspense>
+      )}
+      {FindsView && (
+        <Suspense fallback={null}>
+          <FindsView />
+        </Suspense>
+      )}
+      {FirearmControl && (
+        <Suspense fallback={null}>
+          <FirearmControl />
         </Suspense>
       )}
       {ImpactSparks && (

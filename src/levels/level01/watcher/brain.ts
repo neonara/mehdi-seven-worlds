@@ -46,7 +46,9 @@ export type WatcherState =
 export type Stimulus =
   | { kind: 'push' }
   | { kind: 'melee'; heavy?: boolean }
-  | { kind: 'thrown'; from: Vec2 };
+  | { kind: 'thrown'; from: Vec2 }
+  /** A bullet reached it. It only shows: the flinch, and nothing else (no Resolve, stagger, interruption or drive-off). */
+  | { kind: 'bullet' };
 
 export type WatcherEvent =
   | 'noticed'
@@ -78,6 +80,8 @@ export interface BlowRecord {
   damage: number;
   dx: number;
   dz: number;
+  /** It was a bullet, which only flinches it. */
+  bullet?: true;
 }
 
 export interface HidingSpot {
@@ -467,6 +471,15 @@ function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: Watc
   const d = distance(w, player);
   // Pulling back, it cannot be chased down and stunned again for points.
   if (w.state === 'withdraw') return;
+  if (stimulus.kind === 'bullet') {
+    // Shown and nothing more: no state changes, no Resolve is taken, a strike under way goes on.
+    const dx = w.x - player.x;
+    const dz = w.z - player.z;
+    const len = Math.hypot(dx, dz) || 1;
+    w.blow = { n: w.blow.n + 1, kind: 'flinch', heavy: false, counter: false, damage: 0, dx: dx / len, dz: dz / len, bullet: true };
+    events.push('blow');
+    return;
+  }
   if (stimulus.kind === 'push') {
     if (d > WATCHER.push.range || w.pushReady > 0 || w.immune > 0 || w.state === 'stunned') return;
     w.pushReady = WATCHER.push.cooldown;

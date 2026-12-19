@@ -179,7 +179,7 @@ async function provenance(sounds, lines) {
     const used = Object.entries(sounds).filter(([, v]) => v.sources.includes(key));
     if (!used.length) return [];
     const names = used.flatMap(([, v]) => v.files.map((f) => basename(f.url)));
-    return `| ${names.map((n) => `\`audio/${n}\``).join(', ')} | [${s.title}](${s.page}) | ${s.author} | ${s.licence} | 2026-12-12 |`;
+    return `| ${names.map((n) => `\`audio/${n}\``).join(', ')} | [${s.title}](${s.page}) | ${s.author} | ${s.licence} | ${s.downloaded ?? '2026-12-12'} |`;
   });
   const recorded = Object.keys(lines).length
     ? `\nVoice recordings supplied by the project owner: ${Object.keys(lines).join(', ')}.\n`

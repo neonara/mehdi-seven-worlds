@@ -27,4 +27,27 @@ export const APPROVED_SOUNDS: ReadonlySet<string> = new Set<string>([
   'action.impact',
   'player.hurt',
   'player.death',
+  // Guns, bugs and breakables for the combat expansion, turned on on 16 December 2026 when the owner delegated the
+  // decision ("take the best decision"). Chosen by metadata and a decode check, not by ear: not yet heard in play.
+  'gun.handgun.shot',
+  'gun.rifle.shot',
+  'gun.dry',
+  'gun.handgun.reload',
+  'gun.rifle.reload',
+  'bullet.impact',
+  'prop.crate.break',
+  'prop.glass.break',
+  'prop.metal.hit',
+  'bug.skitter',
+  'bug.attack',
+  'bug.hurt',
+  'bug.death',
+  'bug.large.step',
+  'bug.large.windup',
+  'bug.large.strike',
+  'bug.large.hurt',
+  'bug.large.death',
+  // The rain, turned on at the owner's request on 17 December ("turn on amb.rain only"), after they found the
+  // village silent. Not yet heard by the developer; wind and the other ambience stay muted.
+  'amb.rain',
 ]);

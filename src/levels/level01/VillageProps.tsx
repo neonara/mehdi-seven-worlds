@@ -16,7 +16,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { MODEL_IDS, modelPath, type ModelId } from '../../core/assets';
 import { changedProp } from './director/changes';
 import { fx, useChanges } from './director/live';
-import { CHURCH_DOOR_PROP, EMERGENCY_POSTS, fernPositions, needsPower, PROPS } from './props';
+import { useBroken } from './breakables';
+import { CHURCH_DOOR_PROP, EMERGENCY_POSTS, fernPositions, needsPower, propKey, PROPS } from './props';
 import { LAMPS } from './level01.config';
 import { useGame } from './story/store';
 import { REAR_GATE } from './structures';
@@ -38,7 +39,7 @@ function adapt(source: MeshStandardMaterial, model: ModelId, detailMaps: boolean
   if (name.includes('bulb')) {
     material.emissive = new Color('#ffb869');
     material.emissiveIntensity = 3;
-  } else if (name.includes('glass')) {
+  } else if (name.includes('glass') && model !== 'PROP_Bottle' && model !== 'PROP_Jar') {
     material.transparent = true;
     material.opacity = model === 'PROP_Frame' ? 0.08 : 0.35;
     material.depthWrite = false;
@@ -117,6 +118,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
   const power = useGame((s) => s.story.generatorOn);
   const churchOpen = useGame((s) => s.story.churchOpen);
   const changes = useChanges((s) => s.changes);
+  const broken = useBroken((s) => s.keys);
 
   const parts = useMemo(
     () =>
@@ -148,7 +150,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
     lamps.current = bulbs;
     for (const [model, list] of parts) {
       if (model === 'ENV_Fern' || model === 'PROP_DoorChurch' || model === 'PROP_GateRear') continue;
-      const placed = PROPS.filter((p) => p.model === model).map((p) => changedProp(p, changes));
+      const placed = PROPS.filter((p) => p.model === model && !broken.has(propKey(p))).map((p) => changedProp(p, changes));
       const isLamp = model.startsWith('PROP_StreetLamp');
       const sets = [
         { tag: 'on', props: placed.filter((p) => power || !isLamp || !needsPower(p.x, p.z)), dark: false },
@@ -188,7 +190,7 @@ export function VillageProps({ detailMaps, ferns }: { detailMaps: boolean; ferns
       if (transforms.length) out.push({ key: `fern-${variant}`, part, transforms });
     });
     return out;
-  }, [parts, ferns, power, changes]);
+  }, [parts, ferns, power, changes, broken]);
 
   const dimmed = useRef(false);
   useFrame(() => {

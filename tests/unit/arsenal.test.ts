@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { collect, newArsenal, owns, slotsFor, validArsenal, WEAPON_ORDER } from '../../src/core/combat/arsenal';
+import { collect, newArsenal, owns, slotsFor, take, validArsenal, WEAPON_ORDER } from '../../src/core/combat/arsenal';
 import { FIREARMS } from '../../src/core/combat/config';
 import { parseSave } from '../../src/levels/level01/story/save';
 import { newStory } from '../../src/levels/level01/story/story';
+
+const save = (patch: object) =>
+  JSON.stringify({ version: 1, story: newStory(), checkpoint: { x: 0, z: 0, yaw: 0 }, ...patch });
 
 describe('the arsenal', () => {
   it('starts empty, with the pipe equipped, and the three slots in order', () => {
@@ -67,9 +70,6 @@ describe('a saved arsenal', () => {
     for (const a of bad) expect(validArsenal(a as never), JSON.stringify(a)).toBe(false);
   });
 
-  const save = (patch: object) =>
-    JSON.stringify({ version: 1, story: newStory(), checkpoint: { x: 0, z: 0, yaw: 0 }, ...patch });
-
   it('round-trips through the save, and an older save without one is still good', () => {
     const withIt = parseSave(save({ arsenal: { ...found, equipped: 'rifle' } }));
     expect(withIt?.arsenal).toEqual({ ...found, equipped: 'rifle' });
@@ -81,5 +81,35 @@ describe('a saved arsenal', () => {
   it('makes the whole save unusable if the arsenal is impossible', () => {
     expect(parseSave(save({ arsenal: { ...found, equipped: 'handgun' } }))).toBeNull();
     expect(parseSave(save({ arsenal: { ...found, rifle: { owned: true, mag: 99, reserve: 0 } } }))).toBeNull();
+  });
+});
+
+describe('finds lying in the village', () => {
+  const gun = { id: 'handgun-house-b', gun: 'handgun', kind: 'gun' } as const;
+  const ammo = { id: 'handgun-ammo-garage', gun: 'handgun', kind: 'ammo' } as const;
+
+  it('a gun is taken once, with its starting load', () => {
+    const first = take(newArsenal(), gun);
+    expect(first.took).toBe(true);
+    expect(first.arsenal.handgun).toEqual({ owned: true, mag: 12, reserve: 12 });
+    expect(first.arsenal.taken).toEqual(['handgun-house-b']);
+    expect(take(first.arsenal, gun)).toMatchObject({ took: false, why: 'again' });
+  });
+
+  it('ammunition waits for its gun, is taken once, and stays if there is no room', () => {
+    expect(take(newArsenal(), ammo)).toMatchObject({ took: false, why: 'no-gun' });
+    const armed = take(newArsenal(), gun).arsenal;
+    const more = take(armed, ammo);
+    expect(more.took).toBe(true);
+    expect(more.arsenal.handgun.reserve).toBe(24);
+    expect(take(more.arsenal, ammo)).toMatchObject({ took: false, why: 'again' });
+    const full = { ...armed, handgun: { owned: true, mag: 12, reserve: 24 } };
+    expect(take(full, ammo)).toMatchObject({ took: false, why: 'full' });
+    expect(full.taken).not.toContain(ammo.id);
+  });
+
+  it('an old save without finds still loads', () => {
+    const old = save({ arsenal: { handgun: { owned: true, mag: 3, reserve: 4 }, rifle: { owned: false, mag: 0, reserve: 0 }, equipped: 'pipe' } });
+    expect(parseSave(old)?.arsenal?.taken).toEqual([]);
   });
 });

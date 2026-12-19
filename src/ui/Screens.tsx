@@ -4,6 +4,7 @@ import type { QualitySetting } from '../core/quality';
 import { useQuality } from '../core/qualityStore';
 import { completedWorlds, isUnlocked, WORLDS } from '../core/worlds';
 import { clockText } from '../core/missionClock';
+import { bugsKilled } from '../core/combat/score';
 import { bestScore, useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { SoundSettings } from './SoundSettings';
@@ -24,9 +25,11 @@ interface TitleProps {
   onNewGame: () => void;
   /** Absent when there is nothing to resume. */
   onContinue?: () => void;
+  /** Plays the opening cinematic again. */
+  onWatchOpening?: () => void;
 }
 
-export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue }: TitleProps) {
+export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue, onWatchOpening }: TitleProps) {
   const [help, setHelp] = useState(false);
   const [sound, setSound] = useState(false);
   if (sound) {
@@ -59,6 +62,7 @@ export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue }: TitleP
           <button onClick={onNewGame}>New Game</button>
         )}
         <button onClick={() => useApp.getState().setPhase('worlds')}>Worlds</button>
+        {onWatchOpening && <button onClick={onWatchOpening}>Watch the opening</button>}
         <button onClick={() => setHelp(true)}>How to play</button>
         <button onClick={() => setSound(true)}>Sound</button>
       </div>
@@ -142,6 +146,8 @@ export function GameOver({ onRetry, onMenu }: { onRetry: () => void; onMenu: () 
   const score = useScore((s) => s.score);
   const objectives = score.given.filter((g) => g.startsWith('objective:')).length;
   const driven = score.given.filter((g) => g.startsWith('driven:')).length;
+  const bugs = bugsKilled(score);
+  const killed = bugs.crawler + bugs.shellback;
   return (
     <section className="screen solid over" role="alert">
       <h2>FORGOTTEN VILLAGE</h2>
@@ -153,6 +159,12 @@ export function GameOver({ onRetry, onMenu }: { onRetry: () => void; onMenu: () 
         <dd>{clockText(story.playSeconds)}</dd>
         <dt>Watcher driven off</dt>
         <dd>{driven}</dd>
+        {killed > 0 && (
+          <>
+            <dt>Bugs killed</dt>
+            <dd>{killed}</dd>
+          </>
+        )}
         <dt>Objectives completed</dt>
         <dd>{objectives}</dd>
         <dt>Best score</dt>

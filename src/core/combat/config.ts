@@ -83,10 +83,118 @@ export const SPARKS = {
 } as const;
 
 /**
- * The firearms the player may find (optional discoveries). Finding one gives its starting load once; the rest of
- * their numbers (damage, rate, reload, recoil, range) come with the firing rules. All of it is configurable.
+ * The firearms the player may find (optional discoveries). Finding one gives its starting load once. All of it is
+ * configurable; real numbers are for tuning against a playtest.
+ *
+ * `interval` is seconds between shots, `auto` whether holding the trigger keeps firing, `reload` seconds for a full
+ * reload (the magazine fills when it ends, and a reload cut short by changing weapon loses nothing), `damage` per hit
+ * on a bug or a breakable, `spread` the half-angle of the cone a shot may stray into, in radians, and `bloom` how much
+ * more it strays per shot in a burst (decaying at `settle` per second). `recoil` is the pitch the view kicks up.
+ * `ammoFind` is what a found magazine of ammunition adds.
  */
 export const FIREARMS = {
-  handgun: { name: 'Handgun', magazine: 12, spare: 12, carry: 36 },
-  rifle: { name: 'Assault rifle', magazine: 30, spare: 30, carry: 90 },
+  handgun: {
+    name: 'Handgun',
+    magazine: 12,
+    spare: 12,
+    carry: 36,
+    interval: 0.3,
+    auto: false,
+    reload: 1.7,
+    dry: 0.3,
+    damage: 28,
+    range: 45,
+    spread: 0.008,
+    bloom: 0.006,
+    settle: 3,
+    recoil: { pitch: 0.024, roll: 0.006 },
+    ammoFind: 12,
+  },
+  rifle: {
+    name: 'Assault rifle',
+    magazine: 30,
+    spare: 30,
+    carry: 90,
+    interval: 0.11,
+    auto: true,
+    reload: 2.4,
+    dry: 0.3,
+    damage: 16,
+    range: 60,
+    spread: 0.012,
+    bloom: 0.004,
+    settle: 4,
+    recoil: { pitch: 0.012, roll: 0.004 },
+    ammoFind: 30,
+  },
 } as const;
+
+/** What a bullet that finds nothing alive still does: how far a dry-fire click reaches the player's ears and so on is audio. */
+export const BULLET = {
+  /** The Watcher's flinch is shown at most this often, so a burst does not hold it in a loop. */
+  flinchGap: 0.35,
+  /** Tracer streak and impact marks: how long they last, in seconds. */
+  tracer: 0.06,
+  /** How tall the Watcher is for a shot, in metres. */
+  watcherHeight: 2.2,
+} as const;
+
+/**
+ * The two bugs. All numbers here are starting points, to be tuned in play. Seconds, metres, metres per second.
+ * `reach` is how far from its own middle a strike lands; `windup` is the readable warning (the player's chance to
+ * dodge); `stagger` is how long a hit stops it (0: it is too big to be stopped); `lunge` is the speed it covers
+ * ground at during the strike. `armour` (large bug only): shots from the front arc do that share of damage, and its
+ * belly shows (double damage) during the windup and the recovery.
+ */
+export const BUGS = {
+  crawler: {
+    name: 'Crawler',
+    health: 30,
+    speed: 3.4,
+    turn: 9,
+    sight: 14,
+    reach: 1.0,
+    windup: 0.35,
+    strike: 0.25,
+    recover: 0.7,
+    damage: 10,
+    radius: 0.3,
+    height: 0.4,
+    stagger: 0.25,
+    lunge: 5.5,
+    points: 50,
+    armour: null,
+  },
+  shellback: {
+    name: 'Shellback',
+    health: 150,
+    speed: 1.8,
+    turn: 2.2,
+    sight: 18,
+    reach: 1.9,
+    windup: 0.9,
+    strike: 0.25,
+    recover: 1.2,
+    damage: 25,
+    radius: 0.8,
+    height: 0.95,
+    stagger: 0,
+    lunge: 3,
+    points: 150,
+    armour: { front: 0.5, arc: (70 * Math.PI) / 180, exposed: 2 },
+  },
+} as const;
+
+/** How much a pipe blow does to a bug or something breakable. Guns are in FIREARMS. */
+export const PIPE_DAMAGE = { light: 30, heavy: 70 } as const;
+
+/** What can be broken and how much it takes. */
+export const BREAKABLES = {
+  crate: { name: 'Crate', health: 40 },
+  barrel: { name: 'Barrel', health: 60 },
+  barricade: { name: 'Barricade', health: 90 },
+  glass: { name: 'Glass', health: 1 },
+} as const;
+
+/** How many of each may be alive at once. */
+export const BUG_CAPS = { crawler: 4, shellback: 1 } as const;

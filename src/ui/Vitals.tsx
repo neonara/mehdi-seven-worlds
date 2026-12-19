@@ -60,7 +60,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
   );
 }
 
-/** The weapon slots: the one in hand is lit; an empty slot is a dash. Its key is its number. */
+/** The weapon slots: the one in hand is lit; an unfound slot is a dash (on a touch screen it is left out, to keep the bar narrow). Its key is its number. */
 function Slots({ isTouch }: { isTouch: boolean }) {
   const active = useLoadout((s) => s.l.active);
   const changing = useLoadout((s) => s.l.to);
@@ -70,7 +70,7 @@ function Slots({ isTouch }: { isTouch: boolean }) {
   const weapons = useSlots();
   return (
     <span className="weapon slots" data-testid="slots">
-      {weapons.map((w, i) => (
+      {weapons.map((w, i) => (!isTouch || w.enabled) && (
         <span
           key={w.enabled || i !== refusedSlot ? w.id : `${w.id}-${refused}`}
           className={`slot${i === shown ? ' on' : ''}${w.enabled ? '' : ' empty'}`}

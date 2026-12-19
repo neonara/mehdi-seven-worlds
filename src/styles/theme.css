@@ -357,3 +357,29 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .bell-bar b { display: block; height: 100%; background: var(--amber); }
 .bell-bar.hurt span { color: #e0604a; }
 .bell-bar.hurt b { background: #e0604a; }
+
+/* --- Ammunition: the firearm in hand --- */
+.ammo { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: 2.4rem; display: flex; align-items: baseline; gap: 0.45rem; flex-wrap: wrap; justify-content: flex-end; max-width: 16rem; padding: 0.35rem 0.7rem; border-right: 2px solid var(--amber); background: rgb(8 11 18 / 60%); text-shadow: 0 1px 3px #000; pointer-events: none; }
+.ammo .gun { font-size: 0.8rem; letter-spacing: 0.06em; opacity: 0.8; width: 100%; text-align: right; }
+.ammo .mag { font-size: 1.8rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.ammo .reserve { font-size: 1.05rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.ammo em { width: 100%; text-align: right; font-style: normal; font-size: 0.8rem; color: var(--amber); }
+.ammo.dry .mag { color: #e06c5a; }
+.ammo .mag.click { animation: dry-click 0.35s ease-out; }
+.ammo .bar { display: block; width: 100%; height: 0.35rem; background: rgb(255 255 255 / 15%); }
+.ammo .bar b { display: block; height: 100%; background: var(--amber); font-size: 0; }
+@keyframes dry-click { 0% { transform: scale(1.35); color: #e06c5a; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ammo .mag.click { animation: none; } }
+/* On a touch screen the right edge is for buttons: the counter sits at the top, clear of Pause and Map. */
+.touch-ui .ammo { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 200px); max-width: 9.5rem; padding: 0.25rem 0.5rem; }
+.touch-ui .ammo .mag { font-size: 1.4rem; }
+
+/* --- Hit marker: four short ticks round the crosshair, gone in a fifth of a second --- */
+.hitmarker { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; opacity: 0; animation: hit-mark 0.22s ease-out; }
+.hitmarker::before, .hitmarker::after { content: ''; position: absolute; inset: 0; background:
+  linear-gradient(45deg, transparent 38%, currentColor 38% 46%, transparent 46% 54%, currentColor 54% 62%, transparent 62%); }
+.hitmarker::after { transform: scaleX(-1); }
+.hitmarker { color: #f1ead8; -webkit-mask: radial-gradient(circle, transparent 3px, #000 4px); mask: radial-gradient(circle, transparent 3px, #000 4px); }
+.hitmarker.kill { color: #e0553f; width: 30px; height: 30px; margin: -15px; animation-duration: 0.4s; }
+@keyframes hit-mark { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.25); } }
+@media (prefers-reduced-motion: reduce) { .hitmarker { animation: hit-mark-still 0.2s linear; } @keyframes hit-mark-still { 0% { opacity: 1; } 100% { opacity: 0; } } }

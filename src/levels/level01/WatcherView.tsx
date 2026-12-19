@@ -16,11 +16,12 @@ import { strikePlayer } from './danger';
 import { collidersFor, wallsFor } from './level01.colliders';
 import { BOUNDS } from './level01.config';
 import { pipe } from './melee';
+import { bullets } from './targets';
 import { useScore } from './score';
 import { inIntro, useGame } from './story/store';
 import { useThreat } from './threat';
 import { clipFor, createAnimator } from './watcher/animator';
-import { feelsBlow, type BlowRecord, type World } from './watcher/brain';
+import { feelsBlow, type BlowRecord, type Stimulus, type World } from './watcher/brain';
 import { applyLook, flashLook } from './watcher/look';
 import * as reaction from './watcher/reaction';
 import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, watcherSignal, type Happening } from './watcher/encounter';
@@ -188,7 +189,10 @@ export default function WatcherView() {
     const e = encounter.current;
     const dt = Math.min(delta, MAX_FRAME);
     if (active) {
-      const blows = pipe.hits.splice(0).map((kind) => ({ kind: 'melee' as const, heavy: kind === 'heavy' }));
+      const blows: Stimulus[] = pipe.hits.splice(0).map((kind) => ({ kind: 'melee' as const, heavy: kind === 'heavy' }));
+      // Bullets only make it flinch; at most one is shown per tick, so a burst does not stack them.
+      if (bullets.hits > 0) blows.push({ kind: 'bullet' });
+      bullets.hits = 0;
       const swings = e.swing;
       for (const happening of stepEncounter(e, body, game.story, world, dt, blows)) {
         if (happening.kind === 'blow') landed(happening.blow);

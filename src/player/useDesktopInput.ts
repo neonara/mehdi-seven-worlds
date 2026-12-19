@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
+import { takeFind } from '../levels/level01/finds';
 import { takePipe } from '../levels/level01/melee';
 import { inIntro, useGame } from '../levels/level01/story/store';
 import { PIPE_ENABLED, SLOTS_ENABLED } from './arms/preview';
@@ -58,10 +59,11 @@ export function useDesktopInput() {
       // Actions happen once per press, never by holding a key down while walking.
       if (press) {
         const game = useGame.getState();
-        if (e.code === 'KeyE') return void (takePipe() || game.act());
+        if (e.code === 'KeyE') return void (takePipe() || takeFind() || game.act());
         if (e.code === 'KeyF') return game.torch();
         if (e.code === 'KeyH') return game.heal();
         if (e.code === 'KeyV') return void (input.dodge = true);
+        if (SLOTS_ENABLED && e.code === 'KeyR') return void (input.reload = true);
         if (SLOTS_ENABLED && (e.code === 'Digit1' || e.code === 'Numpad1')) return useLoadout.getState().choose(0);
         if (SLOTS_ENABLED && (e.code === 'Digit2' || e.code === 'Numpad2')) return useLoadout.getState().choose(1);
         if (SLOTS_ENABLED && (e.code === 'Digit3' || e.code === 'Numpad3')) return useLoadout.getState().choose(2);
@@ -87,6 +89,8 @@ export function useDesktopInput() {
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
+      // A held left button is the trigger of a firearm; the pipe takes the same press as a swing.
+      if (e.button === 0 && document.pointerLockElement) input.fire = input.pulled = true;
       // Left swings, right swings hard.
       const swing = PIPE_ENABLED && (e.button === 0 || e.button === 2) ? (e.button === 0 ? 'light' : 'heavy') : null;
       if (document.pointerLockElement) {
@@ -101,7 +105,10 @@ export function useDesktopInput() {
       else void taken.then((locked) => !locked && playing() && (input.attack = swing));
     };
     const menu = (e: MouseEvent) => PIPE_ENABLED && playing() && e.preventDefault();
-    const mouseUp = () => (dragging = false);
+    const mouseUp = (e: MouseEvent) => {
+      dragging = false;
+      if (e.button === 0) input.fire = false;
+    };
     const mouseMove = (e: MouseEvent) => {
       if (!playing()) return;
       syncShift(e.shiftKey);

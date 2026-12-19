@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApp } from '../core/appStore';
+import { bugsKilled } from '../core/combat/score';
 import { bestScore, useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { completionSummary } from '../levels/level01/story/story';
@@ -9,6 +10,8 @@ export function Ending() {
   const story = useGame((s) => s.story);
   const summary = completionSummary(story);
   const score = useScore((s) => s.score.total);
+  const bugs = bugsKilled(useScore((s) => s.score));
+  const killed = bugs.crawler + bugs.shellback;
 
   if (more) {
     return (
@@ -34,6 +37,12 @@ export function Ending() {
         <dd>{summary.radioHeard ? 'Discovered' : 'Missed'}</dd>
         <dt>Score</dt>
         <dd>{score}</dd>
+        {killed > 0 && (
+          <>
+            <dt>Bugs killed</dt>
+            <dd>{killed}</dd>
+          </>
+        )}
         <dt>Best score</dt>
         <dd>{Math.max(bestScore(), score)}</dd>
       </dl>

@@ -724,6 +724,367 @@
     }
    ]
   },
+  "gun.handgun.shot": {
+   "title": "Handgun shot",
+   "sources": [
+    "gunshots"
+   ],
+   "files": [
+    {
+     "duration": 0.56,
+     "url": "assets/audio/gun-handgun-shot-1.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.61,
+     "url": "assets/audio/gun-handgun-shot-2.mp3",
+     "bytes": 5476
+    },
+    {
+     "duration": 0.52,
+     "url": "assets/audio/gun-handgun-shot-3.mp3",
+     "bytes": 4640
+    }
+   ]
+  },
+  "gun.rifle.shot": {
+   "title": "Assault rifle shot",
+   "sources": [
+    "the-free-firearm-sound-library"
+   ],
+   "files": [
+    {
+     "duration": 0.121,
+     "url": "assets/audio/gun-rifle-shot-1.mp3",
+     "bytes": 1505
+    },
+    {
+     "duration": 0.125,
+     "url": "assets/audio/gun-rifle-shot-2.mp3",
+     "bytes": 1505
+    }
+   ]
+  },
+  "gun.dry": {
+   "title": "Empty click",
+   "sources": [
+    "equipment-clicks-iii"
+   ],
+   "files": [
+    {
+     "duration": 0.11,
+     "url": "assets/audio/gun-dry-1.mp3",
+     "bytes": 1505
+    },
+    {
+     "duration": 0.11,
+     "url": "assets/audio/gun-dry-2.mp3",
+     "bytes": 1505
+    }
+   ]
+  },
+  "gun.handgun.reload": {
+   "title": "Handgun reload",
+   "sources": [
+    "handgun-reload-sound-effect"
+   ],
+   "files": [
+    {
+     "duration": 1.591,
+     "url": "assets/audio/gun-handgun-reload.mp3",
+     "bytes": 13208
+    }
+   ]
+  },
+  "gun.rifle.reload": {
+   "title": "Assault rifle reload",
+   "sources": [
+    "gun-reload-sounds"
+   ],
+   "files": [
+    {
+     "duration": 1.556,
+     "url": "assets/audio/gun-rifle-reload.mp3",
+     "bytes": 12999
+    }
+   ]
+  },
+  "bullet.impact": {
+   "title": "Bullet on a wall",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.338,
+     "url": "assets/audio/bullet-impact-1.mp3",
+     "bytes": 3177
+    },
+    {
+     "duration": 0.385,
+     "url": "assets/audio/bullet-impact-2.mp3",
+     "bytes": 3595
+    },
+    {
+     "duration": 0.407,
+     "url": "assets/audio/bullet-impact-3.mp3",
+     "bytes": 3804
+    }
+   ]
+  },
+  "bug.skitter": {
+   "title": "Crawler skittering",
+   "sources": [
+    "80-cc0-creature-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.579,
+     "url": "assets/audio/bug-skitter-1.mp3",
+     "bytes": 5267
+    },
+    {
+     "duration": 0.574,
+     "url": "assets/audio/bug-skitter-2.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.354,
+     "url": "assets/audio/bug-skitter-3.mp3",
+     "bytes": 3386
+    },
+    {
+     "duration": 0.445,
+     "url": "assets/audio/bug-skitter-4.mp3",
+     "bytes": 4222
+    }
+   ]
+  },
+  "bug.attack": {
+   "title": "Crawler lunging",
+   "sources": [
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.335,
+     "url": "assets/audio/bug-attack-1.mp3",
+     "bytes": 3177
+    },
+    {
+     "duration": 0.419,
+     "url": "assets/audio/bug-attack-2.mp3",
+     "bytes": 4013
+    },
+    {
+     "duration": 0.455,
+     "url": "assets/audio/bug-attack-3.mp3",
+     "bytes": 4222
+    }
+   ]
+  },
+  "bug.hurt": {
+   "title": "Crawler hit",
+   "sources": [
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.3,
+     "url": "assets/audio/bug-hurt-1.mp3",
+     "bytes": 2968
+    },
+    {
+     "duration": 0.378,
+     "url": "assets/audio/bug-hurt-2.mp3",
+     "bytes": 3595
+    },
+    {
+     "duration": 0.345,
+     "url": "assets/audio/bug-hurt-3.mp3",
+     "bytes": 3386
+    }
+   ]
+  },
+  "bug.death": {
+   "title": "Crawler dying",
+   "sources": [
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.304,
+     "url": "assets/audio/bug-death-1.mp3",
+     "bytes": 2968
+    },
+    {
+     "duration": 0.281,
+     "url": "assets/audio/bug-death-2.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.377,
+     "url": "assets/audio/bug-death-3.mp3",
+     "bytes": 3595
+    }
+   ]
+  },
+  "bug.large.step": {
+   "title": "Shellback footfalls",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx",
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.502,
+     "url": "assets/audio/bug-large-step-1.mp3",
+     "bytes": 4640
+    },
+    {
+     "duration": 0.633,
+     "url": "assets/audio/bug-large-step-2.mp3",
+     "bytes": 5685
+    }
+   ]
+  },
+  "bug.large.windup": {
+   "title": "Shellback rearing",
+   "sources": [
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.862,
+     "url": "assets/audio/bug-large-windup-1.mp3",
+     "bytes": 7357
+    },
+    {
+     "duration": 1.199,
+     "url": "assets/audio/bug-large-windup-2.mp3",
+     "bytes": 10074
+    }
+   ]
+  },
+  "bug.large.strike": {
+   "title": "Shellback rake",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx",
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 0.568,
+     "url": "assets/audio/bug-large-strike-1.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.236,
+     "url": "assets/audio/bug-large-strike-2.mp3",
+     "bytes": 2550
+    }
+   ]
+  },
+  "bug.large.hurt": {
+   "title": "Shellback armour hit",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.511,
+     "url": "assets/audio/bug-large-hurt-1.mp3",
+     "bytes": 4640
+    },
+    {
+     "duration": 0.465,
+     "url": "assets/audio/bug-large-hurt-2.mp3",
+     "bytes": 4222
+    },
+    {
+     "duration": 0.439,
+     "url": "assets/audio/bug-large-hurt-3.mp3",
+     "bytes": 4013
+    }
+   ]
+  },
+  "bug.large.death": {
+   "title": "Shellback dying",
+   "sources": [
+    "80-cc0-creture-sfx-2"
+   ],
+   "files": [
+    {
+     "duration": 1.133,
+     "url": "assets/audio/bug-large-death-1.mp3",
+     "bytes": 9656
+    },
+    {
+     "duration": 1.116,
+     "url": "assets/audio/bug-large-death-2.mp3",
+     "bytes": 9447
+    }
+   ]
+  },
+  "prop.crate.break": {
+   "title": "A crate breaking",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.565,
+     "url": "assets/audio/prop-crate-break-1.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.568,
+     "url": "assets/audio/prop-crate-break-2.mp3",
+     "bytes": 5058
+    },
+    {
+     "duration": 0.314,
+     "url": "assets/audio/prop-crate-break-3.mp3",
+     "bytes": 3177
+    }
+   ]
+  },
+  "prop.glass.break": {
+   "title": "Glass breaking",
+   "sources": [
+    "glass-break"
+   ],
+   "files": [
+    {
+     "duration": 1.309,
+     "url": "assets/audio/prop-glass-break.mp3",
+     "bytes": 11118
+    }
+   ]
+  },
+  "prop.metal.hit": {
+   "title": "A bullet on metal",
+   "sources": [
+    "100-cc0-metal-and-wood-sfx"
+   ],
+   "files": [
+    {
+     "duration": 0.269,
+     "url": "assets/audio/prop-metal-hit-1.mp3",
+     "bytes": 2759
+    },
+    {
+     "duration": 0.395,
+     "url": "assets/audio/prop-metal-hit-2.mp3",
+     "bytes": 3804
+    },
+    {
+     "duration": 0.329,
+     "url": "assets/audio/prop-metal-hit-3.mp3",
+     "bytes": 3177
+    }
+   ]
+  },
   "radio.static": {
    "title": "Radio static",
    "sources": [
@@ -1019,6 +1380,42 @@
    "author": "SeKa",
    "licence": "CC0",
    "page": "https://opengameart.org/content/sad-scene-music-what-is-left"
+  },
+  "gunshots": {
+   "title": "Gunshots",
+   "author": "kurt",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/gunshots"
+  },
+  "handgun-reload-sound-effect": {
+   "title": "Handgun Reload Sound Effect",
+   "author": "zer0_sol",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/handgun-reload-sound-effect"
+  },
+  "gun-reload-sounds": {
+   "title": "Gun reload sounds",
+   "author": "SpringySpringo",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/gun-reload-sounds"
+  },
+  "equipment-clicks-iii": {
+   "title": "equipment clicks III",
+   "author": "LFA",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/equipment-clicks-iii"
+  },
+  "glass-break": {
+   "title": "Glass Break",
+   "author": "Till Behrend",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/glass-break"
+  },
+  "the-free-firearm-sound-library": {
+   "title": "The Free Firearm Sound Library",
+   "author": "Ben Jaszczak et al.",
+   "licence": "CC0",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library"
   }
  }
 }

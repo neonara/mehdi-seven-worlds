@@ -111,6 +111,17 @@ const INTERIORS: Placement[] = [
 const STREETS: Placement[] = [
   houseA('PROP_Lantern', 1.35, 4.35, { solid: false }),
   houseA('PROP_Barrel', -3.9, 4.5),
+  // Glass on the ground beside the clutter: small things to shoot at.
+  world('PROP_Bottle', -6.3, 8.2, { solid: false }),
+  world('PROP_Jar', -6.6, 8.6, { solid: false }),
+  world('PROP_Bottle', 9.4, 5.1, { solid: false, yaw: 1.2 }),
+  world('PROP_Jar', 9.7, 5.5, { solid: false }),
+  world('PROP_Bottle', -26.2, -1.0, { solid: false }),
+  // Barricades: half-built defences across the street's edges. Wood goes to a few blows or a magazine.
+  world('PROP_Barricade', -13, 5.2, { yaw: 0.15 }),
+  world('PROP_Barricade', 3.4, 9.4, { yaw: -0.1 }),
+  world('PROP_Barricade', 19.5, 11, { yaw: 0.5 }),
+  world('PROP_Barricade', -22, -6.5, { yaw: -0.3 }),
   houseA('PROP_Barrel', -3.1, 4.55),
   houseA('PROP_CrateA', 5.1, -1.2),
   houseB('PROP_Bucket', -1.5, 3.85),
@@ -161,7 +172,19 @@ function resolve({ on, x, y = 0, z, yaw = 0, scale = 1, solid, model, tag }: Pla
 
 export const PROPS: Placed[] = [...INTERIORS, ...STREETS, ...WALL_LAMPS, ...POSTS, ...REAR].map(resolve);
 
+/**
+ * Sizes of the models made for the combat expansion (scripts/assets/props/build_*.py). They are not run through
+ * the optimiser, so they are not in its report; these are read back from the shipped files.
+ */
+const ORIGINAL_BOUNDS: Partial<Record<ModelId, { min: [number, number, number]; max: [number, number, number] }>> = {
+  PROP_Barricade: { min: [-0.976, 0, -0.091], max: [0.989, 1.365, 0.205] },
+  PROP_Bottle: { min: [-0.0405, 0, -0.0405], max: [0.0405, 0.3, 0.0405] },
+  PROP_Jar: { min: [-0.055, 0, -0.0545], max: [0.055, 0.18, 0.0545] },
+};
+
 export function modelBounds(model: ModelId) {
+  const original = ORIGINAL_BOUNDS[model];
+  if (original) return original;
   const found = report.models.find((m) => m.out.endsWith(`/${model}.glb`));
   if (!found) throw new Error(`No size recorded for ${model}`);
   return found.bounds as { min: [number, number, number]; max: [number, number, number] };
@@ -214,7 +237,14 @@ export const DOOR_CLOSED_COLLIDER = (() => {
 export const GATE_COLLIDER = footprint(PROPS.find((p) => p.model === 'PROP_GateRear')!);
 
 /** Props that never move. */
-export const PROP_COLLIDERS: Collider[] = PROPS.filter((p) => p.solid && p.model !== 'PROP_GateRear').map(footprint);
+const SOLID_PROPS = PROPS.filter((p) => p.solid && p.model !== 'PROP_GateRear');
+export const PROP_COLLIDERS: Collider[] = SOLID_PROPS.map(footprint);
+
+/** A name for one placed prop, to tell it apart from others of its model. */
+export const propKey = (p: Pick<Placed, 'model' | 'x' | 'y' | 'z'>) => `${p.model}@${p.x.toFixed(2)},${p.z.toFixed(2)},${p.y.toFixed(2)}`;
+
+/** The collider of each solid prop, by its key: so that one that is broken can be taken out of the player's way. */
+export const COLLIDER_OF = new Map<string, Collider>(SOLID_PROPS.map((p, i) => [propKey(p), PROP_COLLIDERS[i]]));
 
 export interface LightSource {
   /** Position in LIGHT_SOURCES: the street lamps come first, in the order of LAMPS. */

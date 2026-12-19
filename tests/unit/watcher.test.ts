@@ -259,6 +259,24 @@ describe('defence', () => {
     }
   });
 
+  it('a bullet only shows: a flinch, with no Resolve lost, no stun, and no strike broken off', () => {
+    // On its feet.
+    const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+    const before = { resolve: w.resolve, state: w.state };
+    const out = run(w, field(), 0.1, (t) => ({ player: player({ z: -5 }), stimuli: t === 0 ? [{ kind: 'bullet' }] : [] }));
+    expect(out.events).toEqual(['blow']);
+    expect(w.blow).toMatchObject({ kind: 'flinch', damage: 0, bullet: true });
+    expect(w.resolve).toBe(before.resolve);
+    expect(w.state).not.toBe('stunned');
+    // It carries on exactly as it would have without one.
+    const play = (shoot: boolean) => {
+      const x = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
+      const out = run(x, field(), 1.5, (t) => ({ player: player({ z: -1.2 }), stimuli: shoot && t === 3 ? [{ kind: 'bullet' }] : [] }));
+      return { state: x.state, resolve: x.resolve, struck: x.struck, events: out.events.filter((e) => e !== 'blow') };
+    };
+    expect(play(true)).toEqual(play(false));
+  });
+
   it('feels the pipe whenever it is in the hunt and not pulling back', () => {
     const w = hunter({ x: 0, z: 0 }, { x: 0, z: -1 });
     expect([feelsBlow(w, false), feelsBlow(w, true)]).toEqual([true, true]);

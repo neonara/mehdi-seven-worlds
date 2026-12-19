@@ -12,6 +12,8 @@ import { input } from '../../core/input';
 import { PIPE_FLOOR_URL, SLOTS_ENABLED } from '../../player/arms/preview';
 import { body } from '../../player/body';
 import { useVitals } from '../../player/vitals';
+import { smash } from './breakableLive';
+import { smashBugs } from './bugsLive';
 import { combatEvents } from './combatEvents';
 import { AIM, REACH } from './interactables';
 import { wallsFor } from './level01.colliders';
@@ -91,17 +93,31 @@ export default function PipeControl() {
       useSwing.setState((s) => ({ count: s.count + 1, kind: step.started! }));
       combatEvents.emit({ kind: 'swing', heavy: step.started === 'heavy' });
     }
-    if (!step.contact || watcherBody.radius === 0) return;
-    if (!inSwing(body, watcherBody, step.contact, watcherBody.radius)) return;
-    // A blow it would not feel (stunned, guarded, pulling back) is no contact: nothing stops the arms.
-    if (!watcherGuard[step.contact]) return;
-    // Not through a wall.
+    const contact = step.contact;
+    if (!contact) return;
     const walls = wallsFor({ churchOpen: story.churchOpen });
-    if (walls.some((wall) => segmentHitsBox(body, watcherBody, wall))) return;
-    // It met something: this swing lands once, and is not asked about again in its window.
-    pipe.melee = landBlow(pipe.melee);
-    pipe.hits.push(step.contact);
-    pipe.hitStop = MELEE.hitStop;
+    // The Watcher first: whoever is in the sweep and would feel it. A blow it would not feel (stunned, guarded,
+    // pulling back) is no contact, and nothing stops the arms.
+    const onWatcher =
+      watcherBody.radius > 0 &&
+      inSwing(body, watcherBody, contact, watcherBody.radius) &&
+      watcherGuard[contact] &&
+      // Not through a wall.
+      !walls.some((wall) => segmentHitsBox(body, watcherBody, wall));
+    if (onWatcher) {
+      // It met something: this swing lands once, and is not asked about again in its window.
+      pipe.melee = landBlow(pipe.melee);
+      pipe.hits.push(contact);
+      pipe.hitStop = MELEE.hitStop;
+      return;
+    }
+    // Otherwise whatever else is in the sweep: a bug, or something breakable. One blow lands once.
+    const bug = smashBugs(body, contact);
+    const broke = smash(body, contact);
+    if (bug || broke) {
+      pipe.melee = landBlow(pipe.melee);
+      pipe.hitStop = MELEE.hitStop;
+    }
     // After the player has moved, before the arms and the Watcher take it in.
   }, -1.5);
 

@@ -52,4 +52,15 @@ export const SOURCES = {
   'horror-atmosphere': oga('horror-atmosphere', 'Post Apocalyptic Wastelands', 'Juhani Junkala (SubspaceAudio)', 'Juhani%20Junkala%20-%20Post%20Apocalyptic%20Wastelands%20%5BLoop%20Ready%5D.ogg', '4145080f1a0ba45c3d1b6988c1d26ec3529ee8d8196eb3fa0045b49c86dd20ad'),
   'chase-wolfgang': oga('chase', 'Chase!', 'Wolfgang_', 'Chase.ogg', '4e52018a6294a0d62a7f1ad68d8b36a85736d1cdc04b82fa694218b4baa98dcf'),
   'what-is-left': oga('sad-scene-music-what-is-left', 'What is Left', 'SeKa', 'WhatIsLeft_0.mp3', '9d6c50267d3bded1f0c8c713ba955b32350c60ba7cce589ee67423e52ef4d953'),
+  // Added 16 December 2026 for the combat expansion. Picked from the listening sheet without being heard.
+  gunshots: oga('gunshots', 'Gunshots', 'kurt', '22%20Magnum.wav', '132a491a1e52c30042cac867ff461fc895c1a31b5420dfff24f5af0f2185d5cc'),
+  'handgun-reload-sound-effect': oga('handgun-reload-sound-effect', 'Handgun Reload Sound Effect', 'zer0_sol', 'reload.wav', '091399145b174ac3b2e0df245b4712a13ce85df072e37256b0fc32658718be53'),
+  'gun-reload-sounds': oga('gun-reload-sounds', 'Gun reload sounds', 'SpringySpringo', 'assaultriflereload1_0.wav', 'efb2d724d634eabe6ba8d3065686abca848bb7497d4d43a5e4aed5e5ea23016f'),
+  'equipment-clicks-iii': oga('equipment-clicks-iii', 'equipment clicks III', 'LFA', 'equipment_clicks3.wav', '1cd2612f226886a7c0badbe26e9732e097a448e97cbea72a3e3cd2c8aa91ace8'),
+  'glass-break': oga('glass-break', 'Glass Break', 'Till Behrend', 'glass_breaking.wav', '37d29069c885afe3f7ca639293fa679fb6511a6a1e54316f0e403e4493f502b3'),
+  'the-free-firearm-sound-library': oga('the-free-firearm-sound-library', 'The Free Firearm Sound Library', 'Ben Jaszczak et al.', 'ak47.ogg', '5914c1b1367d0f0e811fe2e01c2af468ba4a23994bba1dbed4bf77adf4cd6beb'),
 };
+
+for (const key of ['gunshots', 'handgun-reload-sound-effect', 'gun-reload-sounds', 'equipment-clicks-iii', 'glass-break', 'the-free-firearm-sound-library']) {
+  SOURCES[key].downloaded = '2026-12-16';
+}

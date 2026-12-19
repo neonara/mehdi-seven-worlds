@@ -8,7 +8,16 @@ interface Window {
   /** Present only with ?debug: the firearms found, so that tests can find one (nothing in play grants them yet). */
   __arsenal?: typeof import('./levels/level01/arsenal').useArsenal;
   /** Present only with ?debug: the weapon slots in hand. */
+  __held?: { hold: Record<string, { pos: number[]; rot: number[]; scale: number }>; place: (id: 'handgun' | 'rifle') => void; guns: () => Record<string, unknown>; hand: import('three').Object3D; fired: (id: 'handgun' | 'rifle') => void };
+  __finds?: { id: string; x: number; y: number; z: number; yaw: number }[];
+  __breakables?: { list: () => { key: string; kind: string; x: number; y: number; z: number; top: number; broken: boolean }[] };
   __loadout?: typeof import('./levels/level01/loadout').useLoadout;
+  /** Present only with ?debug: the bugs, and a way to place or wake one. */
+  __bugs?: {
+    list: () => { id: string; kind: 'crawler' | 'shellback'; state: string; x: number; z: number; yaw: number; health: number }[];
+    place: (id: string, x: number, z: number, yaw?: number) => void;
+    wake: (id: string) => void;
+  };
   __score?: typeof import('./levels/level01/score').useScore;
   /** Present only with ?debug: how far the bell has been pulled. */
   __bell?: typeof import('./levels/level01/bell').useBell;
@@ -90,6 +99,8 @@ interface Window {
   };
   /** Present only with ?debug or ?audiodebug. */
   __audio?: import('./core/audio/engine').Engine;
+  /** Present only with ?debug or ?audiodebug, while the opening cinematic's own audio is open. */
+  __cinematicAudio?: import('./core/audio/engine').Engine;
   /** Present only with ?debug: live renderer state for profiling scripts. */
   __three?: () => import('@react-three/fiber').RootState;
 }

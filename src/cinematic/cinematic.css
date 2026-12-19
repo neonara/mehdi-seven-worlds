@@ -1,0 +1,195 @@
+/* The opening cinematic. Everything here is drawn with opacity and transform only, so a phone can keep up. */
+
+.cin {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  background: #04050a;
+  color: #eef1f7;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity 0.7s ease;
+}
+.cin.leaving { opacity: 0; pointer-events: none; }
+/* The revised opening's end: the village is underneath, so the dark base and the picture lift away and only the prompt stays. */
+.cin.handing { pointer-events: none; transition: background-color 0.7s ease; }
+.cin-stage { position: absolute; inset: 0; transition: opacity 0.7s ease; }
+.cin.handing .cin-stage { opacity: 0; }
+.cin:focus { outline: none; }
+
+.cin-layer { position: absolute; pointer-events: none; will-change: opacity; }
+
+.cin-pool { border-radius: 50%; }
+
+/* Nour's portrait: the whole original picture in the pool of light. No mask; a soft glow, set in the script's colours. */
+.cin-nour { position: absolute; pointer-events: none; will-change: opacity; }
+.cin-nour img { display: block; width: 100%; height: 100%; }
+.cin-nour .cin-dim { inset: 0; }
+
+.cin-still { position: absolute; pointer-events: none; will-change: opacity, transform; transform-origin: 50% 100%; }
+/* The studio grey carries on above the picture and fades to black, so its top edge is not a line. */
+.cin-still::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 16%;
+  background: linear-gradient(to top, var(--backdrop), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+}
+.cin-still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Soften only the left and right edges of the grey studio backdrop, so the picture melts into the dark. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent);
+}
+.cin-still.centred img {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+}
+/* Light falling on him or leaving him: the whole picture dims, nothing else about it changes. */
+.cin-dim { position: absolute; inset: -16% 0 0 0; background: #04050a; }
+
+.cin-vignette {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgb(0 0 0 / 0%) 32%, rgb(0 0 0 / 100%) 98%);
+}
+
+.cin-door {
+  top: 22%;
+  bottom: 22%;
+  left: 50%;
+  width: 3px;
+  margin-left: -1.5px;
+  background: linear-gradient(transparent, #eef3ff 18%, #eef3ff 82%, transparent);
+  box-shadow: 0 0 22px 6px rgb(200 215 255 / 55%);
+  transform-origin: 50% 50%;
+}
+
+.cin-light { border-radius: 50%; transform: translate(-50%, -50%); }
+
+.cin-card {
+  position: absolute;
+  margin: 0;
+  max-width: min(36rem, 78vw);
+  text-align: center;
+  font-size: clamp(1.15rem, 3.2vw, 2.5rem);
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+  pointer-events: none;
+  will-change: opacity;
+}
+.cin-card.warm { color: #f6dfb4; text-shadow: 0 0 18px rgb(255 184 105 / 55%), 0 2px 8px #000; }
+.cin-card.white { color: #eef1f7; text-shadow: 0 0 14px rgb(180 200 240 / 30%), 0 2px 8px #000; }
+.cin-card.keeper {
+  color: #b9d0ff;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  font-size: clamp(1rem, 2.4vw, 1.8rem);
+  text-shadow: 0 0 20px rgb(120 160 255 / 55%), 0 2px 8px #000;
+}
+.cin-card.pool { left: 25%; top: 50%; transform: translate(-50%, -50%); max-width: min(24rem, 40vw); }
+.cin-card.right { right: calc(6vw + env(safe-area-inset-right)); top: calc(13vh + env(safe-area-inset-top)); }
+.cin-card.center { left: 50%; top: 40%; transform: translate(-50%, -50%); }
+/* Under Nour's portrait; the script sets `top` from where the portrait ends. */
+.cin-card.below { left: 25%; transform: translateX(-50%); max-width: min(26rem, 36vw); font-size: clamp(1rem, 2.2vw, 1.7rem); }
+.cin-card.name.below { font-size: clamp(1.6rem, 4vw, 3rem); }
+.cin-card.name { font-size: clamp(2rem, 6.4vw, 5rem); letter-spacing: 0.1em; }
+.cin-card.name.right { font-size: clamp(1.4rem, 3.6vw, 2.8rem); }
+
+.cin-captions {
+  position: absolute;
+  left: 50%;
+  bottom: calc(6vh + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  width: min(44rem, 88vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.cin-captions.aside { left: 25%; width: min(24rem, 42vw); }
+.cin-caption {
+  padding: 0.3rem 0.9rem;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 62%);
+  font-size: clamp(0.95rem, 2.1vw, 1.5rem);
+  line-height: 1.35;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+.cin-caption b { margin-right: 0.5em; font-size: 0.7em; font-weight: normal; letter-spacing: 0.18em; color: #e2a45a; }
+.cin-caption.sound { font-style: italic; color: #cfd6e6; }
+
+.cin-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14vh + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 0.25rem 0.8rem;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+  font-size: 0.9rem;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}
+
+.cin-buffering {
+  position: absolute;
+  right: calc(1rem + env(safe-area-inset-right));
+  top: calc(1rem + env(safe-area-inset-top));
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+/* Controls: Skip is always there, the rest appear when the player moves or taps. */
+.cin-controls {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  right: calc(0.75rem + env(safe-area-inset-right));
+  display: flex;
+  gap: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.cin-controls.shown, .cin-controls:focus-within { opacity: 1; }
+.cin-controls button, .cin-skip { padding: 0.35rem 1rem; min-height: 44px; font-size: 0.9rem; }
+.cin-skip {
+  position: absolute;
+  right: calc(0.75rem + env(safe-area-inset-right));
+  bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  opacity: 0.55;
+}
+.cin-skip:hover, .cin-skip:focus-visible { opacity: 1; }
+
+/* The one prompt that follows the opening, over the live village. */
+.cin-enter {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10vh + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: min(36rem, 90vw);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: auto;
+}
+.cin-enter p { margin: 0; font-size: 0.95rem; opacity: 0.85; text-shadow: 0 1px 4px #000, 0 0 12px #000; }
+.cin-enter button { padding: 0.6rem 2rem; min-height: 48px; font-size: 1.15rem; }
+
+.cin .screen { z-index: 3; background: rgb(4 5 10 / 82%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cin, .cin-controls { transition: none; }
+}

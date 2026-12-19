@@ -232,3 +232,9 @@ attack, stunned, hit, retreat, plus the blow, swing, `player.hurt` and `player.d
   events are filtered out of the presence sounds so nothing plays twice.
 - Still off: `music.chase`, `player.heartbeat`, and every other unapproved sound. Not yet judged by ear in play.
 - Test: `tests/e2e/watcher-sound.spec.ts` samples what really sounds in the browser with the real approval list.
+
+## Bullets (16 Dec 2026)
+A bullet from the handgun or rifle is a `{kind: 'bullet'}` stimulus. It records a flinch (`bullet: true`, damage 0) and
+tells the sound and the sparks, and does nothing else: no Resolve lost, no stagger, no interruption of an attack, no
+drive-off. It is only taken in the `hunting` stage. Tests: `tests/unit/watcher.test.ts` ("a bullet only shows") and
+`tests/e2e/combat-expansion.spec.ts`.

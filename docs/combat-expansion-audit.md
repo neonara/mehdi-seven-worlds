@@ -121,3 +121,45 @@ keyboard and emulated touch. The full browser suite runs at the end, with flaky 
 - Dynamic colliders touch the player and enemy grids, never the Watcher's.
 - Bug groups must stay capped and spawn from configured points only. Target: at most 4 crawlers and 1 large bug alive.
 - All human-feel items (recoil, scarcity, bug speed) need your own playtest.
+
+## 5. As built (16 Dec 2026, evening)
+
+The owner answered the asset questions with "take the best decision" and the stages C to G were built on that. All of it
+is uncommitted and none of it has been played by the owner. Automated tests only; no real phone; no sound heard.
+
+**Weapons.** Handgun: Poly Haven Service Pistol (CC0, Mateusz Sadek), decimated and split into parts. Assault rifle: an
+original model. Both are held in the left hand's pipe grip (the arms rig has no gun clips), with the kick, slide or bolt,
+magazine and muzzle flash moved by code (`heldGuns.ts`). The numbers are in `FIREARMS` (`core/combat/config.ts`):
+handgun 12+12, semi-automatic, 28 damage; rifle 30+30, automatic, 16 damage; carry 36 and 90.
+
+**Finds.** One gun and one magazine of ammunition each, drawn lying where they are (`FindsView.tsx`, `finds.ts`):
+handgun on the stacked crates in house B, handgun ammunition on the stacked crates in the garage, rifle on a church pew,
+rifle ammunition on another. E takes it; each is taken once, saved with the checkpoint, and forgotten on a new game.
+The garage ammunition and the rifle were moved off the fuel canister and the note, whose prompts come first.
+
+**Bugs.** Crawler (30 health, fast, 50 points, up to 4 alive) and Shellback (150 health, armoured front, belly exposed
+during its windup and recovery, 150 points, 1 alive). Rigid parts on named hinges, posed by `bugRig.ts`; there is no
+skeleton. They sleep until the pipe is in hand. Five spawn points, all clear of the story (`bugSpawns.ts`).
+
+**Breakables.** Crates, barrels, the picture frame, barricades (four), bottles and jars (small glass on the ground).
+An allow-list; nothing within 1.6 m of a story object, the pipe or a find. Broken things leave the colliders.
+
+**The Watcher.** A bullet only makes it flinch: no Resolve, no stagger, no interruption, no drive-off. Unit test and a
+browser test.
+
+**Score.** `crawler:<spawn>` and `shellback:<spawn>`, once each, no combo multiplier, kept by checkpoints. "Bugs killed"
+shows on the end and game-over screens once there is one.
+
+**Sounds.** 18 new ids, all CC0, switched on in `approved.ts`, chosen from metadata and a decode check. **Not listened
+to.** The "Gunshot Sounds" zip on OpenGameArt is marked CC0 but its own licence file says CC BY 3.0; it was not used.
+
+**Not done / needs the owner.** Feel (recoil, rate of fire, scarcity, bug speed, hold position of each gun), the sounds,
+the look of the bugs under the torch (the Shellback reads bronze, not black), and a real phone. The right hand stays
+empty while a gun is held; the rifle is held one-handed by its pistol grip.
+
+## 6. Effects pass (12-17)
+
+- Found while capturing effects in play: solid breakable props (barricade, crate, barrel) were also listed as bullet cover with the same footprint, so a bullet stopped on the cover and never reached the breakable. Bullets could not break them (pipe blows could). `cover.ts` now leaves out anything in `BREAKABLES`; unit test in `breakables.test.ts`, e2e "a bullet breaks a barricade, a crate and a barrel".
+- Ichor, dust, wood and glass bursts were additive and almost invisible on lit cobbles. They are now drawn as solid flecks (second `Points`, normal blending, per-spark alpha); metal sparks stay additive. Bug hits and deaths use the heavier bursts.
+- Casings are small brass cylinders (instanced mesh) that tumble, bounce, roll and shrink away, spawned at the gun's side of the view. Still skipped under reduced motion.
+- Captures and the Shellback v1/v2 comparison: `game_media/review/shellback-v1-v2/index.html`.

@@ -1,7 +1,7 @@
 /** Health, stamina, dodging, healing and score, and what the save keeps of them. */
 import { describe, expect, it } from 'vitest';
 import { COMBAT } from '../../src/core/combat/config';
-import { award, COMBO, LIMITS, newScore, POINTS, tickScore, type Score } from '../../src/core/combat/score';
+import { award, bugsKilled, COMBO, LIMITS, newScore, POINTS, tickScore, type Score } from '../../src/core/combat/score';
 import { heal, newVitals, strike, tickVitals, tryDodge, type Vitals } from '../../src/core/combat/vitals';
 import { APPROVED_SOUNDS } from '../../src/levels/level01/audio/approved';
 import { storyAwards } from '../../src/levels/level01/score';
@@ -121,6 +121,24 @@ describe('score', () => {
   });
 });
 
+describe('bug score', () => {
+  it('counts each bug once, by kind, without the fighting combo', () => {
+    let score = newScore();
+    for (const [kind, id] of [['crawler', 'crawler-1'], ['crawler', 'crawler-1'], ['crawler', 'crawler-2'], ['shellback', 'shellback-1']] as const) {
+      score = award(score, kind, id).score;
+    }
+    expect(score.total).toBe(2 * POINTS.crawler + POINTS.shellback);
+    expect(bugsKilled(score)).toEqual({ crawler: 2, shellback: 1 });
+    expect(score.chain).toBe(0);
+  });
+
+  it('stops at the limit', () => {
+    let score = newScore();
+    for (let i = 0; i < 12; i++) score = award(score, 'crawler', `c${i}`).score;
+    expect(bugsKilled(score).crawler).toBe(LIMITS.crawler);
+  });
+});
+
 describe('bandages', () => {
   it('are found once on each of three shelves', () => {
     let story = newStory();
@@ -172,7 +190,17 @@ const WATCHER_AND_FIGHT = [
   'action.impact', 'action.swing', 'player.death', 'player.hurt', 'watcher.attack', 'watcher.breath', 'watcher.chase',
   'watcher.growl', 'watcher.hit', 'watcher.investigate', 'watcher.retreat', 'watcher.step', 'watcher.stunned',
 ];
+// Turned on by the owner on 16 December ("take the best decision"): the firearms, the bugs and what breaks.
+// Chosen from metadata and a decode check; not yet heard in play.
+const COMBAT_EXPANSION = [
+  'bug.attack', 'bug.death', 'bug.hurt', 'bug.large.death', 'bug.large.hurt', 'bug.large.step', 'bug.large.strike',
+  'bug.large.windup', 'bug.skitter', 'bullet.impact', 'gun.dry', 'gun.handgun.reload', 'gun.handgun.shot',
+  'gun.rifle.reload', 'gun.rifle.shot', 'prop.crate.break', 'prop.glass.break', 'prop.metal.hit',
+];
 
-it('only what the owner has asked for is heard: Mehdi moving, then the Watcher and the fight', () => {
-  expect([...APPROVED_SOUNDS].sort()).toEqual([...MOVEMENT, ...WATCHER_AND_FIGHT].sort());
+// Turned on by the owner on 17 December: the rain only. Wind, fountain, drips, generator, radio and music stay muted.
+const AMBIENCE = ['amb.rain'];
+
+it('only what the owner has asked for is heard: Mehdi moving, the Watcher and the fight, the combat expansion, the rain', () => {
+  expect([...APPROVED_SOUNDS].sort()).toEqual([...MOVEMENT, ...WATCHER_AND_FIGHT, ...COMBAT_EXPANSION, ...AMBIENCE].sort());
 });

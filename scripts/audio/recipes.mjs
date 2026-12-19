@@ -68,6 +68,26 @@ export const RECIPES = {
   'watcher.hit': effect('Watcher: being hit', range(CREATURE, ['hurt_03.ogg', 'hurt_04.ogg', 'hurt_05.ogg'])),
   'watcher.retreat': effect('Watcher: fleeing the bell', range(CREATURE, ['howl.ogg']).concat(range(CREATURE, ['scream_01.ogg'])), { filter: undefined }),
 
+  // Guns, bugs and breakables (combat expansion, 16 December 2026)
+  'gun.handgun.shot': effect('Handgun shot', cut('gunshots', '22_Magnum.wav', [[0.19, 0.75], [0.89, 1.5], [1.64, 2.16]]), { peak: -2, fadeOut: 0.12 }),
+  'gun.rifle.shot': effect('Assault rifle shot', cut('the-free-firearm-sound-library', 'ak47.ogg', [[0.235, 0.36], [0.335, 0.46]]), { peak: -2, fadeOut: 0.04 }),
+  'gun.dry': effect('Empty click', cut('equipment-clicks-iii', 'equipment_clicks3.wav', [[0.19, 0.3], [0.87, 0.98]]), { peak: -8, fadeOut: 0.02 }),
+  'gun.handgun.reload': effect('Handgun reload', one('handgun-reload-sound-effect', 'reload.wav'), { peak: -6, fadeOut: 0.08 }),
+  'gun.rifle.reload': effect('Assault rifle reload', one('gun-reload-sounds', 'assaultriflereload1_0.wav'), { peak: -6, fadeOut: 0.08 }),
+  'bullet.impact': effect('Bullet on a wall', range(METAL, ['wood_hit_01.ogg', 'wood_hit_02.ogg', 'wood_hit_03.ogg']), { peak: -8, fadeOut: 0.05 }),
+  'bug.skitter': effect('Crawler skittering', range(CREATURE, ['bug_01.ogg', 'bug_02.ogg', 'bug_03.ogg', 'bug_04.ogg']), { peak: -9 }),
+  'bug.attack': effect('Crawler lunging', range(CREATURE2, ['bug_05.ogg', 'bug_06.ogg', 'bug_07.ogg']), { peak: -5 }),
+  'bug.hurt': effect('Crawler hit', range(CREATURE2, ['bug_09.ogg', 'bug_10.ogg', 'bug_11.ogg']), { peak: -6 }),
+  'bug.death': effect('Crawler dying', [...range(CREATURE2, ['bug_12.ogg', 'bug_13.ogg']), ...one(CREATURE2, 'die_01.ogg', { filter: 'asetrate=44100*1.25,aresample=44100' })], { peak: -5, fadeOut: 0.1 }),
+  'bug.large.step': effect('Shellback footfalls', [...one(METAL, 'wood_slam_01.ogg', { filter: 'asetrate=44100*0.75,aresample=44100,lowpass=f=1500' }), ...one(CREATURE2, 'stomp_01.ogg', { filter: 'asetrate=44100*0.7,aresample=44100,lowpass=f=1400' })], { peak: -6 }),
+  'bug.large.windup': effect('Shellback rearing', [...one(CREATURE2, 'attack_02.ogg', { filter: 'asetrate=44100*0.8,aresample=44100' }), ...one(CREATURE2, 'attack_04.ogg', { filter: 'asetrate=44100*0.85,aresample=44100' })], { peak: -3, fadeOut: 0.1 }),
+  'bug.large.strike': effect('Shellback rake', [...one(METAL, 'wood_slam_02.ogg', { filter: 'asetrate=44100*0.85,aresample=44100' }), ...one(CREATURE2, 'attack_01.ogg', { filter: 'asetrate=44100*0.8,aresample=44100' })], { peak: -3 }),
+  'bug.large.hurt': effect('Shellback armour hit', range(METAL, ['metal_hit_02.ogg', 'metal_hit_03.ogg', 'metal_hit_04.ogg'], { filter: 'asetrate=44100*0.85,aresample=44100' }), { peak: -5 }),
+  'bug.large.death': effect('Shellback dying', [...one(CREATURE2, 'roar_04.ogg', { filter: 'asetrate=44100*0.8,aresample=44100,lowpass=f=2500' }), ...one(CREATURE2, 'die_04.ogg', { filter: 'asetrate=44100*0.7,aresample=44100' })], { peak: -3, fadeOut: 0.3 }),
+  'prop.crate.break': effect('A crate breaking', range(METAL, ['wood_breaking_01.ogg', 'wood_breaking_02.ogg', 'wood_cracking_03.ogg']), { peak: -4, fadeOut: 0.1 }),
+  'prop.glass.break': effect('Glass breaking', one('glass-break', 'glass_breaking.wav'), { peak: -4, fadeOut: 0.15 }),
+  'prop.metal.hit': effect('A bullet on metal', range(METAL, ['metal_hit_01.ogg', 'metal_hit_03.ogg', 'metal_hit_05.ogg']), { peak: -5 }),
+
   // story
   'radio.static': bed('Radio static', one('static', 'ScatterNoise1.mp3', { start: 3, length: 9, filter: 'highpass=f=400,lowpass=f=3500' }), { loop: 0.5, channels: 1, rms: -24 }),
   'radio.burst': effect('Radio switching on', one('static', 'ScatterNoise1.mp3', { start: 14, length: 0.7, filter: 'highpass=f=400,lowpass=f=4000' }), { peak: -8, fadeIn: 0.02, fadeOut: 0.25 }),

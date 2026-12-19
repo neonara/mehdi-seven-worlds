@@ -10,6 +10,18 @@ const seeded = () => {
   return () => ((n = (n * 16807) % 2147483647) / 2147483647);
 };
 
+describe('what a spark is made of', () => {
+  it('is warm metal unless told otherwise, and remembers what a burst was', () => {
+    const s = newSparks();
+    burst(s, 'light', at, toward, false, seeded());
+    expect([...s.tint.slice(0, SPARKS.count.light)].every((t) => t === 0)).toBe(true);
+    const next = s.next;
+    burst(s, 'break', at, toward, false, seeded(), 2);
+    expect([...s.tint.slice(next, next + SPARKS.count.break)].every((t) => t === 2)).toBe(true);
+    expect(s.tint[0]).toBe(0);
+  });
+});
+
 describe('the sparks a blow throws', () => {
   it('throws more for a heavier blow, and a third as many for people who ask for less motion', () => {
     const live = (kind: keyof typeof SPARKS.count, still = false) => {

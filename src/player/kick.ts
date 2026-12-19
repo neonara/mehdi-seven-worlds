@@ -14,6 +14,9 @@ type Jolt = { pitch: number; shake: number; zoom: number };
 const REST = { pitch: 0, roll: 0, yaw: 0, fov: 0 };
 const state = { age: Infinity, dipP: 0, dipR: 0, shake: 0, zoom: 0, side: 1 };
 const beat = { left: 0, scale: 1 };
+/** A gun's climb: it builds with each shot and settles on its own. */
+const climb = { pitch: 0, roll: 0 };
+const CLIMB_DECAY = 9;
 /** For people who ask for less motion: nothing is kicked or slowed while this is set. */
 let muted = false;
 
@@ -43,6 +46,12 @@ export const kick = {
       beat.scale = KICK.slow[kind].scale;
     }
   },
+  /** A shot's kick: the view climbs and settles. Builds up over a burst, and is capped so it never runs away. */
+  recoil(pitch: number, roll: number) {
+    if (muted) return;
+    climb.pitch = Math.min(climb.pitch + pitch, 0.09);
+    climb.roll = (Math.random() < 0.5 ? -1 : 1) * roll;
+  },
   taken() {
     if (muted) return;
     jolt(KICK.taken, KICK.taken.roll);
@@ -50,6 +59,7 @@ export const kick = {
   /** Stops the kick and the slow beat at once. */
   clear() {
     settle();
+    climb.pitch = climb.roll = 0;
     beat.left = 0;
     beat.scale = 1;
   },
@@ -60,7 +70,10 @@ export const kick = {
   /** Advances by `dt` real seconds and returns the offsets to add to the view (`fov` in degrees). */
   step(dt: number) {
     if (beat.left > 0) beat.left = Math.max(0, beat.left - dt);
-    if (!Number.isFinite(state.age)) return { ...REST };
+    const fadeClimb = Math.exp(-CLIMB_DECAY * dt);
+    climb.pitch *= fadeClimb;
+    climb.roll *= fadeClimb;
+    if (!Number.isFinite(state.age)) return { ...REST, pitch: climb.pitch, roll: climb.roll };
     state.age += dt;
     const fade = Math.exp(-KICK.decay * state.age);
     const wave = Math.sin(KICK.rate * state.age) * fade;
@@ -70,6 +83,6 @@ export const kick = {
     const roll = state.dipR * state.side * wave;
     const fov = -state.zoom * fade;
     if (state.age > 0.45) settle();
-    return { pitch, roll, yaw, fov };
+    return { pitch: pitch + climb.pitch, roll: roll + climb.roll, yaw, fov };
   },
 };

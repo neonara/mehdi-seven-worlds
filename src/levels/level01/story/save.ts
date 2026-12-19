@@ -77,6 +77,8 @@ export function parseSave(raw: string | null): Save | null {
     if (health !== undefined && !(health > 0 && health <= COMBAT.maxHealth)) return null;
     if (score !== undefined && !scored(score)) return null;
     if (save.director !== undefined && !validDirector(save.director)) return null;
+    // Saved before finds were recorded: none taken yet.
+    if (save.arsenal && save.arsenal.taken === undefined) save.arsenal = { ...save.arsenal, taken: [] };
     if (save.arsenal !== undefined && !validArsenal(save.arsenal)) return null;
     return valid(story) ? { ...save, story } : null;
   } catch {

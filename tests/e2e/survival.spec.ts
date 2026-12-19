@@ -126,15 +126,18 @@ test('the normal game sounds Mehdi moving, and nothing else', async ({ page }) =
   await page.keyboard.press('KeyV');
   await heard(/^player\.cloth$/);
 
-  // Everything else is still muted: it is never even downloaded.
+  // Everything else is still muted: it is never even downloaded. The one exception is the rain (the owner turned it
+  // on on 17 December); wind, music and the other ambience stay silent.
   await standAt(page, 'flashlight');
   await page.keyboard.press('KeyE');
   await page.waitForTimeout(1000);
   expect(audio.length).toBeGreaterThan(0);
-  expect(audio.filter((file) => !/^(step-(cobble|stone|wood|mud)|player-(land|cloth|breath))\b/.test(file))).toEqual([]);
+  expect(audio.filter((file) => !/^(step-(cobble|stone|wood|mud)|player-(land|cloth|breath)|amb-rain)\b/.test(file))).toEqual([]);
+  // The rain is heard in the normal game, with no test switch.
+  await expect.poll(() => page.evaluate(() => window.__audio!.stats().playing), { timeout: 30_000 }).toContain('amb.rain');
   const stats = await page.evaluate(() => window.__audio!.stats());
   expect(stats.failed).toEqual([]);
-  expect(stats.playing.filter((id) => !/^(step|player)\./.test(id))).toEqual([]);
+  expect(stats.playing.filter((id) => !/^(step|player)\./.test(id) && id !== 'amb.rain')).toEqual([]);
   expect(problems).toEqual([]);
 });
 

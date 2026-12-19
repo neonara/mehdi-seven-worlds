@@ -5,6 +5,7 @@
  * nothing in the story reads this. Finding one gives its starting load once, so nothing can be duplicated.
  */
 import { FIREARMS } from './config';
+import { addRounds } from './firearm';
 import type { Weapon } from './loadout';
 
 export type Firearm = keyof typeof FIREARMS;
@@ -26,12 +27,15 @@ export interface Arsenal {
   rifle: Kit;
   /** The weapon in hand when last saved. */
   equipped: WeaponId;
+  /** Ids of finds already picked up (a gun or ammunition lying in the village), so each is taken once. */
+  taken: string[];
 }
 
 export const newArsenal = (): Arsenal => ({
   handgun: { owned: false, mag: 0, reserve: 0 },
   rifle: { owned: false, mag: 0, reserve: 0 },
   equipped: 'pipe',
+  taken: [],
 });
 
 /** Finds a firearm: its starting load, once. Finding it again changes nothing. */
@@ -40,6 +44,39 @@ export function collect(a: Arsenal, id: Firearm): Arsenal {
   const spec = FIREARMS[id];
   return { ...a, [id]: { owned: true, mag: spec.magazine, reserve: Math.min(spec.spare, spec.carry) } };
 }
+
+/** A gun or ammunition lying in the village. */
+export type Find = { id: string; gun: Firearm; kind: 'gun' | 'ammo' };
+
+export interface Taking {
+  arsenal: Arsenal;
+  /** Whether it was picked up. */
+  took: boolean;
+  /** Why not, when it was not. */
+  why?: 'again' | 'no-gun' | 'full';
+}
+
+/**
+ * Picks a find up. A gun is taken once with its starting load. Ammunition is taken only for a gun already found and
+ * only if there is room, and is then gone: if there is no room it stays where it lies.
+ */
+export function take(a: Arsenal, find: Find): Taking {
+  if (a.taken.includes(find.id)) return { arsenal: a, took: false, why: 'again' };
+  if (find.kind === 'gun') return { arsenal: { ...collect(a, find.gun), taken: [...a.taken, find.id] }, took: true };
+  if (!a[find.gun].owned) return { arsenal: a, took: false, why: 'no-gun' };
+  const { arsenal, taken } = addAmmo(a, find.gun, FIREARMS[find.gun].ammoFind);
+  if (!taken) return { arsenal: a, took: false, why: 'full' };
+  return { arsenal: { ...arsenal, taken: [...a.taken, find.id] }, took: true };
+}
+
+/** Ammunition found for a gun that has been found: up to what can be carried. */
+export function addAmmo(a: Arsenal, id: Firearm, n: number): { arsenal: Arsenal; taken: number } {
+  const { kit, taken } = addRounds(a[id], FIREARMS[id], n);
+  return taken ? { arsenal: { ...a, [id]: kit }, taken } : { arsenal: a, taken: 0 };
+}
+
+/** The gun's magazine and reserve after shooting or reloading. */
+export const withKit = (a: Arsenal, id: Firearm, kit: Kit): Arsenal => (a[id] === kit ? a : { ...a, [id]: kit });
 
 export const owns = (a: Arsenal, id: WeaponId, hasPipe: boolean) => (id === 'pipe' ? hasPipe : a[id].owned);
 
@@ -64,5 +101,6 @@ function validKit(kit: Kit | undefined, id: Firearm) {
 /** Whether a saved arsenal is possible. */
 export function validArsenal(a: Arsenal | undefined): a is Arsenal {
   if (!a || !validKit(a.handgun, 'handgun') || !validKit(a.rifle, 'rifle')) return false;
+  if (!Array.isArray(a.taken) || a.taken.length > 64 || a.taken.some((id) => typeof id !== 'string')) return false;
   return a.equipped === 'pipe' || ((a.equipped === 'handgun' || a.equipped === 'rifle') && a[a.equipped].owned);
 }

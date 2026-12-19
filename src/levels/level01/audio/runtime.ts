@@ -182,7 +182,12 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
         engine.play('action.swing', { volume: event.heavy ? 1 : 0.8, rate: event.heavy ? 0.85 : 1 });
         break;
       case 'blow': {
-        const { kind, heavy } = event.blow;
+        const { kind, heavy, bullet } = event.blow;
+        // A bullet is a flinch and a hurt noise, not the thud of the pipe.
+        if (bullet) {
+          engine.play('watcher.hit', { position: watcherAt(), volume: 0.5 });
+          break;
+        }
         const big = heavy || kind === 'break' || kind === 'finish';
         engine.play('action.impact', { volume: big ? 1 : 0.7, rate: big ? 0.9 : 1.05 });
         if (kind === 'break') engine.play('watcher.stunned', { position: watcherAt() });
@@ -195,6 +200,44 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
       case 'driven':
         engine.play('watcher.retreat', { position: watcherAt() });
         break;
+      case 'shot':
+        engine.play(event.gun === 'handgun' ? 'gun.handgun.shot' : 'gun.rifle.shot');
+        break;
+      case 'dry':
+        engine.play('gun.dry');
+        break;
+      case 'reload':
+        if (event.phase === 'start') engine.play(event.gun === 'handgun' ? 'gun.handgun.reload' : 'gun.rifle.reload');
+        else if (event.phase === 'cancel') engine.stop(event.gun === 'handgun' ? 'gun.handgun.reload' : 'gun.rifle.reload');
+        break;
+      case 'bullet':
+        // On the Watcher it is the blow that sounds (its flinch). On a bug or a breakable, that thing sounds.
+        if (event.on === 'wall' || event.on === 'ground' || event.on === 'prop') engine.play('bullet.impact', { position: { x: event.x, y: event.y, z: event.z } });
+        break;
+      case 'found':
+        engine.play('item.pickup');
+        break;
+      case 'broke':
+        engine.play(event.what === 'glass' ? 'prop.glass.break' : 'prop.crate.break', { position: { x: event.x, y: event.y, z: event.z } });
+        // A barrel's iron hoops ring as it goes.
+        if (event.what === 'barrel') engine.play('prop.metal.hit', { position: { x: event.x, y: event.y, z: event.z } });
+        break;
+      case 'bug': {
+        const position = { x: event.x, y: 0.5, z: event.z };
+        const big = event.bug === 'shellback';
+        const id = (
+          {
+            noticed: big ? null : 'bug.skitter',
+            step: big ? 'bug.large.step' : 'bug.skitter',
+            windup: big ? 'bug.large.windup' : 'bug.attack',
+            strike: big ? 'bug.large.strike' : null,
+            hurt: big ? 'bug.large.hurt' : 'bug.hurt',
+            died: big ? 'bug.large.death' : 'bug.death',
+          } as const
+        )[event.what];
+        if (id) engine.play(id, { position });
+        break;
+      }
     }
   }
 

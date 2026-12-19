@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { addLook, input, resetInput } from '../core/input';
 import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
+import { takeFind, useFindOffer } from '../levels/level01/finds';
 import { takePipe, usePipeItem } from '../levels/level01/melee';
+import { useArsenal } from '../levels/level01/arsenal';
 import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
 import { inIntro, useGame } from '../levels/level01/story/store';
 import { COMBAT } from '../core/combat/config';
@@ -17,13 +19,16 @@ export function TouchControls() {
   const locked = useGame((s) => inIntro(s.dialogue) || s.story.complete);
   const target = useGame((s) => s.target !== null);
   const pipeHere = usePipeItem((s) => s.offered);
-  const canUse = target || pipeHere;
+  const findHere = useFindOffer((s) => s.offered !== null);
+  const canUse = target || pipeHere || findHere;
   const torch = useGame((s) => (s.story.items.includes('flashlight') ? s.story.flashlightOn : null));
   const kits = useGame((s) => bandages(s.story));
   const armed = useGame((s) => PIPE_ENABLED && s.story.weapon);
   // The pipe's buttons are for the pipe: a firearm in hand has its own controls.
   const pipeInHand = useLoadout((s) => (s.l.to ?? s.l.active) === 0);
   const canSwitch = useCanSwitch();
+  // A firearm is in the hand (or being drawn): the pipe's buttons give way to Fire and Reload.
+  const gunInHand = useLoadout((s) => (s.l.to ?? s.l.active) > 0 && useArsenal.getState().a[(s.l.to ?? s.l.active) === 1 ? 'handgun' : 'rifle'].owned);
   const mapOpen = useMap((s) => s.open);
   const hurt = useVitals((s) => s.v.health < COMBAT.maxHealth);
   const move = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -120,6 +125,26 @@ export function TouchControls() {
           </button>
         </>
       )}
+      {/* A firearm in hand: Fire is held (a rifle keeps firing), Reload is a tap. They sit where Strike and Heavy do. */}
+      {SLOTS_ENABLED && gunInHand && (
+        <>
+          <button
+            className="touch-button strike fire"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              input.fire = input.pulled = true;
+            }}
+            onPointerUp={() => (input.fire = false)}
+            onPointerCancel={() => (input.fire = false)}
+            onLostPointerCapture={() => (input.fire = false)}
+          >
+            Fire
+          </button>
+          <button className="touch-button heavy reload" onPointerDown={() => (input.reload = true)}>
+            Reload
+          </button>
+        </>
+      )}
       {SLOTS_ENABLED && canSwitch && (
         <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
           Switch
@@ -135,7 +160,7 @@ export function TouchControls() {
           className="touch-button use"
           onPointerDown={() => {
             input.use = true;
-            void (takePipe() || useGame.getState().act());
+            void (takePipe() || takeFind() || useGame.getState().act());
           }}
           onPointerUp={() => (input.use = false)}
           onPointerCancel={() => (input.use = false)}

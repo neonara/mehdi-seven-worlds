@@ -4,8 +4,11 @@ import script from '../data/level01.dialogue.json';
 import { inEnding, inIntro, useGame } from '../levels/level01/story/store';
 import { useBell } from '../levels/level01/bell';
 import { componentsFound, componentStatus, objective, prompt, type LineId } from '../levels/level01/story/story';
+import { labelOf, FINDS, useFindOffer } from '../levels/level01/finds';
 import { usePipeItem } from '../levels/level01/melee';
+import { Ammo } from './Ammo';
 import { Countdown } from './Countdown';
+import { HitMarker } from './HitMarker';
 import { MapOverlay } from './MapView';
 import { ThreatWarning } from './Threat';
 import { Vitals } from './Vitals';
@@ -82,6 +85,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
   const target = useGame((s) => s.target);
   const notice = useGame((s) => s.notice?.text);
   const pipeHere = usePipeItem((s) => s.offered);
+  const find = useFindOffer((s) => s.offered);
   if (!playing) return null;
   if (intro) return <Cinematic isTouch={isTouch} />;
   if (ending) return <EndingCards />;
@@ -102,10 +106,12 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
       </div>
       {!story.complete && <Countdown />}
       {!story.complete && <div className="crosshair" />}
+      {!story.complete && <HitMarker />}
       <ThreatWarning />
-      {(target || pipeHere) && (
+      {!story.complete && <Ammo isTouch={isTouch} />}
+      {(target || pipeHere || find) && (
         <p className="prompt">
-          {!isTouch && <kbd>E</kbd>} {target ? prompt(story, target) : 'Take the steel pipe'}{target === 'bell' && ' (hold)'}
+          {!isTouch && <kbd>E</kbd>} {target ? prompt(story, target) : find ? labelOf(FINDS.find((f) => f.id === find)!) : 'Take the steel pipe'}{target === 'bell' && ' (hold)'}
         </p>
       )}
       <BellBar />
@@ -120,6 +126,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
         <p className="hint">
           E interact · F flashlight · Shift run · Space jump · C crouch · V dodge · H bandage · M map · J journal · Esc pause
           {PIPE_ENABLED && story.weapon && ' · Click swing · Right click swing hard'}
+          {PIPE_ENABLED && ' · 1-3 weapons · R reload'}
         </p>
       )}
     </>

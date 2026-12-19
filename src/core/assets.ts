@@ -44,6 +44,9 @@ export const MODEL_IDS = [
   'PROP_Lantern',
   'PROP_Frame',
   'PROP_Bucket',
+  'PROP_Barricade',
+  'PROP_Bottle',
+  'PROP_Jar',
   'ENV_Fern',
 ] as const;
 

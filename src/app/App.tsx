@@ -1,6 +1,8 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { cinematicEnabled, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
 import { useApp } from '../core/appStore';
+import { useWorld } from '../core/activeWorld';
+import { startHarbour } from '../levels/level02/store';
 import { assetUrl, loadImage } from '../core/assets';
 import { installAudioUnlock } from '../core/audio/context';
 import { strikePlayer } from '../levels/level01/danger';
@@ -33,6 +35,8 @@ const query = new URLSearchParams(location.search);
 const NavBench = lazy(() => import('../ui/NavBench'));
 const AudioDebug = lazy(() => import('../ui/AudioDebug'));
 const Practice = lazy(() => import('../ui/Practice'));
+/** World 2's HUD, fetched only when World 2 is entered. */
+const HarbourHud = lazy(() => import('../levels/level02/HarbourHud'));
 // The opening cinematic: its own chunk, fetched only when it is going to play (New Game, Watch the opening, ?cinematic).
 const CinematicPlayer = lazy(() => import('../cinematic/CinematicPlayer'));
 
@@ -50,7 +54,8 @@ class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
 
 export function App() {
   const phase = useApp((s) => s.phase);
-  const [started, setStarted] = useState(false);
+  /** The world whose scene is mounted, once loading has reached it; null before the first load. */
+  const [started, setStarted] = useState<number | null>(null);
   // The opening over the top of whatever is loading underneath. `?cinematic` mounts it by itself, for review.
   // `village` is true when the opening is the way into the game (it ends on the real village and its own prompt), false when
   // it is only being watched (the title menu, `?cinematic`): that one ends by fading back to what is underneath.
@@ -61,20 +66,17 @@ export function App() {
   /** True from the moment the opening is asked for until it has left the screen. */
   const openingActive = useRef(false);
   const sceneReady = useRef(false);
+  /** The world being played: its HUD and screens show. Its scene is mounted by `load`. */
+  const world = useWorld((s) => s.number);
   const loadStart = useRef(0);
   const isTouch = useIsTouch();
   useDesktopInput();
   // Sound may only start once the player has touched the page.
   useEffect(installAudioUnlock, []);
 
-  /** Starts the level from a checkpoint, or from the beginning. */
-  const begin = useCallback(async (save?: Save | null) => {
+  /** Loads the active world's scene, unless it is already there. */
+  const load = useCallback(async () => {
     const { setPhase, setProgress, fail } = useApp.getState();
-    // Say so up front rather than failing inside the renderer after a download.
-    if (probeGpu() === null) return fail(NO_WEBGL_MESSAGE);
-    resetInput();
-    if (save) useGame.getState().resume(save);
-    else useGame.getState().newGame();
     if (sceneReady.current) return setPhase('ready');
     setPhase('loading');
     loadStart.current = performance.now();
@@ -88,11 +90,43 @@ export function App() {
         const { useCinematic } = await import('../cinematic/store');
         await sceneMayMount(useCinematic, () => openingActive.current);
       }
-      setStarted(true);
+      // Mounted (or remounted, for another world) only now that loading is under way, so its first frame reports here.
+      setStarted(useWorld.getState().number);
     } catch (error) {
       fail(error instanceof Error ? error.message : String(error));
     }
   }, []);
+
+  /** Makes `number` the active world; a different one than is mounted must be loaded afresh. */
+  const enter = useCallback((number: number) => {
+    if (useWorld.getState().number !== number) {
+      sceneReady.current = false;
+      useWorld.getState().enter(number);
+    }
+  }, []);
+
+  /** Starts World 1 from a checkpoint, or from the beginning. */
+  const begin = useCallback(
+    async (save?: Save | null) => {
+      // Say so up front rather than failing inside the renderer after a download.
+      if (probeGpu() === null) return useApp.getState().fail(NO_WEBGL_MESSAGE);
+      resetInput();
+      enter(1);
+      if (save) useGame.getState().resume(save);
+      else useGame.getState().newGame();
+      return load();
+    },
+    [enter, load],
+  );
+
+  /** Starts World 2 at the gate. Stage 2: the greybox, with nothing to save yet. */
+  const beginHarbour = useCallback(async () => {
+    if (probeGpu() === null) return useApp.getState().fail(NO_WEBGL_MESSAGE);
+    resetInput();
+    enter(2);
+    startHarbour();
+    return load();
+  }, [enter, load]);
 
   /** Plays the opening if the flow says this way in should. The game loads underneath it either way. */
   const playOpening = useCallback((entry: Entry) => {
@@ -129,7 +163,8 @@ export function App() {
 
   // Keep the place and play time when the player pauses or leaves the page.
   useEffect(() => {
-    if (phase === 'paused' || phase === 'journal') useGame.getState().checkpoint();
+    // World 1's checkpoint only: another world must never write over World 1's save.
+    if ((phase === 'paused' || phase === 'journal') && useWorld.getState().number === 1) useGame.getState().checkpoint();
   }, [phase]);
 
   useEffect(() => {
@@ -148,10 +183,10 @@ export function App() {
 
   return (
     <main className={isTouch ? 'app touch-ui' : 'app'}>
-      {started && (
+      {started !== null && (
         <GameErrorBoundary>
           <Suspense fallback={null}>
-            <GameCanvas onReady={onReady} />
+            <GameCanvas key={started} onReady={onReady} />
           </Suspense>
         </GameErrorBoundary>
       )}
@@ -169,28 +204,36 @@ export function App() {
       )}
       {phase === 'worlds' && (
         <WorldsScreen
-          onPlay={() => {
+          onPlay={(number) => {
+            if (number === 2) return void beginHarbour();
+            if (number !== 1) return;
             playOpening('worlds');
             void begin(readSave());
           }}
         />
       )}
-      {phase === 'loading' && <LoadingScreen />}
+      {phase === 'loading' && <LoadingScreen world={world} />}
       {/* Under the opening the prompt is the opening's own, so the game's Ready screen is not shown as well. */}
-      {phase === 'ready' && !opening?.village && <ReadyScreen isTouch={isTouch} onStart={play} />}
+      {phase === 'ready' && !opening?.village && <ReadyScreen isTouch={isTouch} onStart={play} world={world} />}
       <HitFlash />
       <LowHealth />
-      <Hud isTouch={isTouch} />
+      {world === 1 && <Hud isTouch={isTouch} />}
+      {world === 2 && (
+        <Suspense fallback={null}>
+          <HarbourHud isTouch={isTouch} />
+        </Suspense>
+      )}
       {phase === 'playing' && isTouch && <TouchControls />}
       {phase === 'paused' && (
         <PauseMenu
           isTouch={isTouch}
+          world={world}
           onResume={resume}
           onMap={() => {
             useMap.getState().show();
             resume();
           }}
-          onRestart={() => begin()}
+          onRestart={() => (world === 2 ? beginHarbour() : begin())}
           onMenu={() => useApp.getState().setPhase('title')}
         />
       )}

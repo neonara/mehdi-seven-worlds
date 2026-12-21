@@ -1,5 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { useWorld } from '../core/activeWorld';
 import { useApp } from '../core/appStore';
 import { QUALITY } from '../core/quality';
 import { useQuality } from '../core/qualityStore';
@@ -8,6 +9,9 @@ import { PLAYER } from '../player/player.config';
 import { AutoQuality } from './AutoQuality';
 import { DebugStats } from './DebugStats';
 import { PostEffects } from './post/PostEffects';
+
+/** World 2's scene: its own chunk, fetched only when World 2 is entered. */
+const HarbourScene = lazy(() => import('../levels/level02/HarbourScene'));
 
 /** Calls back once shaders are compiled and a frame has been drawn. */
 function FirstFrame({ onReady }: { onReady: () => void }) {
@@ -24,6 +28,8 @@ function FirstFrame({ onReady }: { onReady: () => void }) {
 
 export default function GameCanvas({ onReady }: { onReady: () => void }) {
   const quality = useQuality((s) => s.quality);
+  // App remounts this canvas when the world changes, so the scene is chosen once.
+  const [world] = useState(() => useWorld.getState().number);
   const profile = QUALITY[quality];
   // Behind a menu the village is a still picture, which saves a phone's battery.
   const live = useApp((s) => s.phase === 'loading' || s.phase === 'ready' || s.phase === 'playing');
@@ -39,7 +45,7 @@ export default function GameCanvas({ onReady }: { onReady: () => void }) {
     >
       {/* One boundary, so "ready" is only reported once textures and models are in. */}
       <Suspense fallback={null}>
-        <VillageScene quality={quality} />
+        {world === 2 ? <HarbourScene quality={quality} /> : <VillageScene quality={quality} />}
         <FirstFrame onReady={onReady} />
       </Suspense>
       {/* Inside the same Canvas and renderer: off on Low, or with ?post=off (post/post.config). */}

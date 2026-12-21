@@ -57,8 +57,8 @@ test.describe('which version is which', () => {
 });
 
 test.describe("Nour's portrait", () => {
-  test('is the original picture, pixel for pixel: the same pixels as supplied-15.png', async ({ page }) => {
-    const source = readFileSync('game_media/references/nour/supplied-15.png').toString('base64');
+  test('is the portrait panel of her character sheet, pixel for pixel: the same pixels as the cut panel', async ({ page }) => {
+    const source = readFileSync('game_media/references/nour/character-sheet-01-portrait.png').toString('base64');
     await page.goto('/?cinematic&at=4');
     await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     const result = await page.evaluate(async (b64) => {
@@ -85,8 +85,8 @@ test.describe("Nour's portrait", () => {
       for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) different++;
       return { original: [original.naturalWidth, original.naturalHeight], shown: [shown.naturalWidth, shown.naturalHeight], different };
     }, source);
-    expect(result.original).toEqual([505, 550]);
-    expect(result.shown).toEqual([505, 550]);
+    expect(result.original).toEqual([662, 770]);
+    expect(result.shown).toEqual([662, 770]);
     expect(result.different).toBe(0);
   });
 
@@ -112,12 +112,12 @@ test.describe("Nour's portrait", () => {
             src: el.src,
           };
         });
-        expect(m.natural, `t=${at}`).toEqual([505, 550]);
-        expect(m.src).toMatch(/assets\/props\/nour-photograph\.webp$/);
-        expect(m.layout[0]).toBeLessThanOrEqual(505);
-        expect(m.layout[1]).toBeLessThanOrEqual(550);
+        expect(m.natural, `t=${at}`).toEqual([662, 770]);
+        expect(m.src).toMatch(/assets\/cinematic\/nour-portrait\.webp$/);
+        expect(m.layout[0]).toBeLessThanOrEqual(662);
+        expect(m.layout[1]).toBeLessThanOrEqual(770);
         expect(m.layout[1]).toBeLessThanOrEqual(m.view[1] * 0.62 + 0.5);
-        expect(m.layout[0] / m.layout[1]).toBeCloseTo(505 / 550, 1);
+        expect(m.layout[0] / m.layout[1]).toBeCloseTo(662 / 770, 1);
         expect(m.box[0]).toBeGreaterThanOrEqual(0);
         expect(m.box[1]).toBeGreaterThanOrEqual(0);
         expect(m.box[3]).toBeLessThanOrEqual(m.view[1]);
@@ -182,9 +182,11 @@ test.describe("Nour's portrait", () => {
       await page.goto(`/?cinematic&at=${at}`);
       await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     }
-    const allowed = /^\/assets\/(cinematic\/mehdi-(portrait|front|profile|rear)\.webp|props\/nour-photograph\.webp)$/;
+    const allowed = /^\/assets\/cinematic\/(mehdi-(portrait|front|profile|rear)|nour-portrait)\.webp$/;
     expect(urls.filter((u) => !allowed.test(u))).toEqual([]);
-    expect(urls.some((u) => u.endsWith('nour-photograph.webp'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('nour-portrait.webp'))).toBe(true);
+    // The village's framed photograph is not part of the opening.
+    expect(urls.some((u) => u.endsWith('nour-photograph.webp'))).toBe(false);
   });
 });
 

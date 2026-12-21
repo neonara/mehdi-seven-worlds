@@ -6,6 +6,7 @@ import { COMBAT } from '../core/combat/config';
 import { dodgeWay, type Threat } from '../core/combat/dodge';
 import { MAX_FRAME, simulate } from '../core/clock';
 import { moveWithCollision, type Bounds, type Collider } from '../core/collision';
+import { blocksAt, settle, type Banded } from '../core/terrain';
 import { crouchHeld, input, moveAxes, sprintHeld } from '../core/input';
 import { body, placePlayer } from './body';
 import { kick } from './kick';
@@ -21,9 +22,16 @@ interface Props {
   onFrame: (player: typeof body, dt: number) => boolean;
   /** Something close that a dodge should not end within the reach of, or null. */
   dodgeThreat?: () => Threat | null;
+  /**
+   * Worlds with floors and stairs: the height the feet stand on at (x, z), given where the feet are now (core/terrain).
+   * Without it the ground is flat at 0, as in World 1. With it, colliders that carry a `band` block only feet inside it.
+   */
+  terrain?: (x: number, z: number, feet: number) => number;
+  /** How fast the ground lets the player go (wading, deep water): a share of normal speed, and whether running is possible. */
+  pace?: () => { speed: number; run: boolean };
 }
 
-export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Props) {
+export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terrain, pace }: Props) {
   const get = useThree((s) => s.get);
   const view = useMemo(createViewMotion, []);
   // Head bob and the wider running view are left out for people who ask for less motion.
@@ -77,9 +85,10 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Pr
           );
           body.dash = { left: COMBAT.dodgeTime, x: way.x, z: way.z };
         }
-        const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted;
+        const ground = pace?.() ?? null;
+        const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
         useVitals.getState().tick(dt, running);
-        const speed = crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+        const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1);
         target = targetVelocity(right, forward, body.yaw, speed);
         // Only from the ground, so there is no double jump. A press in the air is dropped.
         if (input.jump && body.y === 0 && !crouching && body.dash.left <= 0) {
@@ -90,6 +99,8 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Pr
       input.dodge = false;
 
       let landed = false;
+      // Walls of other floors do not block: only those whose band holds the feet (all of them in a flat world).
+      const solid = terrain ? (colliders as readonly Banded[]).filter((c) => blocksAt(c, body.ground + body.y)) : colliders;
       simulate(delta, (step) => {
         if (!locked) {
           let v = approach({ x: body.vx, z: body.vz }, target, PLAYER.acceleration, step);
@@ -102,8 +113,13 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Pr
             move = { x: dash.x * COMBAT.dodgeSpeed * t, z: dash.z * COMBAT.dodgeSpeed * t };
             v = target;
           }
-          const p = moveWithCollision(body, move, PLAYER.radius, colliders, bounds);
+          const p = moveWithCollision(body, move, PLAYER.radius, solid, bounds);
           Object.assign(body, { x: p.x, z: p.z, vx: v.x, vz: v.z });
+        }
+        if (terrain) {
+          const next = settle(body.ground, body.y, body.vy, terrain(body.x, body.z, body.ground + body.y));
+          body.ground = next.ground;
+          body.y = next.y;
         }
         const jump = fall(body.y, body.vy, PLAYER.gravity, step);
         body.y = jump.y;
@@ -119,7 +135,7 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat }: Pr
     const lens = camera as PerspectiveCamera;
     const offset = motion && !still.matches ? motion.offset : 0;
     const calm = !motion || still.matches;
-    camera.position.set(body.x, eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
+    camera.position.set(body.x, body.ground + eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
     // A blow landed or taken jolts the view, unless the player asked for less motion.
     const jolt = calm ? { pitch: 0, roll: 0, yaw: 0, fov: 0 } : kick.step(Math.min(delta, MAX_FRAME));
     kick.mute(calm);

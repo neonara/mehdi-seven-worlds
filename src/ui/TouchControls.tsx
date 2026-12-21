@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
+import { useWorld } from '../core/activeWorld';
 import { addLook, input, resetInput } from '../core/input';
 import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
 import { takeFind, useFindOffer } from '../levels/level01/finds';
@@ -16,7 +17,9 @@ import { useMap } from './mapStore';
 import { useMediaQuery } from './useMediaQuery';
 
 export function TouchControls() {
-  const locked = useGame((s) => inIntro(s.dialogue) || s.story.complete);
+  // Worlds other than the first have no story actions yet: moving, looking, the map and pause only.
+  const basic = useWorld((s) => s.number !== 1);
+  const locked = useGame((s) => !basic && (inIntro(s.dialogue) || s.story.complete));
   const target = useGame((s) => s.target !== null);
   const pipeHere = usePipeItem((s) => s.offered);
   const findHere = useFindOffer((s) => s.offered !== null);
@@ -115,7 +118,7 @@ export function TouchControls() {
         onPointerDown={() => setCrouch((input.touchCrouch = !input.touchCrouch))}>
         Crouch
       </button>
-      {armed && pipeInHand && (
+      {!basic && armed && pipeInHand && (
         <>
           <button className="touch-button strike" onPointerDown={() => (input.attack = 'light')}>
             Strike
@@ -126,7 +129,7 @@ export function TouchControls() {
         </>
       )}
       {/* A firearm in hand: Fire is held (a rifle keeps firing), Reload is a tap. They sit where Strike and Heavy do. */}
-      {SLOTS_ENABLED && gunInHand && (
+      {!basic && SLOTS_ENABLED && gunInHand && (
         <>
           <button
             className="touch-button strike fire"
@@ -145,17 +148,17 @@ export function TouchControls() {
           </button>
         </>
       )}
-      {SLOTS_ENABLED && canSwitch && (
+      {!basic && SLOTS_ENABLED && canSwitch && (
         <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
           Switch
         </button>
       )}
-      {kits > 0 && hurt && (
+      {!basic && kits > 0 && hurt && (
         <button className="touch-button heal" onPointerDown={() => useGame.getState().heal()}>
           Heal {kits}
         </button>
       )}
-      {canUse && (
+      {!basic && canUse && (
         <button
           className="touch-button use"
           onPointerDown={() => {
@@ -169,7 +172,7 @@ export function TouchControls() {
           Use
         </button>
       )}
-      {torch !== null && (
+      {!basic && torch !== null && (
         <button className="touch-button light" aria-pressed={torch} onPointerDown={() => useGame.getState().torch()}>
           Light
         </button>
@@ -177,9 +180,11 @@ export function TouchControls() {
       <button className="touch-button map-button" aria-pressed={mapOpen} onPointerDown={() => useMap.getState().toggle()}>
         Map
       </button>
-      <button className="touch-button journal-button" onPointerDown={openJournal}>
-        Journal
-      </button>
+      {!basic && (
+        <button className="touch-button journal-button" onPointerDown={openJournal}>
+          Journal
+        </button>
+      )}
       {pauseButton}
     </div>
   );

@@ -22,6 +22,18 @@
 
 .cin-pool { border-radius: 50%; }
 
+/* Leaning towards the pointer: `--lean-x/y` are -1 to 1 (set on pointer move), `--drift` is the script's 0 to 1. */
+.cin-pool {
+  translate: calc(var(--lean-x, 0) * var(--drift, 0) * var(--lean-room, 0px))
+    calc(var(--lean-y, 0) * var(--drift, 0) * var(--lean-room, 0px));
+  transition: translate 0.9s ease-out;
+}
+.cin-nour {
+  translate: calc(var(--lean-x, 0) * var(--drift, 0) * var(--lean-room, 0px) * 0.4)
+    calc(var(--lean-y, 0) * var(--drift, 0) * var(--lean-room, 0px) * 0.4);
+  transition: translate 0.9s ease-out;
+}
+
 /* Nour's portrait: the whole original picture in the pool of light. No mask; a soft glow, set in the script's colours. */
 .cin-nour { position: absolute; pointer-events: none; will-change: opacity; }
 .cin-nour img { display: block; width: 100%; height: 100%; }
@@ -72,6 +84,41 @@
 }
 
 .cin-light { border-radius: 50%; transform: translate(-50%, -50%); }
+
+/* Silent effects of the revised opening. Opacity and transform only. */
+.cin-flash { inset: 0; background: #c8d7ff; }
+div.cin-thread {
+  height: 1px;
+  background: linear-gradient(to right, transparent, #cfdcff 12%, #cfdcff 88%, transparent);
+  box-shadow: 0 0 6px 1px rgb(200 215 255 / 35%);
+}
+.cin-ring { border: 1.5px solid; border-radius: 50%; transform: translate(-50%, -50%); }
+
+/* A tapped light: a hit area (44 px, the smallest a thumb can find) and one ring that spreads and goes. */
+.cin-tap {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+}
+.cin-pulse {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 2px solid;
+  border-radius: 50%;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: cin-pulse 1.6s ease-out forwards;
+}
+@keyframes cin-pulse {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+  to { transform: translate(-50%, -50%) scale(7); opacity: 0; }
+}
 
 .cin-card {
   position: absolute;
@@ -193,3 +240,121 @@
 @media (prefers-reduced-motion: reduce) {
   .cin, .cin-controls { transition: none; }
 }
+
+/* ---- The anime-style layer (21 December 2026). Light only: opacity and transform, no filters. ---------------------- */
+
+/* Slanting shafts of warm light over her side of the screen. */
+.cin-rays {
+  left: -20%;
+  top: -40%;
+  width: 90%;
+  height: 190%;
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(255 214 160 / 0%) 0,
+    rgb(255 214 160 / 55%) 3.5%,
+    rgb(255 214 160 / 0%) 8%,
+    rgb(255 214 160 / 0%) 11%,
+    rgb(255 226 190 / 35%) 14%,
+    rgb(255 214 160 / 0%) 17%
+  );
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 8%, transparent 62%);
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 8%, transparent 62%);
+  transform-origin: 50% 40%;
+}
+
+.cin-petal {
+  border-radius: 100% 0 100% 0;
+  box-shadow: 0 0 6px 1px rgb(255 190 140 / 30%);
+}
+
+.cin-fate { overflow: visible; }
+
+/* Four-point stars. The glow is a second, larger circle behind the star, since a clip-path would cut a shadow. */
+.cin-star {
+  background: radial-gradient(closest-side, #fff8e8, #ffdca8 60%, rgb(255 220 168 / 0%));
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+}
+
+.cin-streak {
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(to right, rgb(255 226 190 / 0%), rgb(255 238 210 / 95%) 50%, rgb(255 226 190 / 0%));
+  box-shadow: 0 0 18px 4px rgb(255 190 120 / 40%);
+}
+
+/* Fine lines that all point at one place, thickest near the edges of the screen, with the middle left clear. */
+.cin-speed {
+  background:
+    repeating-conic-gradient(from 3deg at 50% 50%, rgb(232 238 255 / 90%) 0 0.32deg, transparent 0.32deg 4.3deg),
+    repeating-conic-gradient(from 1deg at 50% 50%, rgb(232 238 255 / 70%) 0 0.18deg, transparent 0.18deg 2.9deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 40%, #000 74%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 40%, #000 74%);
+}
+.cin-speed[data-mode='out'] {
+  background:
+    repeating-conic-gradient(from 5deg at 50% 50%, rgb(215 228 255 / 90%) 0 0.3deg, transparent 0.3deg 5.1deg),
+    repeating-conic-gradient(from 2deg at 50% 50%, rgb(215 228 255 / 65%) 0 0.16deg, transparent 0.16deg 3.3deg);
+}
+
+/* The edges of the screen glow with each heartbeat. */
+.cin-beat {
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, rgb(255 120 110 / 0%) 52%, rgb(255 126 112 / 70%) 135%);
+}
+
+/* The finale: rays and a ring from the point where the first light becomes the lamp. A zero-size box at that point. */
+.cin-burst { width: 0; height: 0; }
+.cin-burst-ray {
+  position: absolute;
+  left: -1px;
+  bottom: 0;
+  width: 2px;
+  transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgb(255 226 190 / 95%), rgb(255 184 105 / 0%));
+}
+.cin-burst-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgb(255 214 160 / 80%);
+  border-radius: 50%;
+}
+
+.cin-bar { left: 0; right: 0; background: #000; }
+.cin-bar.top { top: 0; transform-origin: 50% 0; }
+.cin-bar.bottom { bottom: 0; transform-origin: 50% 100%; }
+
+/* The door's tremor: the whole picture shifts by a few pixels (set on the root; 0 the rest of the time). */
+.cin-stage { translate: var(--shake-x, 0px) var(--shake-y, 0px); }
+
+.cin-hand { overflow: visible; will-change: opacity, transform; }
+
+/* The seven lights as seven pieces of one key. */
+.cin-pillar { width: 3px; transform-origin: 50% 100%; border-radius: 2px; }
+.cin-shard { transform: translate(-50%, -50%); border-radius: 50%; }
+.cin-shard i {
+  position: absolute;
+  inset: 8% 0;
+  display: block;
+  /* A cut crystal: pointed at both ends, wider above the middle. It turns on its own axis (scaleX), set from the script. */
+  clip-path: polygon(50% 0, 100% 36%, 50% 100%, 0 36%);
+}
+.cin-packet {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 12px 4px rgb(210 225 255 / 60%);
+}
+.cin-spark {
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #fff3d6;
+  box-shadow: 0 0 14px 5px rgb(255 200 130 / 70%);
+}
+.cin-flare { border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 180 / 90%), rgb(255 184 105 / 35%) 45%, rgb(255 184 105 / 0%)); }

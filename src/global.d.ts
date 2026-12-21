@@ -1,4 +1,11 @@
 interface Window {
+  /** Present only with ?debug in World 2: its clock (seconds played, settable) and live state. */
+  __harbour?: {
+    clock: { played: number };
+    state: typeof import('./levels/level02/store').useHarbour;
+    /** Puts the player at (x, z) standing on whatever is under them up to `feet` (the top of a stair, the lamp room). */
+    place: (x: number, z: number, yaw: number, feet?: number) => void;
+  };
   /** Present only with ?debug: where the story objects are. */
   __spots?: import('./levels/level01/interactables').Spot[];
   /** Present only with ?debug: the live story, for tests. */
@@ -58,6 +65,8 @@ interface Window {
       x: number;
       y: number;
       z: number;
+      /** Height of what the feet stand on: 0 in World 1, floors and stairs in World 2. */
+      ground: number;
       yaw: number;
       pitch: number;
       vx: number;
@@ -101,6 +110,8 @@ interface Window {
   __audio?: import('./core/audio/engine').Engine;
   /** Present only with ?debug or ?audiodebug, while the opening cinematic's own audio is open. */
   __cinematicAudio?: import('./core/audio/engine').Engine;
+  /** Present only with ?debug or ?audiodebug: the opening's own sound parts (cinematic-only list). */
+  __cinematicBeds?: import('./cinematic/bedPlayer').BedPlayer;
   /** Present only with ?debug: live renderer state for profiling scripts. */
   __three?: () => import('@react-three/fiber').RootState;
 }

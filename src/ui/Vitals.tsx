@@ -14,7 +14,7 @@ interface Cue {
   cost: number;
 }
 
-function Bar({ name, label, value, max, state, cue }: { name: string; label: string; value: number; max: number; state: string; cue?: Cue }) {
+export function Bar({ name, label, value, max, state, cue }: { name: string; label: string; value: number; max: number; state: string; cue?: Cue }) {
   return (
     <div className={`bar ${name} ${state}`} role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
       <span>{label}</span>

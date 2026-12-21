@@ -28,7 +28,7 @@ export function wantedLoops(script: Script, t: number, approved: ReadonlySet<str
   const wanted: Record<string, LoopSpec> = {};
   for (const cue of script.cues) {
     if (!isLoop(cue) || !isAudible(cue, approved) || cue.until === undefined) continue;
-    if (t >= cue.at && t < cue.until) wanted[cue.id] = { id: cue.sound!, fade: LOOP_FADE };
+    if (t >= cue.at && t < cue.until) wanted[cue.id] = { id: cue.sound!, fade: cue.fade ?? LOOP_FADE };
   }
   return wanted;
 }

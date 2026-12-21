@@ -5,6 +5,8 @@ import { shownSeconds, timeUp, warningsPassed } from '../../../core/missionClock
 import { resetInput } from '../../../core/input';
 import { advance, lineSeconds, say, SILENCE, type DialogueState } from '../../../core/dialogue';
 import { completeWorld } from '../../../core/worlds';
+import { activeWorld } from '../../../core/activeWorld';
+import { carryFrom, recordCarry } from '../../../core/campaign';
 import script from '../../../data/level01.dialogue.json';
 import { body, placePlayer } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
@@ -269,7 +271,11 @@ export const useGame = create<Game>((set, get) => ({
     for (const [kind, id] of storyAwards(story, next)) scoring.add(kind, id);
     if (next.complete) scoring.finish();
     writeSave(next);
-    if (next.complete) completeWorld(1);
+    if (next.complete) {
+      completeWorld(1);
+      // What World 2 starts with: the pipe and any guns found, ammunition capped (core/campaign.ts).
+      recordCarry(1, carryFrom(next.weapon, useArsenal.getState().a));
+    }
   },
 
   torch: () => {
@@ -373,6 +379,8 @@ export const useGame = create<Game>((set, get) => ({
 if (typeof window !== 'undefined') {
   const keep = () => {
     const { phase } = useApp.getState();
+    // Only while World 1 is the world being played: another world must not touch its clock.
+    if (activeWorld() !== 1) return;
     if (phase === 'playing' || phase === 'paused' || phase === 'journal') writeClock();
   };
   window.addEventListener('pagehide', keep);

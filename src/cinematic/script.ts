@@ -13,13 +13,14 @@
  *
  * Rules the owner set, and that tests/unit/cinematic-script.test.ts holds:
  *   - Classic: only Mehdi's four approved stills; Nour is never shown, she is the pool of light.
- *   - Revised: the same four stills plus ONE picture of Nour, the original portrait she was supplied as
- *     (game_media/references/nour/supplied-15.png, the same lossless file the village's framed photograph shows).
+ *   - Revised: the same four stills plus ONE picture of Nour, the portrait panel of her character sheet
+ *     (game_media/references/nour/character-sheet-01.png, cut to the panel; the village's framed photograph is another file).
  *     It is drawn whole, never enlarged past its own pixels, never masked, and only in the beats the script lists.
  *   - The Keeper is never shown.
  *   - The title and the World 1 cards stay in the game's own opening, so none of them is repeated here.
  *   - No sound plays until the owner has picked it and it is approved: only the rain cue (C10) has a `sound`.
  */
+import type { Bed } from './beds';
 
 /** Seconds. The whole cinematic, from black to the handover to the village. */
 export const DURATION = 123;
@@ -64,12 +65,17 @@ export const IMAGES: Record<ImageId, StillImage> = {
   },
 };
 
-/** The one picture of Nour the revised opening may show: the original portrait, whole, at no more than its own pixels. */
+/**
+ * The one picture of Nour the revised opening may show: the large portrait panel of her character sheet
+ * (game_media/references/nour/character-sheet-01.png, columns 0-661 and rows 0-769: the panel without the sheet's
+ * caption and without its neighbouring panels), lossless, whole, at no more than its own pixels. It is NOT the
+ * village's framed photograph (props/nour-photograph.webp), which stays as it was.
+ */
 export const NOUR_IMAGE: StillImage = {
-  url: 'assets/props/nour-photograph.webp',
-  width: 505,
-  height: 550,
-  source: 'game_media/references/nour/supplied-15.png',
+  url: 'assets/cinematic/nour-portrait.webp',
+  width: 662,
+  height: 770,
+  source: 'game_media/references/nour/character-sheet-01-portrait.png',
 };
 
 /** Every picture the cinematic can draw. */
@@ -178,6 +184,8 @@ export interface Cue {
   /** Shown as a caption, in brackets, only when the sound is chosen, approved and playing. */
   caption?: string;
   note?: string;
+  /** Seconds a loop takes to come in (and, when the opening is left, to go out). The engine's default is LOOP_FADE. */
+  fade?: number;
 }
 
 /** Nour's portrait in the revised opening. It lives in the pool, so the pool's light is her light. */
@@ -203,6 +211,78 @@ export interface Handover {
   lampFade: readonly [number, number];
 }
 
+/**
+ * The revised opening's silent visual effects and the one thing the viewer can do in it. Every number is here so the
+ * look can be tuned without touching the code. Nothing in it makes a sound, and none of it is drawn when the viewer
+ * prefers reduced motion.
+ */
+export interface EffectsConfig {
+  /** The pool slowly swells and settles, like breathing. `amount` is the fraction of its size. */
+  breathe: { from: number; to: number; period: number; amount: number };
+  /** The pool and her portrait lean a little towards the pointer between these times. */
+  drift: { from: number; to: number; fadeIn: number; fadeOut: number };
+  /** One faint cold wash over the screen as the door opens. `peak` is its opacity at most. */
+  doorFlash: { at: number; length: number; peak: number };
+  /** A ring spreads from each light as it appears: one per delay, each lasting `length` seconds. */
+  ripple: { length: number; delays: readonly number[]; after: number };
+  /** A fine line that joins the lights as they appear and fades before the first one leaves for the lamp. */
+  thread: { from: number; to: number; extend: number; fadeIn: number; fadeOut: number; peak: number };
+  /** A light can be tapped or clicked between these times; it answers with a ring. */
+  tap: { from: number; to: number };
+  /** The anime-style layer added on 21 December 2026: see `AnimeConfig`. */
+  anime: AnimeConfig;
+}
+
+/**
+ * The anime-style layer of the revised opening (21 December 2026). Pictures made of light only: no new artwork, no text,
+ * no sound. Every number is here so the look can be tuned without touching the code. Nothing flashes faster than 3 a
+ * second; the quickest thing is the heartbeat, at about 1.1 a second and never brighter than `peak`.
+ */
+export interface AnimeConfig {
+  /** Petals carried from Mehdi's side towards her. They turn cold, and fall faster, as the light fails. */
+  petals: { from: number; to: number; count: number; fadeIn: number; fadeOut: number; fall: { from: number; speed: number } };
+  /** Slanting shafts of light over her side of the screen, as strong as the pool is. */
+  rays: { from: number; to: number; fadeIn: number; fadeOut: number; peak: number };
+  /** Four-point stars that twinkle round (never on) her portrait. */
+  sparkles: { from: number; to: number; count: number };
+  /** A long soft streak of light across a point: the pool when she appears, the lamp when the first light arrives. */
+  streaks: ReadonlyArray<{ at: number; length: number; anchor: 'pool' | 'lamp'; peak: number }>;
+  /** A thread of light from her to him. It draws out, frays as her light fails, and snaps. */
+  fate: { from: number; draw: number; to: number; frayFrom: number; snapAt: number; snapLength: number; cut: number; peak: number };
+  /** Lines rushing in towards Mehdi as he calls to her, and out from the door as it opens. */
+  speed: ReadonlyArray<{ id: string; mode: 'in' | 'out'; from: number; to: number; peak: number; anchor: 'mehdi' | 'door' }>;
+  /** The edges of the screen beat, twice a beat, as her light goes. */
+  heartbeat: { from: number; to: number; period: number; peak: number };
+  /** Black bars that close in over the Keeper's part and open as the lights come. `size` is each bar's share of the height. */
+  letterbox: { in: readonly [number, number]; out: readonly [number, number]; size: number };
+  /** One short tremor as the door opens, as a share of the screen's height. */
+  shake: { at: number; length: number; amount: number };
+  /** A hand of light reaching towards her as he calls to her; it stops short, and lets go as her light goes out. */
+  hand: { from: number; to: number; reach: readonly [number, number]; letGo: readonly [number, number] };
+  /** Petals thrown out in one burst: from her name as she appears, from the hand as it lets go. */
+  bursts: ReadonlyArray<{ id: string; at: number; length: number; count: number; anchor: 'name' | 'hand'; spread: 'sides' | 'up' }>;
+  /** The seven lights (86 to 111 s): pillars, key fragments, the living thread and the six lights giving theirs to the first. */
+  seven: SevenConfig;
+  /** The first light's tail while it travels to the lamp, and the burst of rays as it arrives. */
+  finale: { trail: { count: number; gap: number }; burst: { at: number; length: number } };
+}
+
+/** The seven lights as seven pieces of one key. Every number here can be tuned without touching the code. */
+export interface SevenConfig {
+  /** A pillar of light rises from each light as it appears: `height` is a share of the screen's height. */
+  pillar: { length: number; height: number };
+  /** A key fragment hovers over each light: a crystal that turns on its axis and bobs. Sizes are shares of the height. */
+  shard: { size: number; lift: number; spin: number; bob: number };
+  /** One tint per light for its fragment (the lights themselves keep their approved colours). The first is the lamp's. */
+  tints: readonly string[];
+  /** The thread swings in arcs between the lights, anchored at each one; `swing` is a share of the height. */
+  ribbon: { swing: number; speed: number };
+  /** Pulses of light run along the thread from the first light. */
+  packets: { count: number; period: number };
+  /** The six cold lights give their light to the first: sparks run along the thread into it, and it flares. */
+  absorb: { from: number; to: number; sparks: number; travel: number; gap: number };
+}
+
 export interface Script {
   /** Which opening this is. Shown on screen as `data-version`, so a review knows what it is watching. */
   version: 'classic' | 'nour';
@@ -220,6 +300,13 @@ export interface Script {
   /** Present only in the revised opening. */
   nour?: NourBeat;
   handover?: Handover;
+  /**
+   * The opening's own sound, from the cinematic-only list (cinematicSounds.ts), approved by the owner on 20 December 2026.
+   * Only the revised opening has any; the classic one is silent but for the rain.
+   */
+  beds?: readonly Bed[];
+  /** Present only in the revised opening; the classic one has none. */
+  effects?: EffectsConfig;
 }
 
 const lightTimes = [86, 87.5, 89, 90.5, 92, 93.5, 95] as const;
@@ -603,6 +690,46 @@ export const SCRIPT_NOUR: Script = {
 
   lights: SCRIPT.lights.map((l, i) => (i === 0 ? { ...l, flickers: [{ at: 112, length: 0.35, depth: 0.3 }] } : l)),
 
+  effects: {
+    breathe: { from: 4, to: 27, period: 6, amount: 0.02 },
+    drift: { from: 4, to: 52, fadeIn: 3, fadeOut: 6 },
+    doorFlash: { at: 55, length: 1.2, peak: 0.07 },
+    ripple: { length: 3.2, delays: [0, 0.8], after: 0.3 },
+    thread: { from: 87.5, to: 110.5, extend: 1.5, fadeIn: 1.5, fadeOut: 4.5, peak: 0.28 },
+    tap: { from: 86.8, to: 112 },
+    anime: {
+      petals: { from: 3, to: 52, count: 22, fadeIn: 4, fadeOut: 4, fall: { from: 27, speed: 1.6 } },
+      rays: { from: 4, to: 52, fadeIn: 4, fadeOut: 5, peak: 0.17 },
+      sparkles: { from: 5, to: 50, count: 14 },
+      streaks: [
+        { at: 4.6, length: 2.6, anchor: 'pool', peak: 0.5 },
+        { at: 118.2, length: 1.9, anchor: 'lamp', peak: 0.5 },
+      ],
+      fate: { from: 14, draw: 6, to: 52.6, frayFrom: 45, snapAt: 50.6, snapLength: 1.5, cut: 0.5, peak: 0.6 },
+      speed: [
+        { id: 'call', mode: 'in', from: 47, to: 50.2, peak: 0.38, anchor: 'mehdi' },
+        { id: 'door', mode: 'out', from: 55, to: 56.8, peak: 0.5, anchor: 'door' },
+      ],
+      heartbeat: { from: 48.5, to: 52, period: 0.9, peak: 0.22 },
+      letterbox: { in: [59.5, 61.5], out: [85.5, 87.5], size: 0.085 },
+      shake: { at: 55, length: 0.9, amount: 0.004 },
+      seven: {
+        pillar: { length: 1.8, height: 0.34 },
+        shard: { size: 0.036, lift: 0.085, spin: 0.55, bob: 0.008 },
+        tints: ['#ffcf8a', '#8fd6ff', '#a9b6ff', '#82e6d2', '#c9a8ff', '#9fd0f2', '#b9c9ff'],
+        ribbon: { swing: 0.03, speed: 0.33 },
+        packets: { count: 3, period: 3.4 },
+        absorb: { from: 106, to: 111.5, sparks: 5, travel: 1.1, gap: 0.2 },
+      },
+      hand: { from: 46.6, to: 52.6, reach: [47, 50], letGo: [50.6, 52.4] },
+      bursts: [
+        { id: 'name', at: 4.6, length: 3.8, count: 26, anchor: 'name', spread: 'sides' },
+        { id: 'let-go', at: 50.7, length: 2.6, count: 16, anchor: 'hand', spread: 'up' },
+      ],
+      finale: { trail: { count: 6, gap: 0.045 }, burst: { at: 118.5, length: 1.8 } },
+    },
+  },
+
   handover: {
     travel: [113.5, 118.5],
     swell: 2.4,
@@ -610,9 +737,18 @@ export const SCRIPT_NOUR: Script = {
     lampFade: [119.5, 121],
   },
 
-  // Cues are the classic ones. The rain starts where it did and does not stop: it carries through the prompt until the
-  // game's own rain takes over, so there is no silence between the opening and the village.
-  cues: SCRIPT.cues.map((c) => (c.id === 'cue.rain' ? { ...c, until: Number.POSITIVE_INFINITY } : c)),
+  // Cues are the classic ones, except the rain. It is the game's own rain (the village has the same), and it does not stop:
+  // it comes in under the wind from 1:53.5, fully by 1:59 (the owner's approved mix of 20 December), and carries through
+  // the prompt until the village's own rain takes over, so there is no silence between the opening and the village.
+  cues: SCRIPT.cues.map((c) => (c.id === 'cue.rain' ? { ...c, at: 113.5, until: Number.POSITIVE_INFINITY, fade: 5.5 } : c)),
+
+  // The rest of the sound is the approved mix, in three parts cut where it is silent (see cinematicSounds.ts). Between them
+  // there is true silence: 52.3 to 55.3 s, after Nour's light goes out, and 106 to 109.5 s, before the faint wind.
+  beds: [
+    { id: 'bed.a', sound: 'opening.a', at: 0 },
+    { id: 'bed.b', sound: 'opening.b', at: 55.3 },
+    { id: 'bed.c', sound: 'opening.c', at: 109.5 },
+  ],
 };
 
 export type ScriptVersion = Script['version'];

@@ -133,7 +133,7 @@ const sounding = (page: Page) => page.evaluate(() => window.__audio?.stats() ?? 
 test.describe('sound', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
-  test('is silent through the opening, and the page has no unapproved sound to play', async ({ page }) => {
+  test('the game\'s own engine plays nothing through the opening (its sound is the cinematic-only beds, see cinematic-beds.spec.ts)', async ({ page }) => {
     const problems = watch(page);
     await page.goto('/?cinematic&from=60&audiodebug');
     await page.mouse.click(5, 300);
@@ -154,7 +154,8 @@ test.describe('sound', () => {
     await page.mouse.click(5, 300);
     await expect.poll(async () => (await sounding(page))?.state).toBe('running');
     await expect.poll(async () => (await sounding(page))?.playing, { timeout: 20_000 }).toContain('amb.rain');
-    expect(await time(page)).toBeGreaterThanOrEqual(115);
+    // The revised opening's rain cue is at 113.5 s (the approved mix); the classic one's is at 115 s.
+    expect(await time(page)).toBeGreaterThanOrEqual(113.5);
     expect((await sounding(page))!.playing.filter((id) => id !== 'amb.rain')).toEqual([]);
     expect((await sounding(page))!.paused).toBe(false);
     // It is really in the output, not just scheduled: measure the signal that reaches the speakers.

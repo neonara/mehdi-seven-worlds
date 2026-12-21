@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
+import { activeWorld } from '../core/activeWorld';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
 import { takeFind } from '../levels/level01/finds';
@@ -57,7 +58,16 @@ export function useDesktopInput() {
       syncShift(e.shiftKey);
       if (e.code === 'KeyE') input.use = true;
       // Actions happen once per press, never by holding a key down while walking.
-      if (press) {
+      // Worlds other than the first have no story actions yet: moving, jumping, dodging, the map and pause only.
+      if (press && activeWorld() !== 1) {
+        if (e.code === 'KeyV') return void (input.dodge = true);
+        if (isMapKey(e)) return useMap.getState().toggle();
+        if (e.code === 'Space') {
+          e.preventDefault();
+          input.jump = true;
+          return;
+        }
+      } else if (press) {
         const game = useGame.getState();
         if (e.code === 'KeyE') return void (takePipe() || takeFind() || game.act());
         if (e.code === 'KeyF') return game.torch();
@@ -89,6 +99,11 @@ export function useDesktopInput() {
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
+      // Nothing to swing or fire outside World 1 yet: a click only takes the mouse.
+      if (activeWorld() !== 1) {
+        if (!document.pointerLockElement) requestPointerLock();
+        return;
+      }
       // A held left button is the trigger of a firearm; the pipe takes the same press as a swing.
       if (e.button === 0 && document.pointerLockElement) input.fire = input.pulled = true;
       // Left swings, right swings hard.

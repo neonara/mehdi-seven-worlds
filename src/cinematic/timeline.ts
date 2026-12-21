@@ -3,6 +3,7 @@
  * frame, nothing is drawn, no clock is read and no three.js or React is involved. Seeking to any time and playing
  * up to it therefore agree, and a review capture can freeze any moment.
  */
+import { animeAt, NO_ANIME, type AnimeState } from './anime';
 import {
   IMAGES,
   VILLAGE_LAMP,
@@ -113,6 +114,43 @@ export interface HandoverState {
   veil: number;
 }
 
+/** One ring spreading from a light. */
+export interface RippleState {
+  id: string;
+  /** The light it spreads from: a fraction of the screen's width. */
+  x: number;
+  color: string;
+  /** 0 as it starts, 1 as it has gone. */
+  progress: number;
+}
+
+/** The revised opening's silent effects. In the classic opening, or with reduced motion, there is nothing here. */
+export interface EffectsState {
+  /** The pool's size as a multiple of its resting size: 1 to 1 + amount. */
+  breathe: number;
+  /** 0 to 1: how far the pool and her portrait may lean towards the pointer. */
+  drift: number;
+  /** 0 to the script's peak: the cold wash as the door opens. */
+  doorFlash: number;
+  /** The line that joins the lights: from `from` to `to` (fractions of the width). Null when it is not there. */
+  thread: { from: number; to: number; opacity: number } | null;
+  ripples: RippleState[];
+  /** True while the lights can be tapped. */
+  tappable: boolean;
+  /** The anime-style layer: petals, light shafts, stars, the thread of fate, speed lines, letterbox bars, the finale. */
+  anime: AnimeState;
+}
+
+export const NO_EFFECTS: EffectsState = {
+  breathe: 1,
+  drift: 0,
+  doorFlash: 0,
+  thread: null,
+  ripples: [],
+  tappable: false,
+  anime: NO_ANIME,
+};
+
 export interface FrameState {
   time: number;
   ended: boolean;
@@ -125,6 +163,7 @@ export interface FrameState {
   /** 0 closed, 1 fully open: the line of light like a door. */
   doorLine: number;
   lights: LightState[];
+  effects: EffectsState;
   cards: CardState[];
   captions: CaptionState[];
   /** True while the script holds a deliberate silence. */
@@ -143,7 +182,7 @@ export interface FrameOptions {
 /** The cold end of the pool's colour; its warm end is the village lamp. */
 export const POOL_COLD = '#8aa0c8';
 
-function mixHex(a: string, b: string, t: number): string {
+export function mixHex(a: string, b: string, t: number): string {
   const part = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
   const channel = (i: number) => Math.round(lerp(part(a, i), part(b, i), clamp01(t)));
   return `#${[0, 1, 2].map((i) => channel(i).toString(16).padStart(2, '0')).join('')}`;
@@ -168,6 +207,52 @@ function nourAt(beat: NourBeat, t: number, poolLevel: number, warmth: number): N
     glow: poolLevel,
     color: mixHex(POOL_COLD, VILLAGE_LAMP, warmth),
   };
+}
+
+function effectsAt(
+  script: Script,
+  t: number,
+  lights: readonly LightState[],
+  reducedMotion: boolean,
+  pool: { level: number; warmth: number },
+  travel: number,
+): EffectsState {
+  const e = script.effects;
+  if (!e || reducedMotion) return NO_EFFECTS;
+
+  const breathing = windowed(t, e.breathe.from, e.breathe.to, 3, 4);
+  const breathe = 1 + e.breathe.amount * breathing * (0.5 - 0.5 * Math.cos((2 * Math.PI * (t - e.breathe.from)) / e.breathe.period));
+
+  const drift = windowed(t, e.drift.from, e.drift.to, e.drift.fadeIn, e.drift.fadeOut);
+
+  const f = e.doorFlash;
+  const doorFlash = t < f.at || t > f.at + f.length ? 0 : f.peak * Math.sin((Math.PI * (t - f.at)) / f.length) ** 2;
+
+  const ripples: RippleState[] = [];
+  script.lights.forEach((l, i) => {
+    e.ripple.delays.forEach((delay, k) => {
+      const progress = (t - l.appears - e.ripple.after - delay) / e.ripple.length;
+      if (progress > 0 && progress < 1) ripples.push({ id: `${l.id}.ring${k}`, x: lights[i].x, color: l.color, progress });
+    });
+  });
+
+  // The line grows from the first light to each next light as it rises, and is gone before the first one leaves.
+  const th = e.thread;
+  const opacity = th.peak * windowed(t, th.from, th.to, th.fadeIn, th.fadeOut);
+  let reach = script.lights[0].x;
+  for (let i = 1; i < script.lights.length; i++) {
+    reach += (script.lights[i].x - script.lights[i - 1].x) * smooth((t - script.lights[i].appears) / th.extend);
+  }
+  const thread = opacity > 0 ? { from: script.lights[0].x, to: reach, opacity } : null;
+
+  const anime = animeAt(e.anime, t, {
+    poolLevel: pool.level,
+    poolWarmth: pool.warmth,
+    travel,
+    lights: lights.map((l, i) => ({ x: l.x, opacity: l.opacity, peak: script.lights[i].peak, appears: script.lights[i].appears })),
+    thread,
+  });
+  return { breathe, drift, doorFlash, thread, ripples, tappable: t >= e.tap.from && t < e.tap.to, anime };
 }
 
 export function frameAt(script: Script, time: number, options: FrameOptions = {}): FrameState {
@@ -272,6 +357,7 @@ export function frameAt(script: Script, time: number, options: FrameOptions = {}
     edge: sample(script.edge, t) * veil,
     doorLine: door,
     lights,
+    effects: effectsAt(script, t, lights, reducedMotion, { level: poolLevel, warmth }, travel),
     cards,
     captions: shown,
     silence: script.cues.some((c) => c.kind === 'silence' && t >= c.at && t < (c.until ?? c.at)),

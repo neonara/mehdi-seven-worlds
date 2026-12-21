@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useApp } from '../core/appStore';
 import type { QualitySetting } from '../core/quality';
 import { useQuality } from '../core/qualityStore';
-import { completedWorlds, isUnlocked, WORLDS } from '../core/worlds';
+import { completedWorlds, worldLabel, worldOf, WORLDS, type World } from '../core/worlds';
+import { campaignScore, fragments, worldBest } from '../core/campaign';
 import { clockText } from '../core/missionClock';
 import { bugsKilled } from '../core/combat/score';
 import { bestScore, useScore } from '../levels/level01/score';
@@ -70,43 +71,70 @@ export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue, onWatchO
   );
 }
 
-export function WorldsScreen({ onPlay }: { onPlay: () => void }) {
+/** World select. `onPlay` is called with the number of a playable world; a world still being built says so instead. */
+export function WorldsScreen({ onPlay }: { onPlay: (world: number) => void }) {
   const done = completedWorlds();
+  const [building, setBuilding] = useState<World | null>(null);
+  if (building) {
+    return (
+      <section className="screen solid">
+        <h2>World {building.number}</h2>
+        <h1>{building.name}</h1>
+        <p>This world is still being built.</p>
+        {/* Stage 2: the layout can be walked for review. Nothing in it is final, and it saves nothing. */}
+        {building.number === 2 && <button onClick={() => onPlay(2)}>Walk the greybox (Stage 2)</button>}
+        <button onClick={() => setBuilding(null)}>Back</button>
+      </section>
+    );
+  }
+  const held = fragments(done);
+  const total = campaignScore();
   return (
     <section className="screen solid">
       <h2>The Seven Worlds</h2>
       <ol className="worlds">
-        {WORLDS.map((w) => (
-          <li key={w.number}>
-            <button disabled={!w.name} onClick={onPlay}>
-              <b>World {w.number}</b>
-              <span>{w.name ?? (isUnlocked(w.number, done) ? 'Unlocked' : 'Locked')}</span>
-              {done.includes(w.number) && <small>Completed</small>}
-              {!w.name && isUnlocked(w.number, done) && <small>Not built yet</small>}
-            </button>
-          </li>
-        ))}
+        {WORLDS.map((w) => {
+          const label = worldLabel(w, done);
+          const best = label.open ? worldBest(w.number) : 0;
+          return (
+            <li key={w.number}>
+              <button
+                disabled={!label.open}
+                onClick={() => (w.status === 'playable' ? onPlay(w.number) : setBuilding(w))}
+              >
+                <b>World {w.number}</b>
+                <span>{label.name}</span>
+                {done.includes(w.number) && <small>Completed</small>}
+                {label.note && <small>{label.note}</small>}
+                {best > 0 && <small>Best {best}</small>}
+              </button>
+            </li>
+          );
+        })}
       </ol>
+      <p className="campaign">
+        Key fragments {held} / 7{total > 0 && <> · Campaign score {total}</>}
+      </p>
       <button onClick={() => useApp.getState().setPhase('title')}>Back</button>
     </section>
   );
 }
 
-export function LoadingScreen() {
+export function LoadingScreen({ world = 1 }: { world?: number }) {
   const progress = useApp((s) => s.progress);
   return (
     <section className="screen solid" aria-live="polite">
-      <p>Loading the village…</p>
+      <p>{world === 1 ? 'Loading the village…' : 'Loading the harbour…'}</p>
       <progress value={progress} max={1} />
     </section>
   );
 }
 
-export function ReadyScreen({ isTouch, onStart }: { isTouch: boolean; onStart: () => void }) {
+export function ReadyScreen({ isTouch, onStart, world = 1 }: { isTouch: boolean; onStart: () => void; world?: number }) {
   return (
     <section className="screen">
-      <h2>Forgotten Village</h2>
-      <Controls isTouch={isTouch} />
+      <h2>{worldOf(world)?.name ?? 'Forgotten Village'}</h2>
+      <Controls isTouch={isTouch} basic={world !== 1} />
       <button onClick={onStart}>{isTouch ? 'Tap to begin' : 'Click to enter'}</button>
     </section>
   );
@@ -114,6 +142,8 @@ export function ReadyScreen({ isTouch, onStart }: { isTouch: boolean; onStart: (
 
 interface PauseProps {
   isTouch: boolean;
+  /** The world being played: only World 1 has the full set of controls yet. */
+  world?: number;
   onResume: () => void;
   /** Closes the menu and opens the map. Offered on a keyboard; a touch screen has its own Map button. */
   onMap: () => void;
@@ -121,7 +151,7 @@ interface PauseProps {
   onMenu: () => void;
 }
 
-export function PauseMenu({ isTouch, onResume, onMap, onRestart, onMenu }: PauseProps) {
+export function PauseMenu({ isTouch, world = 1, onResume, onMap, onRestart, onMenu }: PauseProps) {
   return (
     <section className="screen">
       <h2>Paused</h2>
@@ -132,7 +162,7 @@ export function PauseMenu({ isTouch, onResume, onMap, onRestart, onMenu }: Pause
         <ConfirmButton label="Restart level" confirm="Lose progress?" onConfirm={onRestart} />
         <button onClick={onMenu}>Main menu</button>
       </div>
-      <Controls isTouch={isTouch} />
+      <Controls isTouch={isTouch} basic={world !== 1} />
       <SoundSettings />
       <Graphics />
     </section>
@@ -189,7 +219,22 @@ export function ErrorScreen() {
   );
 }
 
-function Controls({ isTouch }: { isTouch: boolean }) {
+/** `basic`: only moving and looking, for a world whose actions are not built yet (World 2, Stage 2). */
+function Controls({ isTouch, basic = false }: { isTouch: boolean; basic?: boolean }) {
+  if (basic) {
+    return isTouch ? (
+      <p>
+        Left thumb to move · drag on the right to look
+        <br />
+        Run to sprint · Jump to hop · Crouch to stay low · Dodge to get clear · Map
+      </p>
+    ) : (
+      <p>
+        WASD / ZQSD or arrows to move · mouse to look · Shift to run · Space to jump
+        <br />C to crouch · V to dodge · M map · Esc pause
+      </p>
+    );
+  }
   return isTouch ? (
     <p>
       Left thumb to move · drag on the right to look

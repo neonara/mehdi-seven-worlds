@@ -113,13 +113,18 @@ describe('the two versions', () => {
 });
 
 describe("Nour's picture", () => {
-  it('is the one original portrait, the same file as the village photograph, at its own size', () => {
-    expect(NOUR_IMAGE.source).toBe('game_media/references/nour/supplied-15.png');
-    expect(NOUR_IMAGE.url).toBe(PHOTOGRAPH.url);
-    expect(NOUR_IMAGE.width).toBe(PHOTOGRAPH.width);
-    expect(NOUR_IMAGE.height).toBe(PHOTOGRAPH.height);
-    expect(webpSize(`public/${NOUR_IMAGE.url}`)).toEqual({ width: 505, height: 550 });
-    // No second copy of her picture was added to the cinematic's folder.
+  it('is the portrait panel of her character sheet, at its own size, and a separate file from the village photograph', () => {
+    expect(NOUR_IMAGE.source).toBe('game_media/references/nour/character-sheet-01-portrait.png');
+    expect(NOUR_IMAGE.url).toBe('assets/cinematic/nour-portrait.webp');
+    expect(NOUR_IMAGE.width).toBe(662);
+    expect(NOUR_IMAGE.height).toBe(770);
+    expect(webpSize(`public/${NOUR_IMAGE.url}`)).toEqual({ width: 662, height: 770 });
+    // The village's framed photograph is a different file and is unchanged.
+    expect(NOUR_IMAGE.url).not.toBe(PHOTOGRAPH.url);
+    expect(PHOTOGRAPH.url).toBe('assets/props/nour-photograph.webp');
+    expect([PHOTOGRAPH.width, PHOTOGRAPH.height]).toEqual([505, 550]);
+    expect(webpSize(`public/${PHOTOGRAPH.url}`)).toEqual({ width: 505, height: 550 });
+    // The four Mehdi stills do not include her.
     expect(Object.values(IMAGES).some((i) => /nour/i.test(i.url + i.source))).toBe(false);
   });
 
@@ -131,18 +136,19 @@ describe("Nour's picture", () => {
     for (const v of VIEWPORTS) {
       const l = nourLayout(v);
       expect(l.scale, JSON.stringify(v)).toBeLessThanOrEqual(1);
-      expect(l.width / l.height).toBeCloseTo(505 / 550, 6);
+      expect(l.width / l.height).toBeCloseTo(662 / 770, 6);
       expect(l.height).toBeLessThanOrEqual(v.height * NOUR_MAX_HEIGHT + 1e-9);
       expect(l.width).toBeLessThanOrEqual(v.width * NOUR_MAX_WIDTH + 1e-9);
-      expect(l.width).toBeLessThanOrEqual(505);
-      expect(l.height).toBeLessThanOrEqual(550);
+      expect(l.width).toBeLessThanOrEqual(662);
+      expect(l.height).toBeLessThanOrEqual(770);
     }
     expect(NOUR_MAX_HEIGHT).toBe(0.62);
   });
 
   it('reaches its own size on a big screen and is not enlarged there', () => {
     expect(nourLayout({ width: 2560, height: 1440 }).scale).toBe(1);
-    expect(nourLayout({ width: 1920, height: 1080 }).scale).toBe(1);
+    // At 1080p the 62% height limit (670 px) is below her 770 px, so she is drawn smaller, not larger.
+    expect(nourLayout({ width: 1920, height: 1080 }).scale).toBeCloseTo((1080 * 0.62) / 770, 6);
   });
 
   it('stands centred in the pool, on its side of the screen, clear of Mehdi\'s strip and inside the screen', () => {

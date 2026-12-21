@@ -185,3 +185,98 @@ export const cardPlace = (card: Pick<Card, 'place'>): Place => card.place ?? 'ce
 
 /** A one-word card is set large, like a name; a sentence is set smaller. */
 export const isName = (text: string) => text.length <= 8;
+
+// ---- The anime layer's geometry --------------------------------------------------------------------------------
+
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+/**
+ * The thread of fate as a cubic curve in pixels: it leaves the right edge of her portrait, swings low across the dark between
+ * them, and rises to go in behind Mehdi (it is drawn under the pictures, so it ends where he begins). `sway` is -1 to 1.
+ */
+export function fateCurve(v: Viewport, sway: number): [Pt, Pt, Pt, Pt] {
+  const layout = nourLayout(v);
+  const at = nourPlacement(v, layout);
+  // Out of the right edge of her portrait, low down: clear of the line of text under it.
+  const start = { x: at.left + layout.width - 2, y: at.top + layout.height * 0.84 };
+  const end = { x: v.width * 0.66, y: v.height * 0.7 };
+  const wave = v.height * 0.03 * sway;
+  return [
+    start,
+    { x: start.x + v.width * 0.07, y: start.y + v.height * 0.2 + wave },
+    { x: end.x - v.width * 0.1, y: end.y + v.height * 0.2 - wave },
+    end,
+  ];
+}
+
+/** The point of a cubic curve at `u`, 0 to 1. */
+export function bezierAt([p0, p1, p2, p3]: readonly [Pt, Pt, Pt, Pt], u: number): Pt {
+  const m = 1 - u;
+  const a = m * m * m;
+  const b = 3 * m * m * u;
+  const c = 3 * m * u * u;
+  const d = u * u * u;
+  return { x: a * p0.x + b * p1.x + c * p2.x + d * p3.x, y: a * p0.y + b * p1.y + c * p2.y + d * p3.y };
+}
+
+/** Where Mehdi's side of the screen centres, for lines that rush in towards him. */
+export const mehdiPoint = (v: Viewport): Pt => ({ x: v.width * 0.725, y: v.height * 0.42 });
+
+// ---- The hand of light -----------------------------------------------------------------------------------------
+
+/** The hand's own drawing space: it is 110 wide and 340 tall, fingers up, and turns about its wrist at (65, 300). */
+export const HAND = { width: 110, height: 340, pivot: { x: 65, y: 300 }, tip: { x: 63, y: 0 } } as const;
+
+export interface HandPose {
+  /** Where the wrist (the pivot) is on the screen, in pixels. */
+  wrist: Pt;
+  /** Degrees, clockwise. */
+  rot: number;
+  /** Screen pixels per unit of the hand's own space. */
+  scale: number;
+}
+
+/**
+ * Where the hand is: it comes up from the bottom edge in the dark between the two pictures, leaning towards her, and stops
+ * short of her portrait. `reach` is 0 (below the screen) to 1; `letGo` turns the fingers down and lets the hand sink.
+ */
+export function handPose(v: Viewport, reach: number, letGo: number, tremble: number): HandPose {
+  const scale = (v.height * 0.55) / HAND.pivot.y;
+  const from = { x: v.width * 0.9, y: v.height * 1.2 };
+  const to = { x: v.width * 0.6, y: v.height * 1.0 };
+  return {
+    wrist: {
+      x: from.x + (to.x - from.x) * reach,
+      y: from.y + (to.y - from.y) * reach + letGo * v.height * 0.07,
+    },
+    rot: -32 + letGo * 34 + tremble,
+    scale,
+  };
+}
+
+/** Where the tips of the fingers are on the screen. */
+export function handTip(pose: HandPose): Pt {
+  const a = (pose.rot * Math.PI) / 180;
+  const dx = (HAND.tip.x - HAND.pivot.x) * pose.scale;
+  const dy = (HAND.tip.y - HAND.pivot.y) * pose.scale;
+  return { x: pose.wrist.x + dx * Math.cos(a) - dy * Math.sin(a), y: pose.wrist.y + dx * Math.sin(a) + dy * Math.cos(a) };
+}
+
+// ---- The seven lights' living thread ---------------------------------------------------------------------------
+
+/**
+ * How far above or below the row of lights the thread is at `x` (a share of the screen's width), as a share of its height.
+ * It leaves each light and arrives at the next exactly on the row, and swings between them in one arc, the arcs alternating
+ * above and below, so the thread always passes through every light.
+ */
+export function ribbonOffset(lightXs: readonly number[], x: number, time: number, swing: number, speed: number): number {
+  for (let i = 0; i < lightXs.length - 1; i++) {
+    const a = lightXs[i];
+    const b = lightXs[i + 1];
+    if (x >= a && x <= b) return swing * Math.sin((Math.PI * (x - a)) / (b - a)) * Math.sin(2 * Math.PI * speed * time + i * 1.7);
+  }
+  return 0;
+}

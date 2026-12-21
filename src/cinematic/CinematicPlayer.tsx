@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { SoundSettings } from '../ui/SoundSettings';
 import { useIsTouch, useMediaQuery } from '../ui/useMediaQuery';
 import './cinematic.css';
+import { AnimeBehind, AnimeOver, AnimeTrail, Letterbox, Ribbon, SevenFx } from './AnimeFx';
 import { PICTURES, VILLAGE_LAMP, scriptFor, type PictureId, type Script } from './script';
 import { openCinematicAudio, type CinematicAudio } from './soundEngine';
 import { useCinematic } from './store';
@@ -28,6 +29,7 @@ import {
   cardPlace,
   hexToRgba,
   isName,
+  LIGHT_Y,
   lampScreen,
   lightPoint,
   nourLayout,
@@ -145,6 +147,34 @@ function NourPortrait({ nour, viewport }: { nour: NonNullable<FrameState['nour']
 
 // ---- One frame ----------------------------------------------------------------------------------------------
 
+/**
+ * A light the viewer can tap or click. It answers with a ring, once per touch, and makes no sound. It is not a button:
+ * it is left out of the keyboard and the reading order, so Space (which skips) and Tab are never taken from the opening.
+ */
+function TapLight({ x, size, color }: { x: number; size: number; color: string }) {
+  const [taps, setTaps] = useState(0);
+  return (
+    <div
+      className="cin-tap"
+      aria-hidden="true"
+      data-taps={taps}
+      style={{ left: `${x * 100}%`, top: `${LIGHT_Y * 100}%` }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        setTaps((n) => n + 1);
+      }}
+    >
+      {taps > 0 && (
+        <span
+          key={taps}
+          className="cin-pulse"
+          style={{ width: size, height: size, borderColor: hexToRgba(color, 0.7) }}
+        />
+      )}
+    </div>
+  );
+}
+
 const POOL = (color: string) =>
   `radial-gradient(closest-side, ${hexToRgba(color, 0.95)}, ${hexToRgba(color, 0.5)} 40%, ${hexToRgba(color, 0.16)} 72%, ${hexToRgba(color, 0)})`;
 
@@ -162,6 +192,7 @@ function Stage({
 }) {
   const pool = poolBox(viewport);
   const lightSize = Math.min(20, Math.max(10, viewport.height * 0.022));
+  const fx = frame.effects;
   const warm = frame.pool.level * frame.pool.warmth;
   const cold = frame.pool.level * (1 - frame.pool.warmth);
   const poolStyle = (opacity: number, color: string) => ({
@@ -171,6 +202,7 @@ function Stage({
     height: pool.radius * 2,
     opacity,
     background: POOL(color),
+    ...(fx.breathe !== 1 ? { transform: `scale(${fx.breathe})` } : null),
   });
 
   return (
@@ -178,6 +210,8 @@ function Stage({
       {/* The empty pool of light beside Mehdi. It is warm, and goes cold as it fails. */}
       <div className="cin-layer cin-pool" style={poolStyle(warm, VILLAGE_LAMP)} />
       <div className="cin-layer cin-pool" style={poolStyle(cold, POOL_COLD)} />
+
+      <AnimeBehind anime={fx.anime} viewport={viewport} warmth={frame.pool.warmth} />
 
       {frame.nour && loads.get('nour') === 'ready' && <NourPortrait nour={frame.nour} viewport={viewport} />}
 
@@ -208,6 +242,44 @@ function Stage({
 
       <div className="cin-layer cin-vignette" style={{ opacity: frame.edge }} />
 
+      {fx.doorFlash > 0 && <div className="cin-layer cin-flash" style={{ opacity: fx.doorFlash }} />}
+
+      {fx.thread &&
+        (script.effects ? (
+          <Ribbon
+            thread={fx.thread}
+            viewport={viewport}
+            time={frame.time}
+            lightXs={script.lights.map((l) => l.x)}
+            config={script.effects.anime.seven.ribbon}
+          />
+        ) : (
+          <div
+            className="cin-layer cin-thread"
+            style={{
+              left: `${fx.thread.from * 100}%`,
+              width: `${(fx.thread.to - fx.thread.from) * 100}%`,
+              top: `${LIGHT_Y * 100}%`,
+              opacity: fx.thread.opacity,
+            }}
+          />
+        ))}
+
+      {fx.ripples.map((r) => (
+        <div
+          key={r.id}
+          className="cin-layer cin-ring"
+          style={{
+            left: `${r.x * 100}%`,
+            top: `${LIGHT_Y * 100}%`,
+            width: lightSize * (1 + r.progress * 9),
+            height: lightSize * (1 + r.progress * 9),
+            opacity: 0.5 * (1 - r.progress) ** 2,
+            borderColor: r.color,
+          }}
+        />
+      ))}
+
       {frame.doorLine > 0 && (
         <div
           className="cin-layer cin-door"
@@ -217,6 +289,8 @@ function Stage({
           }}
         />
       )}
+
+      <AnimeTrail anime={fx.anime} lamp={lamp} lightX={frame.lights[0].x} lightSize={lightSize} />
 
       {frame.lights.map((l, i) => {
         if (l.opacity <= 0) return null;
@@ -239,6 +313,27 @@ function Stage({
           />
         );
       })}
+
+      {fx.tappable &&
+        frame.lights.map((l) =>
+          l.opacity > 0.3 && frame.handover.travel === 0 ? (
+            <TapLight key={l.id} x={l.x} size={lightSize} color={l.color} />
+          ) : null,
+        )}
+
+      {script.effects && (
+        <SevenFx
+          anime={fx.anime}
+          viewport={viewport}
+          time={frame.time}
+          lightXs={script.lights.map((l) => l.x)}
+          config={script.effects.anime.seven}
+        />
+      )}
+
+      <AnimeOver anime={fx.anime} viewport={viewport} lamp={lamp} lightX={frame.lights[0].x} lightSize={lightSize} />
+
+      <Letterbox closed={fx.anime.letterbox} size={script.effects?.anime.letterbox.size ?? 0} />
 
       {frame.cards.map((c) => {
         const place = cardPlace(script.cards.find((x) => x.id === c.id)!);
@@ -334,6 +429,14 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: Handoff }
     document.addEventListener('visibilitychange', f);
     return () => document.removeEventListener('visibilitychange', f);
   }, [portrait]);
+
+  // The pool and her portrait lean a little towards the pointer. It is a CSS variable, not React state: nothing renders.
+  const lean = (e: React.PointerEvent) => {
+    const r = root.current?.getBoundingClientRect();
+    if (!r || r.width === 0 || r.height === 0) return;
+    root.current!.style.setProperty('--lean-x', (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+    root.current!.style.setProperty('--lean-y', (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+  };
 
   const touchControls = () => {
     setControls(true);
@@ -446,10 +549,17 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: Handoff }
       data-status={status}
       data-time={time.toFixed(2)}
       data-captions={captions ? 'on' : 'off'}
-      onPointerMove={touchControls}
+      onPointerMove={(e) => {
+        touchControls();
+        lean(e);
+      }}
       onPointerDown={touchControls}
       style={{
         background: handing ? veilColor(0) : veilColor(frame.handover.veil),
+        ['--drift' as string]: frame.effects.drift.toFixed(3),
+        ['--shake-x' as string]: `${(frame.effects.anime.shake.x * viewport.height).toFixed(2)}px`,
+        ['--shake-y' as string]: `${(frame.effects.anime.shake.y * viewport.height).toFixed(2)}px`,
+        ['--lean-room' as string]: `${Math.round(Math.min(viewport.width, viewport.height) * 0.02)}px`,
       }}
     >
       <div className="cin-stage">

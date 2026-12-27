@@ -3,6 +3,7 @@ interface Window {
   __harbour?: {
     clock: { played: number };
     state: typeof import('./levels/level02/store').useHarbour;
+    quest: typeof import('./levels/level02/quest/store').useQuest;
     /** Puts the player at (x, z) standing on whatever is under them up to `feet` (the top of a stair, the lamp room). */
     place: (x: number, z: number, yaw: number, feet?: number) => void;
   };

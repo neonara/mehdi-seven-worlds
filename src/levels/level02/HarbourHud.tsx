@@ -1,19 +1,27 @@
 /**
- * World 2's HUD for Stage 2: health, stamina, the tide, a warning in deep water, and the map. No objective yet: the
- * story arrives in Stage 4. DOM only; it reads the harbour's discrete state and polls the clock a few times a second.
+ * World 2's HUD (Step A): health, stamina, the tide, the objective, the use prompt, messages, the bottle card, a warning in
+ * deep water, and the map with the list of objectives. DOM only; it reads the discrete state and polls the clock a few
+ * times a second.
  */
 import { useEffect, useState } from 'react';
 import { useApp } from '../../core/appStore';
 import { COMBAT } from '../../core/combat/config';
-import { tideAt, type TidePhase } from '../../core/tide';
+import { tideAt, untilAbove, untilBelow, type TidePhase } from '../../core/tide';
 import { body } from '../../player/body';
 import { useVitals } from '../../player/vitals';
 import { useMap } from '../../ui/mapStore';
 import { Bar } from '../../ui/Vitals';
-import { AREAS, BOUNDS, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
+import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
 import { harbourClock, useHarbour } from './store';
+import { objectiveLine, objectiveStates, spotOf } from './quest/quest';
+import { useQuest } from './quest/store';
+import { cardOf, FINAL_ONLY, LINES, OBJECTIVES, PINS, STEP_A } from './quest/text';
+import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
+
+/** Held-key and tap, shown the way the player makes it. */
+const useKey = (isTouch: boolean) => (isTouch ? 'Use' : 'E');
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -30,17 +38,22 @@ function useSample(ms = 250) {
 /** A half dial from low (left) to high (right), with the phase and the time until it turns. */
 function TideDial() {
   const { tide } = useSample();
+  // The window to turn the sluice and cross the causeway is open while the water is low. It pulses as that window runs out.
+  const closesIn = untilAbove(TIDE, harbourClock.played, CROSSING.limit);
+  const urgent = closesIn > 0 && closesIn <= CROSSING.warn;
+  const lowIn = tide.phase === 'low' ? 0 : untilBelow(TIDE, harbourClock.played, TIDE.lowLevel + 0.001);
   const angle = Math.PI * (1 - tide.fill);
   const nx = 20 + 15 * Math.cos(angle);
   const ny = 20 - 15 * Math.sin(angle);
   return (
-    <div className="tide" role="meter" aria-label="Tide" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tide.fill * 100)} data-phase={tide.phase}>
+    <div className="tide" role="meter" aria-label="Tide" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(tide.fill * 100)} data-phase={tide.phase} data-urgent={urgent}>
       <svg viewBox="0 0 40 23" aria-hidden="true">
         <path d="M5 20 A15 15 0 0 1 35 20" className="tide-arc" />
         <line x1="20" y1="20" x2={nx} y2={ny} className="tide-needle" />
       </svg>
       <span>
         {PHASE_NAME[tide.phase]} <small>{clock(tide.left)}</small>
+        {lowIn > 0 && <small> · low in {clock(lowIn)}</small>}
       </span>
     </div>
   );
@@ -49,6 +62,9 @@ function TideDial() {
 function HarbourMap() {
   const { tide, x, z, yaw } = useSample();
   const water = tide.level;
+  const q = useQuest((s) => s.q);
+  const stuck = useQuest((s) => s.stuck);
+  const states = objectiveStates(q);
   const pad = 2;
   const W = BOUNDS.maxX - BOUNDS.minX + pad * 2;
   const H = BOUNDS.maxZ - BOUNDS.minZ + pad * 2;
@@ -60,8 +76,9 @@ function HarbourMap() {
         <rect className="map-sea" x={0} y={0} width={W} height={H} />
         {SURFACES.map((s, i) => {
           if (s.kind !== 'ramp' || Math.max(s.from, s.to) <= LEVEL.seabed) return null;
-          // Under water now: drawn as flooded, so the map shows what the tide has taken.
-          const flooded = water - Math.min(s.from, s.to) > 0.3 && water - Math.max(s.from, s.to) > 0.3;
+          // Under water now: drawn as flooded, so the map shows what the tide (and the cannery's own pool) has taken.
+          const here = waterAt(s.x, s.z, harbourClock.played);
+          const flooded = here - Math.min(s.from, s.to) > 0.3 && here - Math.max(s.from, s.to) > 0.3;
           const kind = flooded ? 'flooded' : Math.max(s.from, s.to) >= LEVEL.harbour ? 'land' : 'flat';
           return <rect key={i} className={`map-${kind}`} x={px(s.x - s.width / 2)} y={py(s.z - s.depth / 2)} width={s.width} height={s.depth} />;
         })}
@@ -74,6 +91,11 @@ function HarbourMap() {
             {a.label}
           </text>
         ))}
+        {/* Pins only once the player has been stuck a while: the objective says what, the map does not say where. */}
+        {stuck && q.bottles.includes('b1') && !q.lantern && <Pin x={px(27.2)} y={py(-9)} label={PINS.lantern} />}
+        {stuck && q.lantern && !q.beacon && <Pin x={px(6)} y={py(-32)} label="Quay beacon" />}
+        {stuck && q.beacon && !q.paraffin && <Pin x={px(-25)} y={py(-12.7)} label={PINS.wheel} />}
+        {stuck && q.paraffin && !q.lamp && <Pin x={px(TOWER.x)} y={py(TOWER.z)} label={PINS.lamp} />}
         <g className="map-me" transform={`translate(${px(x)} ${py(z)}) rotate(${(-yaw * 180) / Math.PI}) scale(1.6)`}>
           <path d="M0 -2.4 L1.6 1.6 L0 0.8 L-1.6 1.6 Z" />
         </g>
@@ -84,7 +106,69 @@ function HarbourMap() {
           {PHASE_NAME[tide.phase]}, water {water.toFixed(1)} m
         </span>
       </p>
+      <aside className="map-side" aria-label="Objectives">
+        <h3>OBJECTIVES</h3>
+        <ol className="objectives">
+          {OBJECTIVES.map((o, i) => (
+            <li key={o} className={states[i]}>
+              {states[i] === 'done' ? '✓' : states[i] === 'now' ? '○' : '·'} {o}
+              {states[i] === 'later' && <small> ({FINAL_ONLY})</small>}
+            </li>
+          ))}
+        </ol>
+      </aside>
     </section>
+  );
+}
+
+function Pin({ x, y, label }: { x: number; y: number; label: string }) {
+  return (
+    <g className="map-pin">
+      <circle cx={x} cy={y} r={1.6} />
+      <text className="map-label small" x={x + 2.2} y={y + 0.8}>
+        {label}
+      </text>
+    </g>
+  );
+}
+
+/** What the use key would do here, with the hold bar for the wheel. */
+function UsePrompt({ isTouch }: { isTouch: boolean }) {
+  const target = useQuest((s) => s.target);
+  const hold = useQuest((s) => s.hold);
+  const card = useQuest((s) => s.card);
+  if (!target || card) return null;
+  const spot = spotOf(target);
+  return (
+    <>
+      <p className="prompt">
+        <kbd>{useKey(isTouch)}</kbd> {spot.prompt}
+        {spot.hold > 0 && ' (hold)'}
+      </p>
+      {hold > 0 && (
+        <div className="bell-bar" role="progressbar" aria-label="Turning" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hold * 100)}>
+          <i>
+            <b style={{ width: `${hold * 100}%` }} />
+          </i>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A message from a bottle, read in full. A click, a tap, or Space, Enter or E closes it. */
+function BottleCard({ isTouch }: { isTouch: boolean }) {
+  const card = useQuest((s) => s.card);
+  if (!card) return null;
+  const b = cardOf(card);
+  return (
+    <div className="bottle-card" role="dialog" aria-label="Message in a bottle" onPointerDown={() => useQuest.getState().dismiss()}>
+      <article>
+        <h3>{b.where}</h3>
+        <p>{b.text}</p>
+        <small>{isTouch ? 'Tap to close' : 'Press E, Space or click to close'}</small>
+      </article>
+    </div>
   );
 }
 
@@ -95,6 +179,9 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const exhausted = useVitals((s) => s.v.exhausted);
   const wet = useHarbour((s) => s.wet);
   const mapOpen = useMap((s) => s.open);
+  const objective = useQuest((s) => (s.showObjective || mapOpen ? objectiveLine(s.q) : null));
+  const notice = useQuest((s) => s.notice);
+  const flare = useQuest((s) => s.flare);
   if (!playing) return null;
   return (
     <>
@@ -104,13 +191,16 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
           <Bar name="health" label="Health" value={health} max={COMBAT.maxHealth} state={health <= COMBAT.lowHealth ? 'low' : ''} />
           <Bar name="stamina" label="Stamina" value={stamina} max={COMBAT.maxStamina} state={exhausted ? 'spent' : ''} />
         </div>
-        <p className="stage-tag">World 2 · greybox for review (Stage 2)</p>
+        {objective && <p className="objective">{objective}</p>}
+        <p className="stage-tag">{STEP_A.tag}</p>
       </div>
       <TideDial />
       <div className="crosshair" />
-      {wet === 'deep' && <p className="notice">Get to higher ground</p>}
-      {wet === 'wading' && <p className="notice quiet">Wading</p>}
-      {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · M map · Esc pause</p>}
+      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : null}
+      {flare && <div className="lamp-flare" aria-hidden="true" />}
+      <UsePrompt isTouch={isTouch} />
+      <BottleCard isTouch={isTouch} />
+      {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · E use · M map · Esc pause</p>}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { clockText } from '../core/missionClock';
 import { bugsKilled } from '../core/combat/score';
 import { bestScore, useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
+import { readSave as readHarbourSave } from '../levels/level02/quest/save';
 import { SoundSettings } from './SoundSettings';
 
 /** Asks for a second press before doing something that loses progress. */
@@ -72,7 +73,7 @@ export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue, onWatchO
 }
 
 /** World select. `onPlay` is called with the number of a playable world; a world still being built says so instead. */
-export function WorldsScreen({ onPlay }: { onPlay: (world: number) => void }) {
+export function WorldsScreen({ onPlay }: { onPlay: (world: number, mode?: 'new' | 'continue') => void }) {
   const done = completedWorlds();
   const [building, setBuilding] = useState<World | null>(null);
   if (building) {
@@ -81,8 +82,9 @@ export function WorldsScreen({ onPlay }: { onPlay: (world: number) => void }) {
         <h2>World {building.number}</h2>
         <h1>{building.name}</h1>
         <p>This world is still being built.</p>
-        {/* Stage 2: the layout can be walked for review. Nothing in it is final, and it saves nothing. */}
-        {building.number === 2 && <button onClick={() => onPlay(2)}>Walk the greybox (Stage 2)</button>}
+        {/* Step A: World 2 can be played from the gate to the lamp, with no enemies yet. It records nothing in the campaign. */}
+        {building.number === 2 && readHarbourSave() && <button onClick={() => onPlay(2, 'continue')}>Continue Step A build</button>}
+        {building.number === 2 && <button onClick={() => onPlay(2, 'new')}>Play Step A build</button>}
         <button onClick={() => setBuilding(null)}>Back</button>
       </section>
     );
@@ -226,12 +228,12 @@ function Controls({ isTouch, basic = false }: { isTouch: boolean; basic?: boolea
       <p>
         Left thumb to move · drag on the right to look
         <br />
-        Run to sprint · Jump to hop · Crouch to stay low · Dodge to get clear · Map
+        Use when it shows · Run to sprint · Jump to hop · Crouch to stay low · Dodge to get clear · Map
       </p>
     ) : (
       <p>
         WASD / ZQSD or arrows to move · mouse to look · Shift to run · Space to jump
-        <br />C to crouch · V to dodge · M map · Esc pause
+        <br />C to crouch · V to dodge · E use · M map · Esc pause
       </p>
     );
   }

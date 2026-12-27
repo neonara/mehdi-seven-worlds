@@ -28,6 +28,8 @@ export interface DiscSurface {
   z: number;
   radius: number;
   height: number;
+  /** A wedge with no floor: from this angle (atan2(dx, dz), 0 = +Z) round to this width in radians. */
+  open?: { from: number; width: number };
 }
 
 /**
@@ -57,7 +59,11 @@ const TAU = Math.PI * 2;
 export function heightsAt(s: Surface, x: number, z: number): number[] {
   const dx = x - s.x;
   const dz = z - s.z;
-  if (s.kind === 'disc') return Math.hypot(dx, dz) <= s.radius ? [s.height] : [];
+  if (s.kind === 'disc') {
+    if (Math.hypot(dx, dz) > s.radius) return [];
+    if (s.open && ((((Math.atan2(dx, dz) - s.open.from) % TAU) + TAU) % TAU) < s.open.width) return [];
+    return [s.height];
+  }
   if (s.kind === 'ramp') {
     const cos = Math.cos(s.rotation);
     const sin = Math.sin(s.rotation);

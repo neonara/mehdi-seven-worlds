@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
 import { activeWorld } from '../core/activeWorld';
+import { worldActions } from '../core/worldActions';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
 import { takeFind } from '../levels/level01/finds';
@@ -60,6 +61,8 @@ export function useDesktopInput() {
       // Actions happen once per press, never by holding a key down while walking.
       // Worlds other than the first have no story actions yet: moving, jumping, dodging, the map and pause only.
       if (press && activeWorld() !== 1) {
+        if (e.code === 'KeyE') return void worldActions.use?.();
+        if (e.code === 'Space' || e.code === 'Enter') worldActions.dismiss?.();
         if (e.code === 'KeyV') return void (input.dodge = true);
         if (isMapKey(e)) return useMap.getState().toggle();
         if (e.code === 'Space') {

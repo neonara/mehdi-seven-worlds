@@ -1,25 +1,23 @@
 /**
- * World 2, Stage 2: the harbour as a greybox. Layout, heights, tide and stairs to walk and judge; no threats, items or
- * story, and no sound yet. Lit brighter than the final night will be, so the layout can be reviewed.
+ * World 2: the harbour as a greybox, at night. Layout, heights, tide and stairs; the story's props are in StoryScene. The
+ * dark is set by LIGHTING in harbour.config.ts: dim moon, so the lantern (and later the beacon and the lamp) are the light.
  */
-import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
-import { Color, DoubleSide, FogExp2, type Mesh } from 'three';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import { Color, DoubleSide, FogExp2 } from 'three';
 import type { Quality } from '../../core/quality';
-import { BEACON, BOUNDS, LAMP_POSTS, LEVEL, PYLONS, TOWER, WRECK } from './harbour.config';
+import { BEACON, BOUNDS, LAMP_POSTS, LEVEL, LIGHTING, PYLONS, TOWER, WRECK } from './harbour.config';
 import { groundGeometry, helixGeometry, lampFloorGeometry, towerGeometry, wallGeometry } from './greybox';
+import { HarbourAudio } from './audio/HarbourAudio';
 import { HarbourPlayer } from './HarbourPlayer';
-import { harbourClock } from './store';
-import { levelAt } from './water';
-
-const NIGHT = '#0c131b';
+import { StoryProps, Water } from './StoryScene';
 
 function Atmosphere() {
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     const before = { background: scene.background, fog: scene.fog };
-    scene.background = new Color(NIGHT);
-    scene.fog = new FogExp2(NIGHT, 0.014);
+    scene.background = new Color(LIGHTING.sky);
+    scene.fog = new FogExp2(LIGHTING.sky, LIGHTING.fogDensity);
     return () => {
       scene.background = before.background;
       scene.fog = before.fog;
@@ -27,26 +25,10 @@ function Atmosphere() {
   }, [scene]);
   return (
     <>
-      <hemisphereLight args={['#6f86a3', '#1a1712', 0.9]} />
-      <directionalLight position={[-30, 40, -60]} intensity={0.7} color="#a9bcd6" />
-      <ambientLight intensity={0.15} />
+      <hemisphereLight args={[LIGHTING.hemisphere.sky, LIGHTING.hemisphere.ground, LIGHTING.hemisphere.intensity]} />
+      <directionalLight position={[...LIGHTING.moon.position]} intensity={LIGHTING.moon.intensity} color={LIGHTING.moon.color} />
+      <ambientLight intensity={LIGHTING.ambient} />
     </>
-  );
-}
-
-/** The sea at the height of the tide. One plane: every floor lower than the water is under it. */
-function Water() {
-  const ref = useRef<Mesh>(null);
-  useFrame(() => {
-    if (ref.current) ref.current.position.y = levelAt(harbourClock.played);
-  });
-  const w = BOUNDS.maxX - BOUNDS.minX + 400;
-  const d = BOUNDS.maxZ - BOUNDS.minZ + 400;
-  return (
-    <mesh ref={ref} rotation-x={-Math.PI / 2} position={[(BOUNDS.minX + BOUNDS.maxX) / 2, 0, (BOUNDS.minZ + BOUNDS.maxZ) / 2]} name="water">
-      <planeGeometry args={[w, d]} />
-      <meshStandardMaterial color="#173843" roughness={0.18} metalness={0.2} transparent opacity={0.82} depthWrite={false} />
-    </mesh>
   );
 }
 
@@ -132,8 +114,10 @@ export default function HarbourScene(_: { quality: Quality }) {
       <Seabed />
       <Greybox />
       <Markers />
+      <StoryProps />
       <Water />
       <HarbourPlayer />
+      <HarbourAudio />
     </>
   );
 }

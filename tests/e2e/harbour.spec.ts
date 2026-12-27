@@ -1,5 +1,5 @@
 /**
- * World 2, Stage 2: the greybox can be entered from World select once World 1 is finished, walked down the cliff road,
+ * World 2, the greybox (movement, tide and map checks; the Step A story chain is in harbour-step-a.spec.ts): the greybox can be entered from World select once World 1 is finished, walked down the cliff road,
  * read on the map, flooded by the tide and climbed to the lamp room; World 1's saves are never touched, and World 1
  * still starts afterwards. Screenshots are for the review.
  */
@@ -32,7 +32,7 @@ async function enterHarbour(page: Page, button: string) {
   const world2 = page.locator('.worlds li').nth(1);
   await expect(world2).toContainText('The Drowned Lighthouse');
   await world2.getByRole('button').click();
-  await page.getByRole('button', { name: 'Walk the greybox (Stage 2)' }).click();
+  await page.getByRole('button', { name: 'Play Step A build' }).click();
   await expect(page.getByRole('heading', { name: 'The Drowned Lighthouse' })).toBeVisible();
   await page.getByRole('button', { name: button }).click();
   await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
@@ -49,9 +49,9 @@ test.describe('World 2 greybox, desktop', () => {
     const start = await state(page);
     expect(start.ground).toBe(6);
     expect(start.eye).toBeCloseTo(6 + 1.65, 1);
-    await expect(page.locator('.objective')).toHaveCount(0);
+    await expect(page.locator('.objective')).toHaveText('Follow the cliff road to the harbour.');
     await expect(page.locator('.tide')).toContainText('Low tide');
-    await expect(page.getByText('World 2 · greybox for review (Stage 2)')).toBeVisible();
+    await expect(page.getByText('World 2 · Step A build, no enemies yet')).toBeVisible();
     await page.mouse.move(640, 360);
     await page.waitForTimeout(800);
     await page.screenshot({ path: info.outputPath('01-gate.png') });
@@ -137,6 +137,39 @@ test.describe('World 2 greybox, desktop', () => {
   });
 });
 
+test.describe('World 2 greybox, dodge', () => {
+  test('a dodge covers its full distance on dry ground and only a stroke of it in deep water', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    await page.mouse.move(640, 360);
+    const at = () => page.evaluate(() => { const b = window.__game!.getState(); return { x: b.x, z: b.z }; });
+    /** Places the player, waits, optionally dodges, and returns how far they moved in half a second. */
+    const moved = async (x: number, z: number, played: number, dodge: boolean) => {
+      await page.evaluate(([px, pz, t]) => { window.__harbour!.clock.played = t; window.__harbour!.place(px, pz, 0); }, [x, z, played]);
+      await page.waitForTimeout(400);
+      const before = await at();
+      if (dodge) await page.keyboard.press('KeyV');
+      await page.waitForTimeout(500);
+      const after = await at();
+      return { x: after.x - before.x, z: after.z - before.z };
+    };
+    // Dry: the street at low tide, straight back from where they face.
+    const dry = await moved(0, 12, 10, true);
+    const full = Math.hypot(dry.x, dry.z);
+    expect(full).toBeGreaterThan(1.2);
+    // Deep: open sea at high tide. The current moves them either way, so compare with standing still there.
+    const still = await moved(25, -40, 160, false);
+    const dodged = await moved(25, -40, 160, true);
+    const extra = Math.hypot(dodged.x - still.x, dodged.z - still.z);
+    // About a third of it (the deep-water pace), certainly not the whole.
+    expect(extra).toBeGreaterThan(0.1);
+    expect(extra).toBeLessThan(full * 0.6);
+    expect(problems).toEqual([]);
+  });
+});
+
 test.describe('World 2 greybox, touch 844x390', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
@@ -154,6 +187,39 @@ test.describe('World 2 greybox, touch 844x390', () => {
     await page.getByRole('button', { name: 'Map', exact: true }).tap();
     await expect(page.locator('.harbour-map')).toBeVisible();
     await page.screenshot({ path: info.outputPath('touch-map.png') });
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('World 2 footsteps', () => {
+  test('walking down the road asks for the approved step sounds, and only those', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    // Record every sound the game asks for.
+    await page.evaluate(() => {
+      const engine = window.__audio!;
+      const log: string[] = [];
+      (window as unknown as { __played: string[] }).__played = log;
+      const play = engine.play.bind(engine);
+      engine.play = ((id: string, o?: unknown) => (log.push(id), play(id, o as never))) as typeof engine.play;
+    });
+    await page.mouse.move(640, 360);
+    await page.keyboard.down('KeyW');
+    await expect.poll(async () => (await state(page)).z, { timeout: 60_000 }).toBeLessThan(20);
+    await page.keyboard.up('KeyW');
+    const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+    expect(played.length).toBeGreaterThan(5);
+    expect(new Set(played)).toEqual(new Set(['step.cobble']));
+    // The four steps' recordings (15 files: 5 cobble, 3 stone, 4 wood, 3 mud) loaded, and nothing else did.
+    const stats = await page.evaluate(() => window.__audio!.stats());
+    expect(stats.failed).toEqual([]);
+    expect(stats.loaded).toBe(15);
+    // Standing still adds nothing.
+    const n = played.length;
+    await page.waitForTimeout(1200);
+    expect((await page.evaluate(() => (window as unknown as { __played: string[] }).__played)).length).toBe(n);
     expect(problems).toEqual([]);
   });
 });

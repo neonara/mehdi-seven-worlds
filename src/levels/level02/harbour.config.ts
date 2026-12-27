@@ -16,6 +16,8 @@ export const LEVEL = {
   seabed: -2,
   sand: -0.35,
   mud: -0.3,
+  /** The cannery's lower floor: under the sea's low water mark, so it floods until the sluice is closed (P1). */
+  pool: -1.3,
   causeway: -0.1,
   harbour: 1.2,
   island: 1.5,
@@ -42,6 +44,24 @@ export const WATER = {
   /** The current goes slack this close to where it carries you, so you can walk up out of the water from there. */
   slack: 2.5,
 } as const;
+
+/**
+ * The cannery's own water (blueprint P1). It is walled off from the sea, so its level is not the tide's: it follows the sea
+ * while the sluice is open, and a sluice shut at low tide lets it drain over `drainSeconds`.
+ */
+export const POOL = { x0: -22, x1: -10, z0: -12, z1: 0, drainSeconds: 20 } as const;
+
+/**
+ * The tide clock starts when the player first walks down into the harbour (this far along the road, past the gate wall),
+ * not at the gate, so the first low tide is not spent on the cliff road. The numbers of the cycle are the approved ones.
+ */
+export const CLOCK_STARTS_AT_Z = 24;
+
+/**
+ * The causeway can be crossed while the water is below this height (its floor plus the depth where wading begins). The
+ * tide dial pulses when the window to cross, or to turn the sluice, has this many seconds left.
+ */
+export const CROSSING = { limit: LEVEL.causeway + WATER.wade, warn: 25 } as const;
 
 /** The top of the cliff road, just through the open gate, facing the sea. */
 export const SPAWN = { x: 0, z: 40, yaw: 0, ground: LEVEL.cliff };
@@ -135,20 +155,28 @@ export const HELIX: HelixSurface = {
   turns: 3.5,
 };
 
+/**
+ * The lamp room floor has a wedge left open where the stair comes up, so the climb can be seen and the last steps are
+ * not buried under a floor. It runs back round from the stair's end, `width` radians. The floor is drawn and walked to match.
+ */
+export const LAMP_OPENING = { from: HELIX.start + HELIX.turns * Math.PI * 2 - 2.2, width: 2.2 } as const;
+
 /** Refuge posts on the causeway: a raised hut platform reached by a short ramp, at these z. */
 export const REFUGES = [-28, -40, -52, -64] as const;
 export const REFUGE_HEIGHT = 2;
 
 /**
  * Where the current carries someone out of their depth (blueprint 7.3: "toward the nearest refuge or shore"): the foot
- * of each refuge ramp, both ends of the causeway, and the tops of the slipways. Each is reachable from open water.
+ * of each refuge ramp, both ends of the causeway, the chapel's slipway and the cannery steps. Each is reachable from open water: the
+ * boathouse slip is not one, because the boathouse is walled off from the sea.
  */
 export const SHELTERS: readonly { x: number; z: number }[] = [
   ...REFUGES.map((p) => ({ x: 1.75, z: p + 6 })),
   { x: -1, z: -15.5 },
   { x: -1, z: -74.5 },
   { x: -44, z: -15.5 },
-  { x: 31, z: -7 },
+  // The head of the cannery steps, for anyone swimming in its flooded floor.
+  { x: -16, z: -1.5 },
 ];
 
 export const SURFACES: readonly Surface[] = [
@@ -169,9 +197,9 @@ export const SURFACES: readonly Surface[] = [
   rect(35, 60, -14, 0, LEVEL.harbour),
   rect(-22, -10, -14, -12, LEVEL.harbour),
   rect(27, 35, -6, 0, LEVEL.harbour),
-  // The cannery's lower floor (floods at high tide) and the broad steps up to the yard level.
-  rect(-22, -10, -12, -4, 0.3),
-  rect(-22, -10, -4, 0, 0.3, LEVEL.harbour),
+  // The cannery's lower floor (flooded until the sluice is shut at low tide) and the broad steps up to the yard level.
+  rect(-22, -10, -12, -4, LEVEL.pool),
+  rect(-22, -10, -4, 0, LEVEL.pool, LEVEL.harbour),
   // The boathouse slip, running down to the water.
   rect(27, 35, -14, -6, 0.2, LEVEL.harbour),
   // Piers: the quay beacon pier and the cannery pier.
@@ -192,7 +220,7 @@ export const SURFACES: readonly Surface[] = [
   rect(-26, 26, -112, -76, LEVEL.island),
   rect(-22, -18, -76, -66, LEVEL.island),
   HELIX,
-  { kind: 'disc', x: TOWER.x, z: TOWER.z, radius: TOWER.radius - TOWER.wall, height: TOWER.lampRoom },
+  { kind: 'disc', x: TOWER.x, z: TOWER.z, radius: TOWER.radius - TOWER.wall, height: TOWER.lampRoom, open: LAMP_OPENING },
 ];
 
 export const WALLS: readonly Wall[] = [
@@ -249,6 +277,21 @@ export const WALLS: readonly Wall[] = [
   ...building(12, 20, -88, -80, { side: 'w', at: -84 }, LEVEL.island),
 ];
 
+/**
+ * What the ground sounds like, for the footsteps (the four approved recordings: cobble, stone, wood, mud). Everything
+ * else is worked out from the height of the ground: the cliff road and the harbour street are cobbles, the low flats are
+ * mud, the rest (quay, yards, causeway, island, tower, cannery) is stone. These rectangles are the wooden floors.
+ */
+export const WOOD_FLOORS: readonly { x0: number; x1: number; z0: number; z1: number }[] = [
+  // Harbourmaster's office, boathouse, keeper's cottage.
+  { x0: 8, x1: 16, z0: -8, z1: 0 },
+  { x0: 26, x1: 36, z0: -14, z1: -4 },
+  { x0: 12, x1: 20, z0: -88, z1: -80 },
+  // The two piers.
+  { x0: 4, x1: 8, z0: -34, z1: -14 },
+  { x0: -30, x1: -26, z0: -26, z1: -14 },
+];
+
 /** Solid round things: harbour lamp posts, the quay beacon, the bronze pylons, the stair's central column, the wreck. */
 export const LAMP_POSTS = [-32, -16, 0, 16, 32].map((x) => ({ x, z: 14 }));
 export const BEACON = { x: 6, z: -32, radius: 0.7 };
@@ -292,3 +335,26 @@ export const AREAS = [
 ] as const;
 
 export type { Wall };
+
+/**
+ * The night: dim enough that the dark means something, with just enough moon to read the shapes of the harbour before the
+ * lantern is found. The lantern is then the light that matters. All of it is lighting values only.
+ */
+export const LIGHTING = {
+  sky: '#0d1824',
+  fogDensity: 0.02,
+  hemisphere: { sky: '#6a82a6', ground: '#1a1712', intensity: 0.9 },
+  moon: { color: '#9fb4d0', intensity: 0.8, position: [-30, 40, -60] as const },
+  ambient: 0.14,
+  /** Carried by the player once taken: a warm pool of light, with a small flicker. */
+  lantern: { color: '#ffb360', intensity: 11, distance: 22, decay: 1.2, flicker: 0.1 },
+  /** The lit lamp: strong enough to light the room and the island, not so strong that standing beside it whites out the view. */
+  lamp: { intensity: 8, distance: 40, decay: 1.6, glow: 0.9 },
+} as const;
+
+/**
+ * How much the game tells the player. The objective line shows for `objectiveShown` seconds when it changes, then goes quiet
+ * (the map always shows it); after `remindAfter` seconds without progress it comes back, with pins on the map. A prompt to
+ * use something only appears when the player is looking within `facing` degrees of it, or is right on top of it.
+ */
+export const GUIDE = { objectiveShown: 8, remindAfter: 90, facing: 55, closeEnough: 0.7 } as const;

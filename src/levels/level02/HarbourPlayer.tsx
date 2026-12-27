@@ -1,26 +1,50 @@
-/** Connects the player to the harbour: tide, depth, the current, floors and stairs. */
+/** Connects the player to the harbour: tide, depth, the current, floors and stairs, drowning, and the story. */
 import { useEffect, useMemo, useRef } from 'react';
-import { moveWithCollision } from '../../core/collision';
-import { blocksAt } from '../../core/terrain';
+import { useApp } from '../../core/appStore';
+import { moveWithCollision, type Collider } from '../../core/collision';
+import { blocksAt, type Banded } from '../../core/terrain';
 import { tideAt } from '../../core/tide';
+import { worldActions } from '../../core/worldActions';
 import { body, placePlayer } from '../../player/body';
 import { PlayerController } from '../../player/PlayerController';
 import { PLAYER } from '../../player/player.config';
-import { BOUNDS, COLLIDERS, TIDE } from './harbour.config';
+import { useVitals } from '../../player/vitals';
+import { prepareCurrent } from './current';
+import { BOUNDS, CLOCK_STARTS_AT_Z, COLLIDERS, TIDE } from './harbour.config';
+import { DOOR } from './quest/quest';
+import { DROWN, useQuest } from './quest/store';
 import { harbourClock, useHarbour } from './store';
-import { depthAt, drift, paceIn, shelterFor, supportAt, wetness } from './water';
+import { aimFor, depthAt, drift, paceIn, shelterFor, supportAt, wetness } from './water';
+
+/** The tower door, solid until there is fuel: it is the only collider the story changes. */
+const DOOR_COLLIDER: Banded = { kind: 'box', x: DOOR.x, z: DOOR.z, width: DOOR.width, depth: DOOR.depth, rotation: 0 };
 
 export function HarbourPlayer() {
   const run = useHarbour((s) => s.run);
+  const doorOpen = useQuest((s) => s.q.paraffin);
   const safe = useRef({ x: body.x, z: body.z });
+  /** Seconds out of their depth, for drowning. */
+  const under = useRef(0);
+  // The current's map of the way round walls takes a moment to build: do it now, not in the first deep water.
+  useMemo(prepareCurrent, []);
   useEffect(() => {
     safe.current = { x: body.x, z: body.z };
+    under.current = 0;
   }, [run]);
+  useEffect(() => {
+    worldActions.use = () => useQuest.getState().act();
+    worldActions.dismiss = () => useQuest.getState().dismiss();
+    return () => {
+      worldActions.use = null;
+      worldActions.dismiss = null;
+    };
+  }, []);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('debug')) return;
     window.__harbour = {
       clock: harbourClock,
       state: useHarbour,
+      quest: useQuest,
       place: (x, z, yaw, feet = 20) => {
         placePlayer(x, z, yaw, 0, supportAt(x, z, feet, harbourClock.played));
         safe.current = { x, z };
@@ -31,32 +55,44 @@ export function HarbourPlayer() {
     };
   }, []);
 
+  const colliders = useMemo<readonly Collider[]>(() => (doorOpen ? COLLIDERS : [...COLLIDERS, DOOR_COLLIDER]), [doorOpen]);
   const terrain = useMemo(() => (x: number, z: number, feet: number) => supportAt(x, z, feet, harbourClock.played), []);
   const pace = useMemo(() => () => paceIn(useHarbour.getState().wet), []);
 
   return (
     <PlayerController
-      colliders={COLLIDERS}
+      colliders={colliders}
       bounds={BOUNDS}
       terrain={terrain}
       pace={pace}
       onFrame={(player, dt) => {
-        harbourClock.played += dt;
+        if (!harbourClock.running && player.z < CLOCK_STARTS_AT_Z) harbourClock.running = true;
+        if (harbourClock.running) harbourClock.played += dt;
         const feet = player.ground + player.y;
         const wet = wetness(depthAt(player.x, player.z, feet, harbourClock.played));
         if (wet !== 'deep' && player.y === 0) safe.current = { x: player.x, z: player.z };
         if (wet === 'deep') {
           // The current carries a swimmer back to where they last stood, or to the nearest refuge or shore.
-          const solid = COLLIDERS.filter((c) => blocksAt(c, feet));
+          const solid = colliders.filter((c) => blocksAt(c as Banded, feet));
           const to = shelterFor(player, safe.current, harbourClock.played);
-          const p = moveWithCollision(player, drift(player, to, dt), PLAYER.radius, solid, BOUNDS);
+          const p = moveWithCollision(player, drift(player, to, dt, aimFor(player, to)), PLAYER.radius, solid, BOUNDS);
           player.x = p.x;
           player.z = p.z;
         }
+        // Out of their depth for long enough, a swimmer drowns: a little at first, then steadily. It is never instant.
+        under.current = wet === 'deep' ? under.current + dt : Math.max(0, under.current - dt * 2);
+        if (under.current > DROWN.after) {
+          const v = useVitals.getState().v;
+          const health = Math.max(0, v.health - DROWN.perSecond * dt);
+          useVitals.setState({ v: { ...v, health } });
+          if (health <= 0) useQuest.getState().drown();
+        }
+        useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw);
         const tide = tideAt(TIDE, harbourClock.played).phase;
         const shown = useHarbour.getState();
         if (shown.wet !== wet || shown.tide !== tide) shown.set({ wet, tide });
-        return false;
+        // A message open on the screen holds the player still.
+        return useQuest.getState().card !== null || useApp.getState().phase !== 'playing';
       }}
     />
   );

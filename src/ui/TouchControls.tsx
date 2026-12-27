@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { useWorld } from '../core/activeWorld';
+import { worldActions } from '../core/worldActions';
+import { useQuest } from '../levels/level02/quest/store';
 import { addLook, input, resetInput } from '../core/input';
 import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
 import { takeFind, useFindOffer } from '../levels/level01/finds';
@@ -19,6 +21,9 @@ import { useMediaQuery } from './useMediaQuery';
 export function TouchControls() {
   // Worlds other than the first have no story actions yet: moving, looking, the map and pause only.
   const basic = useWorld((s) => s.number !== 1);
+  // World 2 has one story action: Use (a press, or a hold at the sluice wheel).
+  const harbour = useWorld((s) => s.number === 2);
+  const harbourTarget = useQuest((s) => s.target !== null);
   const locked = useGame((s) => !basic && (inIntro(s.dialogue) || s.story.complete));
   const target = useGame((s) => s.target !== null);
   const pipeHere = usePipeItem((s) => s.offered);
@@ -43,8 +48,8 @@ export function TouchControls() {
   useEffect(() => resetInput, []);
   // A button that vanishes under a finger never hears it lift.
   useEffect(() => {
-    if (!canUse) input.use = false;
-  }, [canUse]);
+    if (!canUse && !(harbour && harbourTarget)) input.use = false;
+  }, [canUse, harbour, harbourTarget]);
 
   const down = (ref: typeof move) => (e: PointerEvent<HTMLDivElement>) => {
     if (ref.current) return;
@@ -164,6 +169,20 @@ export function TouchControls() {
           onPointerDown={() => {
             input.use = true;
             void (takePipe() || takeFind() || useGame.getState().act());
+          }}
+          onPointerUp={() => (input.use = false)}
+          onPointerCancel={() => (input.use = false)}
+          onPointerLeave={() => (input.use = false)}
+        >
+          Use
+        </button>
+      )}
+      {harbour && harbourTarget && (
+        <button
+          className="touch-button use"
+          onPointerDown={() => {
+            input.use = true;
+            worldActions.use?.();
           }}
           onPointerUp={() => (input.use = false)}
           onPointerCancel={() => (input.use = false)}

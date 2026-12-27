@@ -399,3 +399,20 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .map-flooded { fill: rgb(40 80 96 / 90%); }
 .map-wall { fill: #c9b79a; }
 .harbour-map .map-label { font-size: 3.4px; }
+
+/* --- World 2, Step A: the use prompt's key, the bottle card, the lamp's flare --- */
+.prompt kbd { padding: 0.05rem 0.4rem; border: 1px solid rgb(255 255 255 / 55%); border-radius: 3px; font: inherit; font-size: 0.85em; }
+.objectives li.todo, .objectives li.later { opacity: 0.6; }
+.objectives small { opacity: 0.8; }
+.bottle-card { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(3 5 9 / 70%); pointer-events: auto; cursor: pointer; }
+.bottle-card article { max-width: min(32rem, 92vw); max-height: 86vh; overflow: auto; padding: 1.2rem 1.6rem; border: 1px solid rgb(226 164 90 / 60%); border-radius: 4px; background: rgb(24 20 14 / 94%); color: #efe6d2; }
+.bottle-card h3 { margin: 0 0 0.6rem; font-size: 0.8rem; font-weight: normal; letter-spacing: 0.14em; text-transform: uppercase; color: var(--amber); }
+.bottle-card p { margin: 0 0 0.8rem; white-space: pre-line; line-height: 1.55; font-size: clamp(0.9rem, 2.2vw, 1.1rem); }
+.bottle-card small { opacity: 0.6; }
+.lamp-flare { position: absolute; inset: 0; background: radial-gradient(circle, rgb(255 200 120 / 70%), rgb(255 120 40 / 25%) 60%, transparent); animation: flare 2s ease-out forwards; pointer-events: none; }
+@keyframes flare { from { opacity: 1; } to { opacity: 0; } }
+
+/* The tide dial pulses while the window to turn the sluice and cross the causeway is about to close. */
+.tide[data-urgent='true'] { animation: tide-urgent 1s ease-in-out infinite; border-left-color: #e0604a; }
+@keyframes tide-urgent { 50% { background: rgb(120 40 30 / 70%); } }
+@media (prefers-reduced-motion: reduce) { .tide[data-urgent='true'] { animation: none; background: rgb(120 40 30 / 70%); } }

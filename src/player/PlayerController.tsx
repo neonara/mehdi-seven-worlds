@@ -27,8 +27,8 @@ interface Props {
    * Without it the ground is flat at 0, as in World 1. With it, colliders that carry a `band` block only feet inside it.
    */
   terrain?: (x: number, z: number, feet: number) => number;
-  /** How fast the ground lets the player go (wading, deep water): a share of normal speed, and whether running is possible. */
-  pace?: () => { speed: number; run: boolean };
+  /** How fast the ground lets the player go (wading, deep water): a share of normal speed, whether running is possible, and a share of a dodge's distance (1 when left out). */
+  pace?: () => { speed: number; run: boolean; dodge?: number };
 }
 
 export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terrain, pace }: Props) {
@@ -73,6 +73,7 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
         const moving = right !== 0 || forward !== 0;
         const crouching = crouchHeld();
         body.crouch = crouchAmount(body.crouch, crouching, PLAYER.crouchRate, dt);
+        const ground = pace?.() ?? null;
         // A dodge goes the way the player is steering, or straight back.
         if (input.dodge && body.y === 0 && !crouching && useVitals.getState().dodge()) {
           // Where it is steered, or straight back; away from what is behind if back would not clear it.
@@ -83,9 +84,10 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
             dodgeThreat?.() ?? null,
             COMBAT.dodgeSpeed * COMBAT.dodgeTime,
           );
-          body.dash = { left: COMBAT.dodgeTime, x: way.x, z: way.z };
+          // In deep water a dodge is a push through water: as short as the stroke, not a free dash.
+          const reach = ground?.dodge ?? 1;
+          body.dash = { left: COMBAT.dodgeTime, x: way.x * reach, z: way.z * reach };
         }
-        const ground = pace?.() ?? null;
         const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
         useVitals.getState().tick(dt, running);
         const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1);

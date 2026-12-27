@@ -25,6 +25,9 @@ async function enter(page: Page, { touch = false, url = '/?debug' } = {}) {
   if (touch) await page.getByRole('button', { name: 'Skip' }).tap();
   else await page.keyboard.press('Space');
   await expect(page.locator('.objective')).toBeVisible();
+  // Skipping ends the opening at once, but the game puts the player back at the start on the NEXT frame. Let that frame
+  // pass, or a pose set straight away is overwritten (and the test fails now and then).
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
 }
 
 /** Stands the player where the map says an enterable building is. */

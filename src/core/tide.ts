@@ -58,3 +58,18 @@ export function tideAt(spec: TideSpec, seconds: number): TideState {
 }
 
 export const waterLevel = (spec: TideSpec, seconds: number) => tideAt(spec, seconds).level;
+
+/** Seconds until the water next stands at or below `level`: 0 when it already does. Searched in half-second steps over a cycle. */
+export function untilBelow(spec: TideSpec, seconds: number, level: number): number {
+  const cycle = cycleSeconds(spec);
+  for (let t = 0; t <= cycle; t += 0.5) if (waterLevel(spec, seconds + t) <= level) return t;
+  return cycle;
+}
+
+/** Seconds until the water next rises above `level`: 0 when it is already above. Infinity if it never does. */
+export function untilAbove(spec: TideSpec, seconds: number, level: number): number {
+  if (spec.highLevel <= level) return Infinity;
+  const cycle = cycleSeconds(spec);
+  for (let t = 0; t <= cycle; t += 0.5) if (waterLevel(spec, seconds + t) > level) return t;
+  return Infinity;
+}

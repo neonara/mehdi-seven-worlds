@@ -2,13 +2,14 @@
 import { describe, expect, it } from 'vitest';
 import { moveWithCollision } from '../../src/core/collision';
 import { blocksAt, groundAt, heightsAt, ringWall, settle, STEP, type HelixSurface } from '../../src/core/terrain';
-import { cycleSeconds, tideAt } from '../../src/core/tide';
+import { cycleSeconds, tideAt, untilAbove, untilBelow } from '../../src/core/tide';
 import { PLAYER } from '../../src/player/player.config';
 import {
   AREAS,
   BOUNDS,
   COLLIDERS,
   HELIX,
+  LAMP_OPENING,
   LEVEL,
   REFUGE_HEIGHT,
   REFUGES,
@@ -18,8 +19,10 @@ import {
   TIDE,
   TOWER,
   WATER,
+  POOL,
 } from '../../src/levels/level02/harbour.config';
-import { depthAt, drift, paceIn, shelterFor, supportAt, wetness } from '../../src/levels/level02/water';
+import { inPool, livePool, newPool, poolDepth, resetPool, stepPool, trapped, turnSluice } from '../../src/levels/level02/pool';
+import { aimFor, depthAt, drift, paceIn, shelterFor, supportAt, wallBetween, wetness } from '../../src/levels/level02/water';
 
 const LOW = 10;
 const RISING = TIDE.low + TIDE.rising / 2;
@@ -97,7 +100,10 @@ describe('water', () => {
     expect(wetness(0)).toBe('dry');
     expect(wetness(WATER.wade + 0.01)).toBe('wading');
     expect(wetness(WATER.deep + 0.01)).toBe('deep');
-    expect(paceIn('dry')).toEqual({ speed: 1, run: true });
+    expect(paceIn('dry')).toEqual({ speed: 1, run: true, dodge: 1 });
+    // A dodge covers only as much in deep water as a stroke does; in wading depth it is the full dodge.
+    expect(paceIn('deep').dodge).toBe(WATER.deepPace);
+    expect(paceIn('wading').dodge).toBe(1);
     expect(paceIn('wading').run).toBe(false);
     expect(paceIn('deep').speed).toBeLessThan(paceIn('wading').speed);
   });
@@ -110,8 +116,7 @@ describe('water', () => {
     }
     expect(depthAt(-1, -45, LEVEL.causeway, LOW)).toBe(0);
     expect(wetness(depthAt(-1, -45, LEVEL.causeway, HIGH))).toBe('deep');
-    // The cannery's lower floor floods to wading depth at high tide.
-    expect(wetness(depthAt(-16, -8, 0.3, HIGH))).toBe('wading');
+    // The cannery's lower floor is its own pool: see the sluice tests.
   });
 
   it('in water too deep to stand, the feet float and the head stays above the surface', () => {
@@ -220,12 +225,28 @@ describe('the harbour layout', () => {
     const top = walk(stairPoints(), LOW, atDoor);
     expect(top.stuckAt).toBeNull();
     expect(top.ground).toBeGreaterThan(TOWER.lampRoom - 0.5);
-    const room = walk([{ x: TOWER.x + 1.5, z: TOWER.z + 1.2 }], LOW, top);
+    // Into the room by the floor, not across the opening, which is a drop back onto the stair.
+    const a = LAMP_OPENING.from + LAMP_OPENING.width + 0.5;
+    const room = walk([{ x: TOWER.x + 1.9 * Math.sin(a), z: TOWER.z + 1.9 * Math.cos(a) }, { x: TOWER.x + 1.5, z: TOWER.z + 1.2 }], LOW, top);
     expect(room.ground).toBeCloseTo(TOWER.lampRoom);
     // Up here, walking at the doorway meets wall: there is no stepping out twelve metres up.
     const out = walk([{ x: TOWER.x, z: TOWER.z + TOWER.radius + 2 }], LOW, room);
     expect(out.stuckAt).not.toBeNull();
     expect(out.ground).toBeCloseTo(TOWER.lampRoom);
+  });
+
+  it('the opening in the lamp room floor has no floor to walk on: what is there is the stair, up to where the floor begins', () => {
+    const r = (HELIX.inner + HELIX.outer) / 2;
+    const at = (a: number) => groundAt(SURFACES, TOWER.x + r * Math.sin(a), TOWER.z + r * Math.cos(a), 100);
+    const end = LAMP_OPENING.from + LAMP_OPENING.width;
+    for (const f of [0.1, 0.5, 0.9]) {
+      // Inside the opening: the stair's own height, below the lamp room, and rising toward it.
+      expect(at(LAMP_OPENING.from + LAMP_OPENING.width * f)).toBeLessThan(TOWER.lampRoom - 0.01);
+    }
+    expect(at(LAMP_OPENING.from + LAMP_OPENING.width * 0.5)).toBeLessThan(at(LAMP_OPENING.from + LAMP_OPENING.width * 0.9)!);
+    // Past it, the floor.
+    expect(at(end + 0.2)).toBeCloseTo(TOWER.lampRoom);
+    expect(at(end + Math.PI)).toBeCloseTo(TOWER.lampRoom);
   });
 
   it('from the street, the floor of the lamp room is never within reach', () => {
@@ -245,5 +266,156 @@ describe('the harbour layout', () => {
     const end = walk([{ x: 15, z: -20 }], LOW, { x: 15, z: -10, ground: LEVEL.harbour });
     expect(end.stuckAt).not.toBeNull();
     expect(end.ground).toBe(LEVEL.harbour);
+  });
+});
+
+describe('the current', () => {
+  /** Lets the current carry a swimmer for ninety seconds, with the walls that block someone floating. */
+  function carried(from: { x: number; z: number }, played: number) {
+    const solid = COLLIDERS.filter((c) => blocksAt(c, -Infinity));
+    let at = { ...from };
+    for (let t = 0; t < 90; t += 1 / 4) {
+      // The current only carries someone out of their depth: on ground they can stand on, they are out of it.
+      if (wetness(depthAt(at.x, at.z, -Infinity, played)) !== 'deep') break;
+      // Nothing remembered: only the shelters, as when the last safe place is under water too.
+      const to = shelterFor(at, { x: 1e6, z: 1e6 }, played);
+      const p = moveWithCollision(at, drift(at, to, 1 / 4, aimFor(at, to)), PLAYER.radius, solid, BOUNDS);
+      at = { x: p.x, z: p.z };
+    }
+    return { at, to: shelterFor(at, { x: 1e6, z: 1e6 }, played) };
+  }
+
+  it('from any open water, takes a swimmer all the way to a shelter they can haul out from, never against a wall', () => {
+    for (const played of [LOW, HIGH]) {
+      for (let x = BOUNDS.minX + 2; x < BOUNDS.maxX; x += 8) {
+        for (let z = BOUNDS.minZ + 2; z < -14; z += 8) {
+          // Only open water: nowhere with a pier, a quay or the island under it, however high above the sea.
+          if (tideAt(TIDE, played).level - (groundAt(SURFACES, x, z, 100) ?? -Infinity) <= WATER.deep) continue;
+          const { at, to } = carried({ x, z }, played);
+          const out = wetness(depthAt(at.x, at.z, -Infinity, played)) !== 'deep';
+          const near = Math.hypot(to.x - at.x, to.z - at.z) <= WATER.slack + 0.05;
+          expect(out || near, `from ${x},${z} at ${played} s ended at ${at.x.toFixed(1)},${at.z.toFixed(1)}, still deep, ${to.x},${to.z} the shelter`).toBe(true);
+        }
+      }
+    }
+  }, 60_000);
+
+  it('passes over a shelter with a wall in the way, for one the current can reach', () => {
+    // Off the east end of the boathouse, the nearest shelter is behind its wall: the causeway slipway's is the one chosen.
+    expect(wallBetween({ x: 31, z: -20 }, { x: 31, z: -7 })).toBe(true);
+    expect(wallBetween({ x: -1, z: -30 }, { x: 1.75, z: REFUGES[1] + 6 })).toBe(false);
+    const to = shelterFor({ x: 31, z: -20 }, { x: 1e6, z: 1e6 }, HIGH);
+    expect(wallBetween({ x: 31, z: -20 }, to)).toBe(false);
+  });
+
+  it('every shelter is a place a swimmer can walk up out of the water from: ground within reach, not behind a wall', () => {
+    for (const s of SHELTERS) {
+      const solid = COLLIDERS.filter((c) => blocksAt(c, -Infinity));
+      const clear = moveWithCollision(s, { x: 0, z: 0 }, PLAYER.radius, solid, BOUNDS);
+      expect(Math.hypot(clear.x - s.x, clear.z - s.z), `shelter ${s.x},${s.z} is inside a wall`).toBeLessThan(1e-9);
+    }
+  });
+});
+
+describe('the cannery sluice', () => {
+  const seaAt = (t: number) => tideAt(TIDE, t).level;
+
+  /** Runs the pool for `seconds` of play from `from`, with the sea following the tide. */
+  function run(p: ReturnType<typeof newPool>, from: number, seconds: number) {
+    for (let t = 0; t < seconds; t += 0.25) p = stepPool(p, seaAt(from + t), 0.25);
+    return p;
+  }
+
+  it('is flooded at the start, standing at the sea level over a floor below the low-water mark', () => {
+    const p = newPool(seaAt(0));
+    expect(poolDepth(p)).toBeGreaterThan(WATER.deep);
+    expect(LEVEL.pool).toBeLessThan(TIDE.lowLevel);
+  });
+
+  it('shut at low tide, the floor drains in about twenty seconds and stays dry', () => {
+    let p = newPool(seaAt(10));
+    p = turnSluice(p, true, tideAt(TIDE, 10).phase, seaAt(10));
+    expect(trapped(p)).toBe(false);
+    p = run(p, 10, 19);
+    expect(poolDepth(p)).toBeGreaterThan(0);
+    p = run(p, 29, 3);
+    expect(poolDepth(p)).toBe(0);
+    // The tide rises outside and nothing comes in.
+    p = run(p, 32, 150);
+    expect(poolDepth(p)).toBe(0);
+  });
+
+  it('shut at any other time, it shuts the sea in: the water stays, and opening it again lets it follow the sea', () => {
+    const high = TIDE.low + TIDE.rising + 10;
+    let p = newPool(seaAt(high));
+    p = turnSluice(p, true, tideAt(TIDE, high).phase, seaAt(high));
+    expect(trapped(p)).toBe(true);
+    const level = p.level;
+    p = run(p, high, 120);
+    expect(p.level).toBe(level);
+    p = turnSluice(p, false, 'low', seaAt(10));
+    expect(p.level).toBe(seaAt(10));
+    // Wrong the first time costs only time: now shut it at low tide and it drains.
+    p = turnSluice(p, true, 'low', seaAt(10));
+    p = run(p, 10, 25);
+    expect(poolDepth(p)).toBe(0);
+  });
+
+  it('the water rules use the pool inside the cannery and the sea everywhere else', () => {
+    expect(inPool(-16, -8)).toBe(true);
+    expect(inPool(0, -8)).toBe(false);
+    const before = livePool.p;
+    livePool.p = { shut: true, level: LEVEL.pool, drain: 0 };
+    expect(depthAt(-16, -8, -Infinity, LOW)).toBe(0);
+    expect(wetness(depthAt(-1, -45, LEVEL.causeway, HIGH))).toBe('deep');
+    livePool.p = { shut: false, level: 0.5, drain: 0 };
+    expect(wetness(depthAt(-16, -8, -Infinity, LOW))).toBe('deep');
+    livePool.p = before;
+    resetPool(seaAt(0));
+  });
+
+  it('the paraffin spot at the far end of the floor can be walked to when drained, and not when flooded', () => {
+    livePool.p = { shut: true, level: LEVEL.pool, drain: 0 };
+    const dry = walk([{ x: -16, z: 4 }, { x: -16, z: -2 }, { x: -16, z: -10 }], LOW, { x: -16, z: 10, ground: LEVEL.harbour });
+    expect(dry.stuckAt).toBeNull();
+    expect(dry.ground).toBeCloseTo(LEVEL.pool);
+    expect(wetness(depthAt(-16, -10, dry.ground, LOW))).toBe('dry');
+    livePool.p = newPool(seaAt(LOW));
+    expect(wetness(depthAt(-16, -10, dry.ground, LOW))).toBe('deep');
+    resetPool(seaAt(0));
+  });
+});
+
+describe('the tide as a clock', () => {
+  const limit = LEVEL.causeway + WATER.wade;
+  it('the causeway can be crossed for a little over the low phase, then the water is too high', () => {
+    const closes = untilAbove(TIDE, 0, limit);
+    expect(closes).toBeGreaterThan(TIDE.low);
+    expect(closes).toBeLessThan(TIDE.low + TIDE.rising / 2);
+    // Already over it: nothing left of the window, and it never "re-opens" until the water has fallen again.
+    expect(untilAbove(TIDE, closes + 1, limit)).toBe(0);
+    expect(untilBelow(TIDE, closes + 1, limit)).toBeGreaterThan(TIDE.high);
+  });
+
+  it('counts the seconds to the next low from any point in the cycle', () => {
+    const cycle = cycleSeconds(TIDE);
+    expect(untilBelow(TIDE, 0, TIDE.lowLevel + 0.001)).toBe(0);
+    for (const t of [105, 140, 200, 260]) {
+      const left = untilBelow(TIDE, t, TIDE.lowLevel + 0.001);
+      expect(left).toBeGreaterThan(0);
+      // Then it really is low.
+      expect(tideAt(TIDE, t + left).level).toBeLessThanOrEqual(TIDE.lowLevel + 0.001);
+      expect(tideAt(TIDE, t + left - 1).level).toBeGreaterThan(TIDE.lowLevel);
+      // And a cycle later is the same answer.
+      expect(untilBelow(TIDE, t + cycle, TIDE.lowLevel + 0.001)).toBe(left);
+    }
+  });
+
+  it('the first low is long enough to turn the sluice, wait for the drain and cross, if the wheel is reached in time', () => {
+    // Four seconds on the wheel, the drain, then roughly a minute's walk down the steps, back up, along the quay and over 50 m of causeway.
+    const needed = 4 + POOL.drainSeconds + 35;
+    const window = untilAbove(TIDE, 0, limit);
+    expect(window - needed).toBeGreaterThan(20);
+    expect(window - needed).toBeLessThan(80);
   });
 });

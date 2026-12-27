@@ -6,8 +6,11 @@ import { useVitals } from '../../player/vitals';
 import { SPAWN, TIDE } from './harbour.config';
 import type { Wet } from './water';
 
-/** Seconds played in this run of World 2. Advanced by the player's frame, only while playing. */
-export const harbourClock = { played: 0 };
+/**
+ * Seconds played in this run of World 2, advanced by the player's frame only while playing. It starts running when the player
+ * first comes down into the harbour (CLOCK_STARTS_AT_Z), so the first low tide is not lost on the cliff road.
+ */
+export const harbourClock = { played: 0, running: false };
 
 interface Harbour {
   wet: Wet;
@@ -27,6 +30,7 @@ export const useHarbour = create<Harbour>((set) => ({
 /** A new run of World 2 from the gate: full health, low tide, nothing remembered. */
 export function startHarbour() {
   harbourClock.played = 0;
+  harbourClock.running = false;
   placePlayer(SPAWN.x, SPAWN.z, SPAWN.yaw, 0, SPAWN.ground);
   useVitals.getState().reset();
   useHarbour.setState((s) => ({ wet: 'dry', tide: tideAt(TIDE, 0).phase, run: s.run + 1 }));

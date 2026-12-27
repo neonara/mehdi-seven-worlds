@@ -2,7 +2,8 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { cinematicEnabled, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
 import { useApp } from '../core/appStore';
 import { useWorld } from '../core/activeWorld';
-import { startHarbour } from '../levels/level02/store';
+import { resumeQuest, startQuest } from '../levels/level02/quest/store';
+import { HarbourEnding, HarbourOver } from '../levels/level02/HarbourEnding';
 import { assetUrl, loadImage } from '../core/assets';
 import { installAudioUnlock } from '../core/audio/context';
 import { strikePlayer } from '../levels/level01/danger';
@@ -119,14 +120,17 @@ export function App() {
     [enter, load],
   );
 
-  /** Starts World 2 at the gate. Stage 2: the greybox, with nothing to save yet. */
-  const beginHarbour = useCallback(async () => {
-    if (probeGpu() === null) return useApp.getState().fail(NO_WEBGL_MESSAGE);
-    resetInput();
-    enter(2);
-    startHarbour();
-    return load();
-  }, [enter, load]);
+  /** Starts World 2 (Step A) at the gate, or continues it from its saved checkpoint. */
+  const beginHarbour = useCallback(
+    async (mode: 'new' | 'continue' = 'new') => {
+      if (probeGpu() === null) return useApp.getState().fail(NO_WEBGL_MESSAGE);
+      resetInput();
+      enter(2);
+      if (mode === 'new' || !resumeQuest()) startQuest();
+      return load();
+    },
+    [enter, load],
+  );
 
   /** Plays the opening if the flow says this way in should. The game loads underneath it either way. */
   const playOpening = useCallback((entry: Entry) => {
@@ -204,8 +208,8 @@ export function App() {
       )}
       {phase === 'worlds' && (
         <WorldsScreen
-          onPlay={(number) => {
-            if (number === 2) return void beginHarbour();
+          onPlay={(number, mode) => {
+            if (number === 2) return void beginHarbour(mode);
             if (number !== 1) return;
             playOpening('worlds');
             void begin(readSave());
@@ -233,18 +237,23 @@ export function App() {
             useMap.getState().show();
             resume();
           }}
-          onRestart={() => (world === 2 ? beginHarbour() : begin())}
+          onRestart={() => (world === 2 ? beginHarbour('new') : begin())}
           onMenu={() => useApp.getState().setPhase('title')}
         />
       )}
       {phase === 'journal' && <Journal />}
-      {phase === 'over' && <GameOver onRetry={() => begin()} onMenu={() => useApp.getState().setPhase('title')} />}
+      {phase === 'over' &&
+        (world === 2 ? (
+          <HarbourOver onMenu={() => useApp.getState().setPhase('title')} />
+        ) : (
+          <GameOver onRetry={() => begin()} onMenu={() => useApp.getState().setPhase('title')} />
+        ))}
       {query.has('practice') && (
         <Suspense fallback={null}>
           <Practice />
         </Suspense>
       )}
-      {phase === 'complete' && <Ending />}
+      {phase === 'complete' && (world === 2 ? <HarbourEnding /> : <Ending />)}
       {phase === 'error' && <ErrorScreen />}
       {query.has('fps') && <FpsMeter />}
       {query.has('navbench') && (

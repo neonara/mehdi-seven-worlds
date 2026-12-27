@@ -4,7 +4,7 @@
  */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { HelixSurface, RampSurface } from '../../core/terrain';
-import { HELIX, LEVEL, SURFACES, TOWER, WALLS } from './harbour.config';
+import { LAMP_OPENING, LEVEL, SURFACES, TOWER, WALLS, HELIX } from './harbour.config';
 
 const BOTTOM = -3;
 
@@ -120,16 +120,15 @@ export function helixGeometry(h: HelixSurface = HELIX, perTurn = 24) {
   return b.build();
 }
 
-/** The lamp room floor: a disc with the last stretch of stair left open above it, so the climb can be seen. */
-export function lampFloorGeometry(open = 2.2) {
+/** The lamp room floor: a disc with the last stretch of stair left open above it (LAMP_OPENING), so the climb can be seen. */
+export function lampFloorGeometry() {
   const b = new Builder();
   const color = new Color(0x6d665c);
   const r = TOWER.radius - TOWER.wall;
   const y = TOWER.lampRoom;
-  // The stair arrives at its end angle; the opening runs back from there.
-  const end = HELIX.start + HELIX.turns * Math.PI * 2;
-  const from = end;
-  const span = Math.PI * 2 - open;
+  // The floor runs from the end of the opening, all the way round to where it starts.
+  const from = LAMP_OPENING.from + LAMP_OPENING.width;
+  const span = Math.PI * 2 - LAMP_OPENING.width;
   const n = 40;
   for (let i = 0; i < n; i++) {
     const a0 = from + (span * i) / n;

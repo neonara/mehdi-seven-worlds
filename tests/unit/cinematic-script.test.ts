@@ -53,10 +53,10 @@ describe('the cinematic stills', () => {
       expect(IMAGES[id].url).toMatch(/^assets\/cinematic\/mehdi-[a-z]+\.webp$/);
       expect(`${IMAGES[id].url} ${IMAGES[id].source}`).not.toMatch(/nour|supplied|references/i);
     }
-    // The folder holds these four and the revised opening's one portrait of Nour (see cinematic-nour.test.ts):
+    // The folder holds these four, the opening film's two copies (film.ts), and the revised opening's one portrait of Nour (see cinematic-nour.test.ts):
     // no framed photograph, no whole character sheet.
     expect(readdirSync('public/assets/cinematic').sort()).toEqual(
-      [...IDS.map((id) => IMAGES[id].url.split('/').pop()!), 'nour-portrait.webp'].sort(),
+      [...IDS.map((id) => IMAGES[id].url.split('/').pop()!), 'nour-portrait.webp', 'opening-film-1080.mp4', 'opening-film-720.mp4'].sort(),
     );
   });
 

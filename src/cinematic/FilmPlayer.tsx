@@ -17,6 +17,8 @@ import { useCinematic } from './store';
 import { parseAt } from './view';
 
 const FADE_MS = 750;
+/** A video driver can crash while decoding; the browser then decodes in software, if the film is opened again. */
+const DECODE_RETRIES = 2;
 const CONTROLS_MS = 4000;
 
 const param = (name: string) => parseAt(new URLSearchParams(location.search).get(name));
@@ -63,6 +65,8 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: FilmHando
   const root = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const poke = useRef<number | undefined>(undefined);
+  const retries = useRef(0);
+  const [attempt, setAttempt] = useState(0);
   const done = useRef(onDone);
   done.current = onDone;
 
@@ -88,7 +92,7 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: FilmHando
       raf = requestAnimationFrame(frame);
       const dt = (now - last) / 1000;
       last = now;
-      if (v.readyState >= 1 && !v.seeking) useCinematic.getState().follow(v.currentTime, dt);
+      if (v.readyState >= 2 && !v.seeking) useCinematic.getState().follow(v.currentTime, dt);
       root.current?.setAttribute('data-time', useCinematic.getState().time.toFixed(2));
     };
     raf = requestAnimationFrame(frame);
@@ -113,7 +117,7 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: FilmHando
       // The browser wants a press before it will play sound (iPhones, or a page opened straight on the film).
       if (error instanceof DOMException && error.name === 'NotAllowedError') setBlocked(true);
     });
-  }, [running]);
+  }, [running, attempt]);
 
   useEffect(() => {
     video.current!.volume = master;
@@ -182,8 +186,18 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: FilmHando
           onPlaying={() => setBuffering(false)}
           onEnded={() => useCinematic.getState().follow(FILM.duration, 0)}
           onError={() => {
-            if (!video.current?.error) return;
-            console.error('The opening film could not be played', video.current.error.message);
+            const v = video.current;
+            if (!v?.error) return;
+            if (v.error.code === MediaError.MEDIA_ERR_DECODE && retries.current < DECODE_RETRIES) {
+              retries.current++;
+              console.warn('The opening film stopped decoding; opening it again', v.error.message);
+              const { time } = useCinematic.getState();
+              v.addEventListener('loadedmetadata', () => void (v.currentTime = time), { once: true });
+              v.load();
+              setAttempt((n) => n + 1);
+              return;
+            }
+            console.error('The opening film could not be played', v.error.message);
             setFailed(true);
           }}
         />

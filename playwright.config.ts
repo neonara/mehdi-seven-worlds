@@ -19,7 +19,8 @@ export default defineConfig({
     // Software by default so the tests run anywhere. PW_GPU=1 uses the graphics card.
     launchOptions: {
       args: process.env.PW_GPU
-        ? ['--use-angle=gl', '--ignore-gpu-blocklist']
+        ? // The blocklist flag also forces hardware video decoding, which crashes on the opening film here.
+          ['--use-angle=gl', '--ignore-gpu-blocklist', '--disable-accelerated-video-decode']
         : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     },
   },

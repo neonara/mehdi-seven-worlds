@@ -112,6 +112,20 @@ test.describe('on a desktop', () => {
     await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
   });
 
+  test('a video driver that crashes once does not end it: it opens again where it was', async ({ page }) => {
+    await page.goto('/?from=30');
+    await page.getByRole('button', { name: 'New Game' }).click();
+    await expect.poll(async () => (await film(page)).time).toBeGreaterThan(31);
+    await page.locator('video.cin-film').evaluate((v: HTMLVideoElement) => {
+      Object.defineProperty(v, 'error', { value: { code: 3, message: 'test' }, configurable: true });
+      v.dispatchEvent(new Event('error'));
+      delete (v as { error?: unknown }).error;
+    });
+    await expect.poll(async () => (await film(page)).time).toBeGreaterThan(33);
+    expect((await film(page)).time).toBeLessThan(60);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
   test('a browser that refuses sound without a press gets a button to play it', async ({ page }) => {
     await page.addInitScript(() => {
       const play = HTMLMediaElement.prototype.play;
@@ -145,8 +159,9 @@ test.describe('on a phone (emulated)', () => {
   });
 
   test('stands still while the phone is upright', async ({ page }) => {
+    await page.goto('/');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/?cinematic');
+    await page.getByRole('button', { name: 'Watch the opening' }).dispatchEvent('click');
     await page.waitForTimeout(1500);
     expect((await film(page)).time).toBeLessThan(0.3);
     await page.setViewportSize({ width: 844, height: 390 });

@@ -16,7 +16,7 @@ const time = (page: Page) => page.locator('.cin').getAttribute('data-time').then
 
 test('without ?cinematic the game opens as before and no cinematic is on the page', async ({ page }) => {
   const problems = watch(page);
-  await page.goto('/');
+  await page.goto('/?version=nour');
   await expect(page.getByRole('button', { name: 'New Game' })).toBeVisible();
   await expect(page.locator('.cin')).toHaveCount(0);
   expect(problems).toEqual([]);
@@ -27,7 +27,7 @@ test.describe('on a desktop', () => {
 
   test('plays, pauses and resumes, keeps the captions choice, and leaves on a double Space', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic');
+    await page.goto('/?cinematic&version=nour');
     const cin = page.locator('.cin');
     await expect(cin).toHaveAttribute('data-status', 'playing');
     await expect.poll(() => time(page)).toBeGreaterThan(0.5);
@@ -67,7 +67,7 @@ test.describe('on a desktop', () => {
 
   test('the Skip button leaves at once', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic');
+    await page.goto('/?cinematic&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(page.locator('.cin')).toHaveCount(0);
@@ -84,7 +84,7 @@ test.describe('on a desktop', () => {
   ] as const) {
     test(`the ${name} still at ${at} s is whole, undistorted and not enlarged`, async ({ page }) => {
       const problems = watch(page);
-      await page.goto(`/?cinematic&at=${at}`);
+      await page.goto(`/?cinematic&at=${at}&version=nour`);
       await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
       const img = page.locator('.cin-still img');
       await expect(img).toHaveCount(1);
@@ -135,7 +135,7 @@ test.describe('sound', () => {
 
   test('the game\'s own engine plays nothing through the opening (its sound is the cinematic-only beds, see cinematic-beds.spec.ts)', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&from=60&audiodebug');
+    await page.goto('/?cinematic&from=60&audiodebug&version=nour');
     await page.mouse.click(5, 300);
     await expect.poll(async () => (await sounding(page))?.state).toBe('running');
     await page.waitForTimeout(2500);
@@ -150,7 +150,7 @@ test.describe('sound', () => {
     const problems = watch(page);
     const asked: string[] = [];
     page.on('request', (r) => /\/assets\/audio\//.test(r.url()) && asked.push(r.url().split('/').pop()!));
-    await page.goto('/?cinematic&from=112&audiodebug');
+    await page.goto('/?cinematic&from=112&audiodebug&version=nour');
     await page.mouse.click(5, 300);
     await expect.poll(async () => (await sounding(page))?.state).toBe('running');
     await expect.poll(async () => (await sounding(page))?.playing, { timeout: 20_000 }).toContain('amb.rain');
@@ -186,7 +186,7 @@ test.describe('sound', () => {
   });
 
   test('a frozen frame makes no sound', async ({ page }) => {
-    await page.goto('/?cinematic&at=119&audiodebug');
+    await page.goto('/?cinematic&at=119&audiodebug&version=nour');
     await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     await page.waitForTimeout(500);
     expect(await sounding(page)).toBeNull();
@@ -194,8 +194,8 @@ test.describe('sound', () => {
 });
 
 // ---- The opening in the game's own flow ----------------------------------------------------------------------------
-// By default New Game goes straight into the game (`mehdi.opening` is `never` unless it is exactly `auto`).
-// Here the setting is turned on by name where the opening is the point.
+// These are about the drawn opening, `?version=nour` (the default is the film: opening-film.spec.ts). The test config
+// sets `mehdi.opening` to `never`; here it is turned on where the opening is the point.
 const AUTO = {
   cookies: [],
   origins: [{ origin: 'http://127.0.0.1:4317', localStorage: [{ name: 'mehdi.opening', value: 'auto' }] }],
@@ -209,7 +209,7 @@ test.describe('in the game flow, desktop', () => {
 
     test('New Game plays the opening while the village loads; when it is skipped the game goes on as before', async ({ page }) => {
       const problems = watch(page);
-      await page.goto('/?debug');
+      await page.goto('/?debug&version=nour');
       await page.getByRole('button', { name: 'New Game' }).click();
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       // The village is loading underneath, not after.
@@ -227,7 +227,7 @@ test.describe('in the game flow, desktop', () => {
 
     test('played out to its end (joined at 118 s), it hands over to the game', async ({ page }) => {
       const problems = watch(page);
-      await page.goto('/?from=118');
+      await page.goto('/?from=118&version=nour');
       await page.getByRole('button', { name: 'New Game' }).click();
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       // No skip: it ends by itself a few seconds later, on the real village, with the one prompt (not the Ready screen).
@@ -239,7 +239,7 @@ test.describe('in the game flow, desktop', () => {
 
     test('Watch the opening plays it from the title and comes back to the title', async ({ page }) => {
       const problems = watch(page);
-      await page.goto('/');
+      await page.goto('/?version=nour');
       await page.getByRole('button', { name: 'Watch the opening' }).click();
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       await page.keyboard.press('Space');
@@ -252,7 +252,7 @@ test.describe('in the game flow, desktop', () => {
     });
 
     test('Continue and Restart level never play it', async ({ page }) => {
-      await page.goto('/?debug');
+      await page.goto('/?debug&version=nour');
       await page.getByRole('button', { name: 'New Game' }).click();
       await page.getByRole('button', { name: 'Skip', exact: true }).click();
       await page.getByRole('button', { name: 'Click to enter' }).click({ timeout: 60_000 });
@@ -281,7 +281,7 @@ test.describe('in the game flow, desktop', () => {
     test.use({ storageState: AUTO });
 
     test('Retry after Game Over never plays it', async ({ page }) => {
-      await page.goto('/?debug');
+      await page.goto('/?debug&version=nour');
       await page.getByRole('button', { name: 'New Game' }).click();
       await page.getByRole('button', { name: 'Skip', exact: true }).click();
       await page.getByRole('button', { name: 'Click to enter' }).click({ timeout: 60_000 });
@@ -294,7 +294,8 @@ test.describe('in the game flow, desktop', () => {
     });
   });
 
-  test.describe('by default, and with the setting `never`', () => {
+  // The default (the opening plays) is in opening-film.spec.ts.
+  test.describe('with the setting `never`', () => {
     test('New Game goes straight to the game, as it did before the opening existed', async ({ page }) => {
       const problems = watch(page);
       await page.goto('/');
@@ -304,24 +305,8 @@ test.describe('in the game flow, desktop', () => {
       expect(problems).toEqual([]);
     });
 
-    test('clearing the page storage leaves it off (the default, not a saved value, keeps it off)', async ({ page }) => {
-      await page.goto('/');
-      await page.evaluate(() => localStorage.clear());
-      await page.getByRole('button', { name: 'New Game' }).click();
-      await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.cin')).toHaveCount(0);
-    });
-
-    test('a value other than `auto` leaves it off', async ({ page }) => {
-      await page.goto('/');
-      await page.evaluate(() => localStorage.setItem('mehdi.opening', 'yes'));
-      await page.getByRole('button', { name: 'New Game' }).click();
-      await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.cin')).toHaveCount(0);
-    });
-
     test('Watch the opening is on the title and plays it whatever the setting', async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/?version=nour');
       await page.getByRole('button', { name: 'Watch the opening' }).click();
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     });
@@ -333,7 +318,7 @@ test.describe('in the game flow, phone (emulated)', () => {
 
   test('a tap on New Game plays it, a tap on Skip leaves, then Tap to begin', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/');
+    await page.goto('/?version=nour');
     await page.getByRole('button', { name: 'New Game' }).tap();
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.getByRole('button', { name: 'Skip', exact: true }).tap();
@@ -348,7 +333,7 @@ test.describe('on a phone, emulated', () => {
 
   test('a tap on Skip leaves, and a frozen frame fits the screen', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&at=36');
+    await page.goto('/?cinematic&at=36&version=nour');
     await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     const box = await page.locator('.cin-still img').evaluate((el) => {
       const r = el.getBoundingClientRect();
@@ -358,7 +343,7 @@ test.describe('on a phone, emulated', () => {
     expect(box[2]).toBeLessThanOrEqual(845);
     expect(box[3]).toBeLessThanOrEqual(391);
 
-    await page.goto('/?cinematic');
+    await page.goto('/?cinematic&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.getByRole('button', { name: 'Skip', exact: true }).tap();
     await expect(page.locator('.cin')).toHaveCount(0);

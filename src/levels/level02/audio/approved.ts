@@ -3,8 +3,9 @@
  * there. Add an id only once the owner has asked for it.
  */
 import type { SoundId } from '../../level01/audio/sounds';
+import type { HumId } from '../choir/hum';
 
-export const HARBOUR_SOUNDS: readonly SoundId[] = [
+export const HARBOUR_SOUNDS: readonly (SoundId | HumId)[] = [
   // Mehdi's own movement, 23 and 28 December 2026.
   'step.cobble',
   'step.stone',
@@ -22,4 +23,8 @@ export const HARBOUR_SOUNDS: readonly SoundId[] = [
   'journal.close',
   'player.hurt',
   'player.death',
+  // The Drowned Choir's hum, asked for by the owner on 28 December 2026.
+  'choir.hum.coat',
+  'choir.hum.dress',
+  'choir.hum.cap',
 ];

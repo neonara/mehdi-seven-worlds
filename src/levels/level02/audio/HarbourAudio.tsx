@@ -1,5 +1,5 @@
 /**
- * World 2's sound: Mehdi's movement and the World 1 recordings reused here (approved.ts). The water, the lights and the
+ * World 2's sound: Mehdi's movement, the World 1 recordings reused here and the Choir's hum (approved.ts). The water, the lights and the
  * machinery have no approved recordings yet, so they are silent. The mix numbers are World 1's.
  */
 import { useFrame, useThree } from '@react-three/fiber';
@@ -16,6 +16,9 @@ import { PLAYER } from '../../../player/player.config';
 import { useVitals } from '../../../player/vitals';
 import { breathVolume, createExertion, createMoves, createOccasional } from '../../level01/audio/scene';
 import { SOUNDS } from '../../level01/audio/sounds';
+import { HUMS, humLoops } from '../choir/hum';
+import { liveChoir } from '../choir/live';
+import { underRoof } from '../harbour.config';
 import { useQuest } from '../quest/store';
 import { useHarbour } from '../store';
 import { HARBOUR_SOUNDS } from './approved';
@@ -27,7 +30,7 @@ const allowed = (id: string) => (HARBOUR_SOUNDS as readonly string[]).includes(i
 const RUSTLE = { jump: { volume: 1 }, crouch: { volume: 0.6 }, stand: { volume: 0.6 }, dodge: { volume: 1, rate: 1.15 } };
 
 export function createHarbourAudio(context: AudioContext) {
-  const engine = createEngine({ context, sounds: SOUNDS, allows: allowed });
+  const engine = createEngine({ context, sounds: { ...SOUNDS, ...HUMS }, allows: allowed });
   const steps = createHarbourSteps();
   const moves = createMoves();
   const exertion = createExertion();
@@ -90,7 +93,10 @@ export function createHarbourAudio(context: AudioContext) {
         if (position) engine.play('amb.creak', { position });
       }
       const breath = breathVolume(exertion.update(free && Math.hypot(body.vx, body.vz) > RUNNING, dt));
-      engine.setLoops(harbourLoops({ x: body.x, z: body.z, y: body.ground + body.y + PLAYER.eyeHeight, time, breath }));
+      engine.setLoops({
+        ...harbourLoops({ x: body.x, z: body.z, y: body.ground + body.y + PLAYER.eyeHeight, time, breath }),
+        ...humLoops(liveChoir.c.members, { x: body.x, z: body.z, yaw: body.yaw, roof: underRoof(body.x, body.z) }),
+      });
     },
     dispose() {
       for (const stop of unsubscribe) stop();

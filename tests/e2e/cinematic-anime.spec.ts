@@ -13,7 +13,7 @@ function watch(page: Page) {
 }
 
 const frozen = async (page: Page, at: number, extra = '') => {
-  await page.goto(`/?cinematic&at=${at}${extra}`);
+  await page.goto(`/?cinematic&at=${at}${extra}&version=nour`);
   await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
 };
 
@@ -192,7 +192,7 @@ test.describe('anime layer, reduced motion', () => {
   test('draws none of it while the opening plays', async ({ page }) => {
     const problems = watch(page);
     for (const from of [6, 20, 47.5, 55.2, 70, 117]) {
-      await page.goto(`/?cinematic&from=${from}`);
+      await page.goto(`/?cinematic&from=${from}&version=nour`);
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       for (let i = 0; i < 4; i++) {
         await expect(page.locator(ANIME)).toHaveCount(0);
@@ -208,7 +208,7 @@ test.describe('anime layer, while it plays', () => {
 
   test('plays through her light going out and the door without an error; the thread snaps and the lines come and go', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&from=46');
+    await page.goto('/?cinematic&from=46&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await expect(page.locator('.cin-speed[data-mode="in"]')).toHaveCount(1, { timeout: 8000 });
     await expect(page.locator('.cin-fate')).toHaveCount(1);

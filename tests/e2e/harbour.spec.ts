@@ -51,7 +51,7 @@ test.describe('World 2 greybox, desktop', () => {
     expect(start.eye).toBeCloseTo(6 + 1.65, 1);
     await expect(page.locator('.objective')).toHaveText('Follow the cliff road to the harbour.');
     await expect(page.locator('.tide')).toContainText('Low tide');
-    await expect(page.getByText('World 2 · Step A build, no enemies yet')).toBeVisible();
+    await expect(page.getByText('World 2 · Step A build')).toBeVisible();
     await page.mouse.move(640, 360);
     await page.waitForTimeout(800);
     await page.screenshot({ path: info.outputPath('01-gate.png') });
@@ -218,10 +218,10 @@ test.describe('World 2 movement sounds', () => {
     const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
     expect(played.length).toBeGreaterThan(5);
     expect(new Set(played)).toEqual(new Set(['step.cobble']));
-    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) loaded, nothing else.
+    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) and the Choir's 3 notes loaded, nothing else.
     const stats = await page.evaluate(() => window.__audio!.stats());
     expect(stats.failed).toEqual([]);
-    expect(stats.loaded).toBe(35);
+    expect(stats.loaded).toBe(38);
     expect(Object.values(stats.loops)).toContain('amb.wind');
     // Standing still adds nothing.
     const n = played.length;
@@ -266,7 +266,8 @@ test.describe('World 2 movement sounds', () => {
     const before = (await played(page)).length;
     await page.keyboard.press('Space');
     await page.waitForTimeout(1500);
-    expect((await played(page)).slice(before)).toEqual(['player.cloth']);
+    // The timbers creak when they like: only what Mehdi does is asked about here.
+    expect((await played(page)).slice(before).filter((id) => id !== 'amb.creak')).toEqual(['player.cloth']);
     expect(problems).toEqual([]);
   });
 

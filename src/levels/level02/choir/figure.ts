@@ -1,0 +1,143 @@
+/** One drowned figure: its three stances, the water that runs from its hands, and the dark under its feet. */
+import {
+  BufferAttribute, CapsuleGeometry, CircleGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk,
+  type BufferGeometry, type Object3D, type Texture,
+} from 'three';
+import { NOISE } from '../look/stormLantern';
+import type { Outfit } from './choir.config';
+
+export type Stance = 'stand' | 'left' | 'right';
+export const STANCES: readonly Stance[] = ['stand', 'left', 'right'];
+
+/** Where water runs from: the hands, or the fingertips of folded ones. Metres, in the figure's own frame. */
+const RUNS: Record<Outfit, readonly [number, number, number][]> = {
+  coat: [[0.262, 0.61, 0.05], [-0.262, 0.61, 0.05]],
+  dress: [[0.045, 0.82, 0.21], [-0.045, 0.82, 0.21]],
+  cap: [[0.222, 0.58, 0.05], [-0.222, 0.58, 0.05]],
+};
+const DROPS = 3;
+
+/** Soaked cloth and skin. Given the two textures, the fine shape comes from the baked view of the figure, front or back. */
+export function soaked(colour: Texture | null, detail: Texture | null) {
+  const fine = !!colour && !!detail;
+  const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
+  m.onBeforeCompile = (s) => {
+    if (fine) Object.assign(s.uniforms, { uColour: { value: colour }, uDetail: { value: detail } });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 view; varying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvView = view; vBody = position; vShape = normal; vTurn = normalMatrix;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn; ${fine ? 'uniform sampler2D uColour, uDetail;' : ''}\n${NOISE}`)
+      .replace(
+        '#include <color_fragment>',
+        `vec3 shape = normalize(vShape); vec3 cloth = vColor.rgb;
+        ${fine ? `{ vec3 d = texture2D(uDetail, vView).xyz; float side = vView.x < .5 ? 1. : -1.; vec2 flat_ = d.xy * 2. - 1.;
+          vec3 close = vec3(flat_, side * sqrt(max(0., 1. - dot(flat_, flat_))));
+          // Only where that view really saw this part of the body, and not edge on.
+          float use = smoothstep(.12, .38, side * shape.z) * (1. - smoothstep(.03, .06, abs(mix(-.42, .5, d.z) - vBody.z)));
+          shape = normalize(mix(shape, close, use)); cloth = mix(cloth, texture2D(uColour, vView).rgb, use); }` : ''}
+        diffuseColor.rgb *= cloth;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `float skin = smoothstep(.14, .3, cloth.g), hair = 1. - smoothstep(.02, .05, cloth.g);
+        float rivulet = smoothstep(.5, .8, lf(vec3(vBody.x * 70., vBody.y * 5., vBody.z * 70.)));
+        float roughnessFactor = mix(mix(.56, .4, skin), .3, hair) - rivulet * .16;`,
+      )
+      // The moon behind them, on the wet edge of the shape: what is seen of one that no lamp reaches.
+      .replace(
+        '#include <emissivemap_fragment>',
+        `float edge = pow(clamp(1. - dot(normal, normalize(vViewPosition)), 0., 1.), 2.6);
+        totalEmissiveRadiance += vec3(.05, .083, .134) * (edge * (.45 + .55 * clamp(shape.y + .6, 0., 1.)) + .035 + cloth * .12);`,
+      )
+      // The lantern hangs by the player's head: an arm's length off it would bleach the face it is there to show.
+      .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
+        'getPointLightInfo( pointLight, geometryPosition, directLight );',
+        'getPointLightInfo( pointLight, geometryPosition, directLight );\ndirectLight.color *= mix(.26, 1., smoothstep(.5, 4.5, length(pointLight.position - geometryPosition)));',
+      ))
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vTurn * shape);');
+  };
+  m.customProgramCacheKey = () => `choir-${fine}`;
+  return m;
+}
+
+/** A soft dark round under the feet. */
+function shade() {
+  const g = new CircleGeometry(0.62, 24).rotateX(-Math.PI / 2);
+  const c = new Float32Array(g.getAttribute('position').count * 4);
+  c[3] = 0.6;
+  g.setAttribute('color', new BufferAttribute(c, 4));
+  const m = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+  m.position.y = 0.012;
+  return m;
+}
+
+/** The nine shapes, once each: every figure in the same clothes shares them. */
+export function figureBodies(models: Object3D) {
+  const made = new Map<string, BufferGeometry>();
+  return {
+    of(outfit: Outfit, stance: Stance) {
+      const name = `${outfit}-${stance}`;
+      let g = made.get(name);
+      if (!g) {
+        const from = models.getObjectByName(name) as Mesh | undefined;
+        if (!from) throw new Error(`choir.glb has no ${name}`);
+        g = (from.geometry as BufferGeometry).clone();
+        g.setAttribute('view', g.getAttribute('uv'));
+        g.computeBoundingBox();
+        made.set(name, g);
+      }
+      return g;
+    },
+    dispose: () => made.forEach((g) => g.dispose()),
+  };
+}
+
+export function drownedFigure(bodies: ReturnType<typeof figureBodies>, outfit: Outfit, near: MeshStandardMaterial, far: MeshStandardMaterial) {
+  const group = new Group();
+  group.name = `choir-${outfit}`;
+  const stances = {} as Record<Stance, Mesh>;
+  for (const stance of STANCES) {
+    const g = bodies.of(outfit, stance);
+    const mesh = new Mesh(g, stance === 'stand' ? near : far);
+    // Hems hang unevenly: whatever the shape, its lowest point touches the ground.
+    mesh.position.y = -g.boundingBox!.min.y - 0.005;
+    mesh.visible = stance === 'stand';
+    stances[stance] = mesh;
+    group.add(mesh);
+  }
+  const ground = shade();
+  group.add(ground);
+  const runs = RUNS[outfit];
+  const drops = new InstancedMesh(new CapsuleGeometry(0.0032, 0.03, 2, 5), new MeshStandardMaterial({ color: '#b9ccd2', roughness: 0.12 }), runs.length * DROPS);
+  drops.frustumCulled = false;
+  group.add(drops);
+  const at = new Matrix4();
+
+  return {
+    group,
+    pose(stance: Stance) {
+      for (const s of STANCES) stances[s].visible = s === stance;
+    },
+    /** The water that never stops: each drop gathers at the hand, falls, and is followed by the next. */
+    run(t: number) {
+      runs.forEach(([x, y, z], i) => {
+        for (let k = 0; k < DROPS; k++) {
+          const p = (t * 0.9 + k / DROPS + i * 0.41) % 1;
+          const fallen = p < 0.25 ? 0 : 0.5 * 9.8 * ((p - 0.25) / 0.9) ** 2;
+          const size = p < 0.25 ? p * 4 : fallen > y - 0.03 ? 0 : 1;
+          at.makeScale(size, size, size).setPosition(x, y - Math.min(fallen, y), z);
+          drops.setMatrixAt(i * DROPS + k, at);
+        }
+      });
+      drops.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      for (const m of [ground, drops]) {
+        m.geometry.dispose();
+        (m.material as MeshBasicMaterial).dispose();
+      }
+      drops.dispose();
+    },
+  };
+}

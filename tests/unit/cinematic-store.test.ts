@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCRIPT } from '../../src/cinematic/script';
 import { cuesBetween } from '../../src/cinematic/timeline';
@@ -12,7 +13,8 @@ import {
   type Step,
   type Store,
 } from '../../src/cinematic/store';
-import { OPENING_KEY, cinematicEnabled, parseOpening, readOpening, shouldPlayOpening, type Entry } from '../../src/cinematic/flow';
+import { FILM, filmUrl } from '../../src/cinematic/film';
+import { OPENING_KEY, cinematicEnabled, openingVersion, parseOpening, readOpening, shouldPlayOpening, type Entry } from '../../src/cinematic/flow';
 
 /** Storage that remembers what was written, and which keys it was asked about. */
 function memory(initial: Record<string, string> = {}) {
@@ -251,15 +253,23 @@ describe('when the opening plays', () => {
     expect(cinematicEnabled('?nowatcher')).toBe(false);
   });
 
-  it('reads the setting, and anything unknown means the normal behaviour', () => {
+  it('reads the setting, and anything but `never` plays the opening', () => {
     expect(OPENING_KEY).toBe('mehdi.opening');
-    // Off unless it was turned on by name.
-    expect(parseOpening(null)).toBe('never');
-    expect(parseOpening(undefined)).toBe('never');
+    // On unless it was turned off by name.
+    expect(parseOpening(null)).toBe('auto');
+    expect(parseOpening(undefined)).toBe('auto');
     expect(parseOpening('auto')).toBe('auto');
     expect(parseOpening('never')).toBe('never');
-    expect(parseOpening('whatever')).toBe('never');
-    expect(parseOpening('AUTO')).toBe('never');
+    expect(parseOpening('whatever')).toBe('auto');
+    expect(parseOpening('NEVER')).toBe('auto');
+  });
+
+  it('is the film unless the address asks for a drawn one by name', () => {
+    expect(openingVersion('')).toBe('film');
+    expect(openingVersion('?cinematic')).toBe('film');
+    expect(openingVersion('?version=other')).toBe('film');
+    expect(openingVersion('?cinematic&version=nour')).toBe('nour');
+    expect(openingVersion('?version=classic')).toBe('classic');
   });
 
   const play = (entry: Entry, o: { enabled?: boolean; setting?: 'auto' | 'never'; hasSave?: boolean } = {}) =>
@@ -302,21 +312,57 @@ describe('when the opening plays', () => {
 describe('the saved opening setting', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('is read from the page storage, and anything but `auto` means never', () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === OPENING_KEY ? 'auto' : null) });
-    expect(readOpening()).toBe('auto');
+  it('is read from the page storage, and anything but `never` means auto', () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === OPENING_KEY ? 'never' : null) });
+    expect(readOpening()).toBe('never');
     vi.stubGlobal('localStorage', { getItem: () => 'whatever' });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
     vi.stubGlobal('localStorage', { getItem: () => null });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
   });
 
-  it('is never when the browser will not let the page read storage at all', () => {
+  it('is auto when the browser will not let the page read storage at all', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('denied');
       },
     });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
+  });
+});
+
+describe('an opening that is a video keeps its own time', () => {
+  it('follows the film, stands still while paused, and ends with it', () => {
+    const { storage } = memory();
+    const store = createCinematic(storage);
+    store.getState().start(0, FILM.duration);
+    store.getState().follow(68.7, 0.016);
+    expect(store.getState().time).toBe(68.7);
+    store.getState().follow(Number.NaN, 0.016);
+    expect(store.getState().time).toBe(68.7);
+    store.getState().pause();
+    store.getState().follow(90, 0.016);
+    expect(store.getState().time).toBe(68.7);
+    store.getState().resume();
+    store.getState().follow(FILM.duration, 0);
+    expect(store.getState().status).toBe('ended');
+    expect(store.getState().time).toBe(FILM.duration);
+  });
+
+  it('forgets a first Space after the skip window, by the real clock', () => {
+    const store = createCinematic(memory().storage);
+    store.getState().start(0, FILM.duration);
+    expect(store.getState().requestSkip()).toBe('armed');
+    store.getState().follow(1, 3.1);
+    expect(store.getState().requestSkip()).toBe('armed');
+    store.getState().follow(1.1, 0.1);
+    expect(store.getState().requestSkip()).toBe('skipped');
+  });
+
+  it('has both copies on disk, and gives phones and small windows the light one', () => {
+    for (const f of [FILM.large, FILM.small]) expect(existsSync(`public/${f}`), f).toBe(true);
+    expect(filmUrl(true, 2532)).toBe(FILM.small);
+    expect(filmUrl(false, 1280)).toBe(FILM.small);
+    expect(filmUrl(false, 1920)).toBe(FILM.large);
   });
 });

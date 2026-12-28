@@ -48,7 +48,7 @@ void main(){
   vec3 nrm = normalize(vec3(rip.x * .55, 1., rip.y * .55));
   if (view.y < 0.) { gl_FragColor = vec4(uDeep, .85); }
   else {
-    float fres = mix(.04, 1., pow(1. - max(dot(view, nrm), 0.), 3.6));
+    float fres = mix(.04, 1., pow(max(1. - max(dot(view, nrm), 0.), 0.), 3.6));
     vec3 back = reflect(-view, nrm); back.y = abs(back.y);
     vec3 seen = nightSky(back)${open ? '' : ' * .25'};
     ${

@@ -3,6 +3,7 @@
  * light are in harbour.config.ts: dim moon, so the lantern (and later the beacon and the lamp) are the light.
  */
 import type { Quality } from '../../core/quality';
+import { Choir } from './choir/Choir';
 import { HarbourAudio } from './audio/HarbourAudio';
 import { HarbourPlayer } from './HarbourPlayer';
 import { Harbour } from './look/Harbour';
@@ -13,6 +14,7 @@ export default function HarbourScene({ quality }: { quality: Quality }) {
     <>
       <Harbour quality={quality} />
       <StoryProps />
+      <Choir quality={quality} />
       <HarbourPlayer />
       <HarbourAudio />
     </>

@@ -9,6 +9,7 @@ import { body, placePlayer } from '../../player/body';
 import { PlayerController } from '../../player/PlayerController';
 import { PLAYER } from '../../player/player.config';
 import { useVitals } from '../../player/vitals';
+import { CHOIR_COLLIDERS, liveChoir, resetChoir, tickChoir } from './choir/live';
 import { prepareCurrent } from './current';
 import { BOUNDS, CLOCK_STARTS_AT_Z, COLLIDERS, TIDE } from './harbour.config';
 import { DOOR } from './quest/quest';
@@ -30,6 +31,7 @@ export function HarbourPlayer() {
   useEffect(() => {
     safe.current = { x: body.x, z: body.z };
     under.current = 0;
+    resetChoir();
   }, [run]);
   useEffect(() => {
     worldActions.use = () => useQuest.getState().act();
@@ -47,6 +49,7 @@ export function HarbourPlayer() {
       clock: harbourClock,
       state: useHarbour,
       quest: useQuest,
+      choir: liveChoir,
       place: (x, z, yaw, feet = 20) => {
         placePlayer(x, z, yaw, 0, supportAt(x, z, feet, harbourClock.played));
         safe.current = { x, z };
@@ -57,7 +60,7 @@ export function HarbourPlayer() {
     };
   }, []);
 
-  const colliders = useMemo<readonly Collider[]>(() => (doorOpen ? COLLIDERS : [...COLLIDERS, DOOR_COLLIDER]), [doorOpen]);
+  const colliders = useMemo<readonly Collider[]>(() => [...COLLIDERS, ...CHOIR_COLLIDERS, ...(doorOpen ? [] : [DOOR_COLLIDER])], [doorOpen]);
   const terrain = useMemo(() => (x: number, z: number, feet: number) => supportAt(x, z, feet, harbourClock.played), []);
   const pace = useMemo(() => () => paceIn(useHarbour.getState().wet), []);
 
@@ -89,12 +92,13 @@ export function HarbourPlayer() {
           useVitals.setState({ v: { ...v, health } });
           if (health <= 0) useQuest.getState().drown();
         }
+        const held = tickChoir(dt, colliders);
         useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw);
         const tide = tideAt(TIDE, harbourClock.played).phase;
         const shown = useHarbour.getState();
         if (shown.wet !== wet || shown.tide !== tide) shown.set({ wet, tide });
-        // A message open on the screen holds the player still.
-        return useQuest.getState().card !== null || useApp.getState().phase !== 'playing';
+        // A message open on the screen holds the player still, and so does the embrace.
+        return held || useQuest.getState().card !== null || useApp.getState().phase !== 'playing';
       }}
     />
   );

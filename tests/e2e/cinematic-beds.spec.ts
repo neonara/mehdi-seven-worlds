@@ -26,7 +26,7 @@ const beds = (page: Page) => page.evaluate(() => window.__cinematicBeds?.active(
 const level = (page: Page) => page.evaluate(() => window.__cinematicBeds?.level() ?? null);
 /** Starts the opening at `from` with the audio debug handle, and unlocks audio with a click, as a player's first touch does. */
 async function open(page: Page, from: number, extra = '') {
-  await page.goto(`/?cinematic&from=${from}&audiodebug${extra}`);
+  await page.goto(`/?cinematic&from=${from}&audiodebug${extra}&version=nour`);
   await page.mouse.click(5, 300);
   await expect.poll(() => page.evaluate(() => window.__cinematicBeds?.status().state), { timeout: 15_000 }).toBe('running');
   await expect.poll(() => page.evaluate(() => window.__cinematicBeds?.status().loaded), { timeout: 15_000 }).toBe(3);
@@ -135,7 +135,7 @@ test.describe('the opening sound parts', () => {
     await page.waitForTimeout(2000);
     expect(await page.evaluate(() => window.__cinematicBeds ?? null)).toBeNull();
     // The game's own start (the opening is off by default) never asks for them either.
-    await page.goto('/?audiodebug');
+    await page.goto('/?audiodebug&version=nour');
     await page.getByRole('button', { name: /new game/i }).click();
     await page.waitForTimeout(2500);
     expect(await page.evaluate(() => window.__cinematicBeds ?? null)).toBeNull();

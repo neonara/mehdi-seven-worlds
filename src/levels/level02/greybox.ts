@@ -1,7 +1,7 @@
 /** The lighthouse's round shapes, built from the map data in harbour.config.ts. look/town.ts gives them their surfaces. */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
 import type { HelixSurface } from '../../core/terrain';
-import { HELIX, LAMP_OPENING, LEVEL, TOWER } from './harbour.config';
+import { HELIX, LAMP_OPENING, LAMP_WINDOWS, LEVEL, TOWER } from './harbour.config';
 
 class Builder {
   positions: number[] = [];
@@ -19,7 +19,7 @@ class Builder {
   /**
    * A block over a rotated rectangle, from `bottom` up to a top that slopes from `from` (local -depth/2) to `to`.
    */
-  block(x: number, z: number, width: number, depth: number, rotation: number, bottom: number, from: number, to: number, hex: number) {
+  block(x: number, z: number, width: number, depth: number, rotation: number, bottom: number, from: number, to: number, hex: number, under = false) {
     const color = this.color.setHex(hex).clone();
     const cos = Math.cos(rotation);
     const sin = Math.sin(rotation);
@@ -33,6 +33,7 @@ class Builder {
     this.quad(at(w, -d, bottom), at(-w, -d, bottom), at(-w, -d, top(-d)), at(w, -d, top(-d)), color);
     this.quad(at(w, d, bottom), at(w, -d, bottom), at(w, -d, top(-d)), at(w, d, top(d)), color);
     this.quad(at(-w, -d, bottom), at(-w, d, bottom), at(-w, d, top(d)), at(-w, -d, top(-d)), color);
+    if (under) this.quad(at(-w, -d, bottom), at(w, -d, bottom), at(w, d, bottom), at(-w, d, bottom), color);
   }
 
   build() {
@@ -45,8 +46,8 @@ class Builder {
   }
 }
 
-/** The tower's wall: a ring of blocks, with the doorway left open below a lintel. */
-export function towerGeometry(segments = 28) {
+/** The tower's wall: a ring of blocks, with the doorway left open below a lintel and the lamp room's windows open between piers. */
+export function towerGeometry(segments: number = LAMP_WINDOWS.segments) {
   const b = new Builder();
   const mid = TOWER.radius - TOWER.wall / 2;
   const chord = 2 * mid * Math.sin(Math.PI / segments) * 1.08;
@@ -57,7 +58,13 @@ export function towerGeometry(segments = 28) {
     const z = TOWER.z + mid * Math.cos(a);
     const door = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < TOWER.door / 2;
     const base = door ? LEVEL.island + 2.4 : LEVEL.island;
-    b.block(x, z, chord, TOWER.wall, a, base, top, top, 0xb9b4a8);
+    if (i % LAMP_WINDOWS.every === 0) {
+      b.block(x, z, chord, TOWER.wall, a, base, top, top, 0xb9b4a8);
+      continue;
+    }
+    const [sill, head] = [TOWER.lampRoom + LAMP_WINDOWS.sill, TOWER.lampRoom + LAMP_WINDOWS.head];
+    b.block(x, z, chord, TOWER.wall, a, base, sill, sill, 0xb9b4a8);
+    b.block(x, z, chord, TOWER.wall, a, head, top, top, 0xb9b4a8, true);
   }
   // The central column, up to the lamp room.
   const c = TOWER.column * 0.9;

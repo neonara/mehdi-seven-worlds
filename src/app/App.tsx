@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { cinematicEnabled, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
+import { FILM } from '../cinematic/film';
+import { cinematicEnabled, openingVersion, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
 import { useApp } from '../core/appStore';
 import { useWorld } from '../core/activeWorld';
 import { isUnlocked } from '../core/worlds';
@@ -45,6 +46,9 @@ const HarbourHud = lazy(() => import('../levels/level02/HarbourHud'));
 const WardHud = lazy(() => import('../levels/level03/WardHud'));
 // The opening cinematic: its own chunk, fetched only when it is going to play (New Game, Watch the opening, ?cinematic).
 const CinematicPlayer = lazy(() => import('../cinematic/CinematicPlayer'));
+const FilmPlayer = lazy(() => import('../cinematic/FilmPlayer'));
+/** The film is the opening; `?version=nour` and `?version=classic` bring back the drawn ones. */
+const isFilm = openingVersion(location.search) === 'film';
 
 /** Catches a failed chunk download, a missing WebGL context or a render crash. */
 class GameErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -94,7 +98,7 @@ export function App() {
       // Building the village freezes the picture for a moment, so under the opening it waits for the dark beat.
       if (openingActive.current) {
         const { useCinematic } = await import('../cinematic/store');
-        await sceneMayMount(useCinematic, () => openingActive.current);
+        await sceneMayMount(useCinematic, () => openingActive.current, isFilm ? FILM.sceneMountAt : undefined);
       }
       // Mounted (or remounted, for another world) only now that loading is under way, so its first frame reports here.
       setStarted(useWorld.getState().number);
@@ -292,7 +296,19 @@ export function App() {
           <AudioDebug />
         </Suspense>
       )}
-      {opening && (
+      {opening && isFilm && (
+        <Suspense fallback={null}>
+          <FilmPlayer
+            key={opening.id}
+            onDone={() => {
+              openingActive.current = false;
+              setOpening(null);
+            }}
+            handoff={opening.village ? { villageReady: phase === 'ready', onPlay: play } : undefined}
+          />
+        </Suspense>
+      )}
+      {opening && !isFilm && (
         <Suspense fallback={null}>
           <CinematicPlayer
             key={opening.id}

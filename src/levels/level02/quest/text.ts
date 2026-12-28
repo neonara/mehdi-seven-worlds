@@ -91,7 +91,7 @@ export const ENDING_CARDS = ['The Keeper takes what people cannot bear to lose.'
 
 /** The build note on the summary: Step A is not the whole of World 2. */
 export const STEP_A = {
-  tag: 'World 2 · Step A build, no enemies yet',
+  tag: 'World 2 · Step A build',
   heading: 'THE DROWNED LIGHTHOUSE',
   title: 'STEP A BUILD',
   note: 'The Undertow and the rest of World 2 are still to be built. World 3 is unlocked.',

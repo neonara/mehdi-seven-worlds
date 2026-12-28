@@ -6,6 +6,7 @@ import { WATCHER_ENABLED } from './watcher/preview';
 import { DirectorView } from './director/DirectorView';
 import { StoryLights } from './StoryLights';
 import { VillageBlockout } from './VillageBlockout';
+import { VillageDressing } from './VillageDressing';
 import { VillageForest } from './VillageForest';
 import { VillageItems } from './VillageItems';
 import { VillageLighting } from './VillageLighting';
@@ -47,6 +48,7 @@ export function VillageScene({ quality }: { quality: Quality }) {
       <VillageLighting lights={profile.lights} />
       <VillageStructures detailMaps={profile.detailMaps} />
       <VillageProps detailMaps={profile.detailMaps} ferns={profile.ferns} />
+      <VillageDressing quality={quality} detailMaps={profile.detailMaps} />
       <VillageBlockout />
       <VillageItems />
       <Suspense fallback={null}>

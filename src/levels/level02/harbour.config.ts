@@ -142,6 +142,12 @@ export const TOWER = {
   height: 16,
 } as const;
 
+/**
+ * The lamp room's windows. The tower is drawn as a ring of `segments`; from `sill` to `head` above the lamp room's floor, all but
+ * every `every`th are glass, with a bar across at `transom`. Drawn only: the wall is as solid as it was.
+ */
+export const LAMP_WINDOWS = { segments: 28, every: 4, sill: 0.8, transom: 2.35, head: 3.1 } as const;
+
 export const HELIX: HelixSurface = {
   kind: 'helix',
   x: TOWER.x,
@@ -354,6 +360,12 @@ export const CARGO: readonly { kind: 'crate' | 'barrel'; x: number; z: number; w
   { kind: 'barrel', x: -29.1, z: -4.4, w: 0.8, yaw: 0 },
 ];
 
+/** The paraffin drum in the cannery, along its sea wall beside where the can is taken from. `x` and `z` are its middle. */
+export const PARAFFIN_DRUM = { x: -16.62, z: -11.5, width: 0.92, depth: 0.58 } as const;
+
+/** The harbourmaster's desk, against the office's west wall just behind where the log is read from. `width` is out from the wall. */
+export const OFFICE_DESK = { x: 8.5, z: -6.5, width: 0.6, depth: 1.16 } as const;
+
 export const COLLIDERS: readonly Banded[] = [
   ...WALLS.map((w): Banded => ({ kind: 'box', x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2, width: w.x1 - w.x0, depth: w.z1 - w.z0, rotation: 0 })),
   ...SHELVES.map((s): Banded => ({ kind: 'box', x: s.x, z: s.z, width: 1.35, depth: 0.55, rotation: s.yaw })),
@@ -361,6 +373,8 @@ export const COLLIDERS: readonly Banded[] = [
   { kind: 'circle', ...BEACON },
   ...PYLONS.map((p): Banded => ({ kind: 'circle', x: p.x, z: p.z, radius: 0.45 })),
   { kind: 'box', ...WRECK },
+  { kind: 'box', ...OFFICE_DESK, rotation: 0 },
+  { kind: 'box', ...PARAFFIN_DRUM, rotation: 0 },
   ...CARGO.filter((c) => !c.on).map((c): Banded => (c.kind === 'crate' ? { kind: 'box', x: c.x, z: c.z, width: c.w, depth: c.w, rotation: c.yaw } : { kind: 'circle', x: c.x, z: c.z, radius: c.w / 2 })),
   // The tower: the door is open only at the foot of the stair; above it the wall is whole.
   ...ringWall(TOWER.x, TOWER.z, TOWER.radius, TOWER.wall, 28, [

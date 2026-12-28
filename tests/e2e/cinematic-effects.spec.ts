@@ -13,7 +13,7 @@ function watch(page: Page) {
 }
 
 const frozen = async (page: Page, at: number, extra = '') => {
-  await page.goto(`/?cinematic&at=${at}${extra}`);
+  await page.goto(`/?cinematic&at=${at}${extra}&version=nour`);
   await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
 };
 
@@ -111,7 +111,7 @@ test.describe('reduced motion', () => {
     const problems = watch(page);
     const none = '.cin-flash, .cin-thread, .cin-ring, .cin-tap';
     for (const from of [5, 55.2, 88, 96]) {
-      await page.goto(`/?cinematic&from=${from}`);
+      await page.goto(`/?cinematic&from=${from}&version=nour`);
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       for (let i = 0; i < 5; i++) {
         await expect(page.locator(none)).toHaveCount(0);
@@ -123,7 +123,7 @@ test.describe('reduced motion', () => {
   });
 
   test('the pool does not lean towards the pointer', async ({ page }) => {
-    await page.goto('/?cinematic&from=20');
+    await page.goto('/?cinematic&from=20&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.mouse.move(1270, 710);
     await page.waitForTimeout(1500);
@@ -137,7 +137,7 @@ test.describe('while it plays', () => {
 
   test('the pool and her portrait lean towards the pointer, and settle back to rest', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&from=20');
+    await page.goto('/?cinematic&from=20&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     const shift = (sel: string) =>
       page.locator(sel).first().evaluate((el) => {
@@ -161,7 +161,7 @@ test.describe('while it plays', () => {
 
   test('tapping a light while it plays does not pause, skip or stop the opening', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&from=96');
+    await page.goto('/?cinematic&from=96&version=nour');
     await expect(page.locator('.cin-tap')).toHaveCount(7, { timeout: 10_000 });
     await page.locator('.cin-tap').nth(2).click();
     await expect(page.locator('.cin-pulse')).toHaveCount(1);

@@ -358,3 +358,33 @@ div.cin-thread {
   box-shadow: 0 0 14px 5px rgb(255 200 130 / 70%);
 }
 .cin-flare { border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 180 / 90%), rgb(255 184 105 / 35%) 45%, rgb(255 184 105 / 0%)); }
+
+/* ---- The opening film (28 December 2026). ------------------------------------------------------------------------- */
+
+/* Shown whole, never cropped: its subtitles are near the bottom edge. */
+.cin-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.cin:has(.cin-film) { background: #000; }
+/* The film's last frame says "Click to enter": the whole screen is the button. */
+.cin-film-enter, .cin-film-enter:hover, .cin-film-enter:focus-visible {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  cursor: pointer;
+}
+.cin-film-help {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(1.5vh + env(safe-area-inset-bottom));
+  margin: 0;
+  text-align: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+  text-shadow: 0 1px 4px #000;
+  pointer-events: none;
+}

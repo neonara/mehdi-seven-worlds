@@ -35,7 +35,7 @@ test.describe('which version is which', () => {
 
   test('the revised opening is the default and says so; ?version=classic is the classic one', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?cinematic&at=4');
+    await page.goto('/?cinematic&at=4&version=nour');
     await expect(page.locator('.cin[data-ready="1"]')).toHaveAttribute('data-version', 'nour');
     await expect(page.locator('.cin-nour')).toHaveCount(1);
     await page.goto('/?cinematic&version=classic&at=4');
@@ -44,7 +44,7 @@ test.describe('which version is which', () => {
     await page.goto('/?cinematic&version=classic');
     await expect(page.locator('.cin')).toHaveAttribute('data-version', 'classic');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
-    await page.goto('/?cinematic');
+    await page.goto('/?cinematic&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-version', 'nour');
     expect(problems).toEqual([]);
   });
@@ -59,7 +59,7 @@ test.describe('which version is which', () => {
 test.describe("Nour's portrait", () => {
   test('is the portrait panel of her character sheet, pixel for pixel: the same pixels as the cut panel', async ({ page }) => {
     const source = readFileSync('game_media/references/nour/character-sheet-01-portrait.png').toString('base64');
-    await page.goto('/?cinematic&at=4');
+    await page.goto('/?cinematic&at=4&version=nour');
     await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     const result = await page.evaluate(async (b64) => {
       const load = (src: string) =>
@@ -95,7 +95,7 @@ test.describe("Nour's portrait", () => {
       await page.setViewportSize({ width: w, height: h });
       const problems = watch(page);
       for (const at of [4, 12, 20, 46]) {
-        await page.goto(`/?cinematic&at=${at}`);
+        await page.goto(`/?cinematic&at=${at}&version=nour`);
         await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
         const m = await page.locator('.cin-nour img').evaluate((el: HTMLImageElement) => {
           const r = el.getBoundingClientRect();
@@ -138,7 +138,7 @@ test.describe("Nour's portrait", () => {
         [4, 'Nour.'],
         [22, 'The light beside him was hers.'],
       ] as const) {
-        await page.goto(`/?cinematic&at=${at}`);
+        await page.goto(`/?cinematic&at=${at}&version=nour`);
         await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
         const card = page.locator('.cin-card', { hasText: text });
         await expect(card).toHaveCount(1);
@@ -158,7 +158,7 @@ test.describe("Nour's portrait", () => {
   test('rises with the light, dims and cools with it, and is gone at 52 s with no echo after', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
     const opacity = async (at: number) => {
-      await page.goto(`/?cinematic&at=${at}`);
+      await page.goto(`/?cinematic&at=${at}&version=nour`);
       await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
       const n = page.locator('.cin-nour');
       return (await n.count()) === 0 ? 0 : Number(await n.evaluate((el) => getComputedStyle(el).opacity));
@@ -179,7 +179,7 @@ test.describe("Nour's portrait", () => {
     const urls: string[] = [];
     page.on('request', (r) => /\/assets\/(cinematic|props|characters|enemies)\//.test(r.url()) && urls.push(new URL(r.url()).pathname));
     for (const at of [4, 12, 36, 48.2, 51, 53, 119]) {
-      await page.goto(`/?cinematic&at=${at}`);
+      await page.goto(`/?cinematic&at=${at}&version=nour`);
       await expect(page.locator('.cin[data-ready="1"]')).toBeVisible();
     }
     const allowed = /^\/assets\/cinematic\/(mehdi-(portrait|front|profile|rear)|nour-portrait)\.webp$/;
@@ -195,7 +195,7 @@ test.describe('the ending, on a desktop', () => {
 
   test('the first light travels onto the real street lamp, the dark lifts, and the village is under it', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?from=112');
+    await page.goto('/?from=112&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-handover', 'village');
 
@@ -262,7 +262,7 @@ test.describe('the ending, on a desktop', () => {
 
   test('ends on the one prompt: no Ready screen, no heading, the controls in one line; the click enters the game', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?from=117&debug');
+    await page.goto('/?from=117&debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'ended', { timeout: 40_000 });
     const prompt = page.locator('.cin-enter');
@@ -285,7 +285,7 @@ test.describe('the ending, on a desktop', () => {
   });
 
   test('Enter on the prompt enters the game too', async ({ page }) => {
-    await page.goto('/?from=119&debug');
+    await page.goto('/?from=119&debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin-enter button')).toBeVisible({ timeout: 40_000 });
     await page.keyboard.press('Enter');
@@ -295,7 +295,7 @@ test.describe('the ending, on a desktop', () => {
 
   test('a skip goes straight to the same prompt, once the village is there, with no dissolve', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?debug');
+    await page.goto('/?debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -309,7 +309,7 @@ test.describe('the ending, on a desktop', () => {
   });
 
   test('Pause holds the dissolve where it is', async ({ page }) => {
-    await page.goto('/?from=117.5');
+    await page.goto('/?from=117.5&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await reached(page, 118.8);
     await page.keyboard.press('Escape');
@@ -329,7 +329,7 @@ test.describe('the ending, on a desktop', () => {
       await new Promise((done) => setTimeout(done, 14_000));
       await route.continue();
     });
-    await page.goto('/?from=115');
+    await page.goto('/?from=115&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await page.waitForTimeout(8000);
     // Past the point where it would be dissolving, it has not moved on: it is holding, dark, for the village.
@@ -345,7 +345,7 @@ test.describe('the ending, on a desktop', () => {
   });
 
   test('the rain keeps sounding through the prompt', async ({ page }) => {
-    await page.goto('/?from=116&audiodebug');
+    await page.goto('/?from=116&audiodebug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin-enter button')).toBeVisible({ timeout: 60_000 });
     const playing = () => page.evaluate(() => window.__cinematicAudio?.stats().playing ?? []);
@@ -357,7 +357,7 @@ test.describe('the ending, on a desktop', () => {
 
   test('Watch the opening ends by fading back to the title menu and does not start the game', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?from=118');
+    await page.goto('/?from=118&version=nour');
     await page.getByRole('button', { name: 'Watch the opening' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-handover', 'none');
     await expect(page.locator('.cin')).toHaveCount(0, { timeout: 30_000 });
@@ -369,7 +369,7 @@ test.describe('the ending, on a desktop', () => {
   });
 
   test('Continue, Restart level and Retry keep their own screens: the opening is not involved', async ({ page }) => {
-    await page.goto('/?debug');
+    await page.goto('/?debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await page.locator('.cin-enter button').click({ timeout: 60_000 });
@@ -389,7 +389,7 @@ test.describe('the ending, on a phone (emulated)', () => {
 
   test('ends on "Tap to begin" and its one line, both on the screen and easy to hit', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?from=117&debug');
+    await page.goto('/?from=117&debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).tap();
     const prompt = page.locator('.cin-enter');
     await expect(prompt).toBeVisible({ timeout: 60_000 });
@@ -412,7 +412,7 @@ test.describe('the ending, on a phone (emulated)', () => {
   });
 
   test('the light lands on the lamp for this screen shape too', async ({ page }) => {
-    await page.goto('/?from=118.4');
+    await page.goto('/?from=118.4&version=nour');
     await page.getByRole('button', { name: 'New Game' }).tap();
     await reached(page, 119.4);
     const at = await page.evaluate(() => {

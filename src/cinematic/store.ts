@@ -48,6 +48,8 @@ export interface CinematicState {
   start: (from?: number, duration?: number) => void;
   /** Moves time on. Returns the span it covered, for the sound to find its cues, or null when nothing moved. */
   tick: (dt: number) => Step | null;
+  /** For an opening that is a video, which keeps its own time: takes the film's place, and counts `dt` for the skip. */
+  follow: (time: number, dt: number) => void;
   pause: () => void;
   resume: () => void;
   /** The keyboard's skip: the first press arms it, the second skips. */
@@ -109,6 +111,13 @@ export function createCinematic(storage: Store | null, duration: number = SCRIPT
         set({ time: to, skipArmed: Math.max(0, skipArmed - step) });
         if (to >= length) leave('ended');
         return step > 0 ? { from: time, to } : null;
+      },
+
+      follow: (time, dt) => {
+        const { status, skipArmed, duration: length } = get();
+        if (status !== 'playing' || !Number.isFinite(time)) return;
+        set({ time: Math.min(length, Math.max(0, time)), skipArmed: Math.max(0, skipArmed - Math.max(0, dt)) });
+        if (time >= length) leave('ended');
       },
 
       pause: () => {

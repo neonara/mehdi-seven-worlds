@@ -24,7 +24,10 @@ const tick = (page: Page) => page.locator('.bar.stamina i u');
 
 async function enter(page: Page, touch: boolean) {
   await page.goto('/?debug');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
+  });
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();

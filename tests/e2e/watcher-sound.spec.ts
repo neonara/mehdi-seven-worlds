@@ -14,7 +14,10 @@ test.use({
 
 async function enter(page: Page) {
   await page.goto('/?debug&watcher');
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
+  });
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: 'Click to enter' }).click();

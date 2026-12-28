@@ -1,0 +1,94 @@
+/**
+ * The Drowned Choir, as approved on 28 December 2026 (game_media/review/choir-design-12-28): the look, a lantern that leaves
+ * the player's back dark, and 3.8 m/s. The beach and the quay came
+ * first; the causeway and the lighthouse stair were added on the owner's word the same day.
+ */
+export type Outfit = 'coat' | 'dress' | 'cap';
+
+export const CHOIR = {
+  /** Metres a second, in the dark. Faster than walking (3.2), far slower than running (8.1). */
+  speed: 3.8,
+  /** The carried lantern's light, as they feel it: ahead of the player only. `half` is degrees either side of straight ahead. */
+  lantern: { reach: 7, half: 60 },
+  /** Nothing that is not lit may come nearer to the burning beacon than this, and nothing in it may move. */
+  beacon: 6,
+  /** Half a body's width: light on any part of one holds it. */
+  body: 0.25,
+  /** The embrace: within `contact`, `damage`, `under` seconds under water, and `back` metres back toward the last light. */
+  embrace: { contact: 0.8, damage: 20, under: 1.2, back: 2 },
+  /** Seconds one is gone after an embrace, and the least time between two embraces. */
+  gone: 45,
+  every: 8,
+  /** While it may not embrace, one waits this far off. */
+  wait: 1.4,
+  /** One that comes back does so unseen and at least this far away. */
+  clear: 10,
+  /** Seconds one hangs back after a dodge slips it. */
+  slipped: 1.5,
+  /** How solid one is, and how close two stand to each other. */
+  radius: 0.28,
+  apart: 1,
+  /** What counts as looking at one, in degrees either side of straight ahead. */
+  view: 58,
+  /** The mark at the edge of the screen: something is this near, in the dark. */
+  mark: 6,
+} as const;
+
+/** Which part of the story one belongs to: each comes and goes with it (live.ts). */
+export type Group = 'beach' | 'quay' | 'causeway' | 'stair';
+
+export interface Post {
+  id: string;
+  group: Group;
+  outfit: Outfit;
+  x: number;
+  z: number;
+  yaw: number;
+  /** On the lighthouse stair: how far round and up, in radians from its foot, instead of a place on the ground. */
+  turn?: number;
+}
+
+interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/** On the low flats beside the causeway. It comes closer when it is not watched, and keeps its distance. */
+export const BEACH: Post = { id: 'beach', group: 'beach', outfit: 'dress', x: -9, z: -36, yaw: 0 };
+export const BEACH_ZONE = { x0: -13, x1: -5, z0: -46, z1: -21 } as const;
+export const BEACH_KEEPS = 9;
+
+/** The pier's mouth is the only way onto it. */
+export const PIER = { x0: 4, x1: 8, z: -14, mouth: { x: 6, z: -12.6 } } as const;
+
+/**
+ * Where those on the ground can walk (`zone`), where the player is for them to stir (`stir`), and how near (`near`). The
+ * refuge posts stand above the causeway's reach: nobody is taken from one.
+ */
+export const GROUND: Record<'quay' | 'causeway', { zone: Rect; stir: Rect; near: number }> = {
+  quay: { zone: { x0: -3, x1: 22, z0: -33.5, z1: -8.5 }, stir: { x0: 1, x1: 11, z0: -34, z1: -12 }, near: 60 },
+  causeway: { zone: { x0: -13, x1: 0.7, z0: -69, z1: -21 }, stir: { x0: -14, x1: 2.4, z0: -70, z1: -20 }, near: 13 },
+};
+/** More than this above or below the player, one cannot reach. */
+export const REACH_UP = 1.2;
+
+const TURN = Math.PI * 2;
+/** On the stair. `near` is along the steps, in metres; the lower one rises once the player has climbed past `passed`. */
+export const STAIR = { from: 0.3 * TURN, to: 3.05 * TURN, near: 9, middle: 1.6, wall: 2.15, passed: 1.35 * TURN } as const;
+
+export const POSTS: readonly Post[] = [
+  BEACH,
+  // On the way to the beacon: one ahead on the pier, one that will be behind.
+  { id: 'pier', group: 'quay', outfit: 'coat', x: 5.1, z: -24.5, yaw: 0 },
+  { id: 'wall', group: 'quay', outfit: 'cap', x: 2.4, z: -12.6, yaw: 0.35 },
+  // Between the refuge posts, two on the stones and two out on the mud.
+  { id: 'near', group: 'causeway', outfit: 'cap', x: -2.3, z: -33.5, yaw: 0.1 },
+  { id: 'mud', group: 'causeway', outfit: 'dress', x: -6.5, z: -43, yaw: 0.4 },
+  { id: 'stones', group: 'causeway', outfit: 'coat', x: 0.2, z: -48, yaw: 0 },
+  { id: 'far', group: 'causeway', outfit: 'dress', x: -5.5, z: -58.5, yaw: 0.4 },
+  // One above, one below.
+  { id: 'above', group: 'stair', outfit: 'dress', x: 0, z: 0, yaw: 0, turn: 2.3 * TURN },
+  { id: 'below', group: 'stair', outfit: 'coat', x: 0, z: 0, yaw: 0, turn: 0.3 * TURN },
+];

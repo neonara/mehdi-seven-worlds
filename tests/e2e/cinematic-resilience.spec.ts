@@ -31,7 +31,7 @@ test.describe('a picture that cannot be loaded', () => {
     test(`${file}: the opening says so and lets the player go on`, async ({ page }) => {
       const problems = watch(page, CUT);
       await page.route(`**/${file}.webp`, (route) => route.abort());
-      await page.goto(`/?cinematic&from=${from}`);
+      await page.goto(`/?cinematic&from=${from}&version=nour`);
       const alert = page.getByRole('alert');
       await expect(alert).toBeVisible({ timeout: 40_000 });
       await expect(alert).toContainText('could not be loaded');
@@ -52,7 +52,7 @@ test.describe('a picture that cannot be loaded', () => {
       await new Promise((r) => setTimeout(r, 6000));
       await route.continue();
     });
-    await page.goto('/?cinematic&from=26');
+    await page.goto('/?cinematic&from=26&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     // It reaches 27 s, where the front still is due, and waits there until the picture arrives.
     await expect.poll(() => time(page), { timeout: 30_000 }).toBeGreaterThanOrEqual(27);
@@ -68,7 +68,7 @@ test.describe('reduced motion', () => {
 
   /** The front still's size while the opening plays (the frozen review frame ignores this setting, on purpose). */
   const scaleFrom = async (page: Page, from: number) => {
-    await page.goto(`/?cinematic&from=${from}`);
+    await page.goto(`/?cinematic&from=${from}&version=nour`);
     const front = page.locator('.cin-still:has(img[alt*="standing"])');
     await expect(front).toHaveCount(1, { timeout: 20_000 });
     await page.keyboard.press('Escape');
@@ -87,7 +87,7 @@ test.describe('reduced motion', () => {
 
   test('still plays, and still ends', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/?cinematic&from=120');
+    await page.goto('/?cinematic&from=120&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await expect(page.locator('.cin')).toHaveCount(0, { timeout: 15_000 });
   });
@@ -97,7 +97,7 @@ test.describe('a phone held upright', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('holds the opening still until the phone is turned', async ({ page }) => {
-    await page.goto('/?cinematic');
+    await page.goto('/?cinematic&version=nour');
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await page.waitForTimeout(1800);
     expect(await time(page)).toBeLessThan(0.3);
@@ -110,7 +110,7 @@ test.describe('a hidden page', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
   test('holds the opening and its sound, and goes on when the page is back', async ({ page }) => {
-    await page.goto('/?cinematic&from=114&audiodebug');
+    await page.goto('/?cinematic&from=114&audiodebug&version=nour');
     await page.mouse.click(5, 300);
     await expect.poll(() => time(page)).toBeGreaterThan(114.5);
     const hide = (hidden: boolean) =>
@@ -135,7 +135,7 @@ test.describe('the village under the opening', () => {
 
   test('is not built while the opening plays: it waits for the dark beat, then for nothing more', async ({ page }) => {
     const problems = watch(page);
-    await page.goto('/?from=50');
+    await page.goto('/?from=50&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     // Before the beat (53 s on the opening's clock) there is no scene yet.
@@ -152,7 +152,7 @@ test.describe('the village under the opening', () => {
   });
 
   test('a skip at the start builds it at once', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
     await expect(page.locator('canvas')).toHaveCount(0);
@@ -162,7 +162,7 @@ test.describe('the village under the opening', () => {
   });
 
   test('a second New Game in the same visit, with the village already built, goes straight on', async ({ page }) => {
-    await page.goto('/?debug');
+    await page.goto('/?debug&version=nour');
     await page.getByRole('button', { name: 'New Game' }).click();
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await page.getByRole('button', { name: 'Click to enter' }).click({ timeout: 60_000 });
@@ -189,7 +189,7 @@ for (const [w, h, touch] of [
 
     test('fills the screen, never scrolls, and keeps Skip on screen and easy to hit', async ({ page }) => {
       const problems = watch(page);
-      await page.goto('/');
+      await page.goto('/?version=nour');
       await page.getByRole('button', { name: 'New Game' }).click();
       await expect(page.locator('.cin')).toHaveAttribute('data-status', 'playing');
       const m = await page.evaluate(() => {

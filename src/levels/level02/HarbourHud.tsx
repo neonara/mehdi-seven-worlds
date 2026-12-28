@@ -12,6 +12,7 @@ import { useVitals } from '../../player/vitals';
 import { useMap } from '../../ui/mapStore';
 import { Bar } from '../../ui/Vitals';
 import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
+import { useChoir } from './choir/live';
 import { harbourClock, useHarbour } from './store';
 import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
@@ -172,6 +173,19 @@ function BottleCard({ isTouch }: { isTouch: boolean }) {
   );
 }
 
+/** Under water while one of them holds the player, and a faint mark at the edge of the screen where one is near in the dark. */
+function ChoirSigns() {
+  const { under, left, right, behind } = useChoir();
+  return (
+    <>
+      {left && <div className="choir-near left" aria-hidden="true" />}
+      {right && <div className="choir-near right" aria-hidden="true" />}
+      {behind && <div className="choir-near behind" aria-hidden="true" />}
+      {under && <div className="choir-under" aria-hidden="true" />}
+    </>
+  );
+}
+
 export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const playing = useApp((s) => s.phase === 'playing');
   const health = useVitals((s) => Math.ceil(s.v.health));
@@ -205,6 +219,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
       <div className="crosshair" />
       {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : null}
       {flare && <div className="lamp-flare" aria-hidden="true" />}
+      <ChoirSigns />
       <UsePrompt isTouch={isTouch} />
       <BottleCard isTouch={isTouch} />
       {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · E use · H bandage · M map · Esc pause</p>}

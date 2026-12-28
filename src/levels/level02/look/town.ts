@@ -5,7 +5,7 @@
 import { BufferGeometry, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, LatheGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { RampSurface } from '../../../core/terrain';
 import { helixGeometry, lampFloorGeometry, towerGeometry } from '../greybox';
-import { BEACON, BUILDINGS, CARGO, LAMP_POSTS, LEVEL, PYLONS, REFUGES, SURFACES, TOWER, WALLS, WOOD_FLOORS, WRECK, type Wall } from '../harbour.config';
+import { BEACON, BUILDINGS, CARGO, LAMP_POSTS, LAMP_WINDOWS, LEVEL, PYLONS, REFUGES, SURFACES, TOWER, WALLS, WOOD_FLOORS, WRECK, type Wall } from '../harbour.config';
 import { gridGeometry, Kit, V } from './kit';
 import type { MaterialName } from './materials';
 
@@ -347,9 +347,14 @@ function lighthouse(kit: Kit) {
   kit.add('iron', new ConeGeometry(TOWER.radius + 0.45, 2.4, 24), { p: [x, top + 1.2, z] });
   kit.add('iron', new SphereGeometry(0.28, 12, 8), { p: [x, top + 2.5, z] });
   kit.rod('iron', V(x, top + 2.5, z), V(x, top + 4.4, z), 0.04, 0.02, 5);
-  // The dead lamp on its stand.
-  kit.add('iron', new CylinderGeometry(0.65, 0.65, 0.5, 18), { p: [x, TOWER.lampRoom + 0.25, z] });
-  kit.add('glass', new CylinderGeometry(0.5, 0.6, 0.9, 12), { p: [x, TOWER.lampRoom + 0.95, z] });
+  // The iron of the lamp room's windows.
+  const [step, mid] = [(2 * PI) / LAMP_WINDOWS.segments, TOWER.radius - TOWER.wall / 2];
+  const ring = (n: number, y: number, r = mid) => V(x + sin(n * step) * r, TOWER.lampRoom + y, z + cos(n * step) * r);
+  for (let i = 0; i < LAMP_WINDOWS.segments; i++) {
+    if (i % LAMP_WINDOWS.every === 0) continue;
+    for (const y of [LAMP_WINDOWS.sill + 0.02, LAMP_WINDOWS.transom, LAMP_WINDOWS.head - 0.02]) kit.rod('iron', ring(i, y), ring(i + 1, y), y === LAMP_WINDOWS.transom ? 0.018 : 0.035, undefined, 4);
+    for (const n of i % LAMP_WINDOWS.every === 1 ? [i, i + 1] : [i + 1]) kit.rod('iron', ring(n, LAMP_WINDOWS.sill), ring(n, LAMP_WINDOWS.head), 0.026, 0.026, 4);
+  }
   for (const p of PYLONS) {
     kit.rod('rock', V(p.x, LEVEL.island, p.z), V(p.x, LEVEL.island + 0.35, p.z), 0.45, 0.44, 12);
     kit.add('iron', new CylinderGeometry(0.26, 0.38, 2.5, 12), { p: [p.x, LEVEL.island + 1.55, p.z], tint: '#b98a4a' });
@@ -382,7 +387,6 @@ function furniture(kit: Kit) {
     kit.rod('iron', V(bx + sin(a) * 0.34, by + 0.85, bz + cos(a) * 0.34), V(bx + sin(a) * 0.68, by + 2.45, bz + cos(a) * 0.68), 0.03, 0.03, 5);
   }
   for (const [y, r] of [[1.2, 0.42], [1.8, 0.55], [2.42, 0.68]]) kit.add('iron', new TorusGeometry(r, 0.035, 5, 22), { p: [bx, by + y, bz], r: [PI / 2, 0, 0] });
-  for (let i = 0; i < 7; i++) kit.rod('trunk', V(bx + cos(i * 2.2) * 0.3, by + 1.6, bz + sin(i * 2.2) * 0.3), V(bx - cos(i * 2.2) * 0.35, by + 2.2, bz - sin(i * 2.2) * 0.35), 0.07, 0.06, 6, { tint: 0.5 });
 
   for (const c of CARGO) (c.kind === 'crate' ? crate : barrel)(kit, c.x, LEVEL.harbour + (c.on ?? 0), c.z, c.w, c.yaw);
 

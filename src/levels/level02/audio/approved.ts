@@ -1,0 +1,25 @@
+/**
+ * The sounds turned on in World 2. World 1 has its own list (level01/audio/approved.ts): the wind is on here and still off
+ * there. Add an id only once the owner has asked for it.
+ */
+import type { SoundId } from '../../level01/audio/sounds';
+
+export const HARBOUR_SOUNDS: readonly SoundId[] = [
+  // Mehdi's own movement, 23 and 28 December 2026.
+  'step.cobble',
+  'step.stone',
+  'step.wood',
+  'step.mud',
+  'player.land',
+  'player.cloth',
+  'player.breath',
+  // The World 1 recordings the listening sheet reuses, turned on by the owner on 28 December 2026 without marking the sheet.
+  'amb.wind',
+  'amb.creak',
+  'amb.drip',
+  'item.pickup',
+  'journal.open',
+  'journal.close',
+  'player.hurt',
+  'player.death',
+];

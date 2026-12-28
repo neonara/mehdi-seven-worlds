@@ -7,4 +7,10 @@ export const worldActions: {
   use: (() => void) | null;
   /** Space or Enter pressed: closes whatever card is open, if one is. */
   dismiss: (() => void) | null;
-} = { use: null, dismiss: null };
+  /** H, or the touch Heal button. */
+  heal: (() => void) | null;
+  /** F, or the touch Light button. */
+  torch: (() => void) | null;
+  /** Any other key while something on screen wants it (a keypad). True when it was used up. */
+  key: ((code: string) => boolean) | null;
+} = { use: null, dismiss: null, heal: null, torch: null, key: null };

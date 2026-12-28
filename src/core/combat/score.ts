@@ -19,12 +19,15 @@ export const POINTS = {
   /** A bug killed, once each (its spawn point is its id). The numbers match BUGS in config.ts. */
   crawler: 50,
   shellback: 150,
+  /** World 3's staff, once each. */
+  orderly: 100,
+  matron: 1000,
 } as const;
 
 export type Award = keyof typeof POINTS;
 
 /** Most of these that can score in one attempt at a level. */
-export const LIMITS: Partial<Record<Award, number>> = { dodge: 10, stun: 5, driven: 3, crawler: 8, shellback: 2 };
+export const LIMITS: Partial<Record<Award, number>> = { dodge: 10, stun: 5, driven: 3, crawler: 8, shellback: 2, orderly: 7 };
 /** Fighting awards this close together multiply: ×1, ×1.5, ×2, up to ×3. */
 export const COMBO = { seconds: 4, step: 0.5, max: 3 };
 

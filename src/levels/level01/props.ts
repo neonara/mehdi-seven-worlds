@@ -7,6 +7,7 @@ import report from '../../../scripts/assets/report.json';
 import type { ModelId } from '../../core/assets';
 import type { Collider } from '../../core/collision';
 import { BOUNDS, BUILDINGS, LAMPS } from './level01.config';
+import type { Supply } from './story/story';
 import { CHURCH_DOOR, STRUCTURES, toWorld } from './structures';
 
 export interface Placement {
@@ -21,7 +22,7 @@ export interface Placement {
   scale?: number;
   /** Defaults to true for anything standing on the floor. */
   solid?: boolean;
-  /** A name for a prop the director may move, such as `house-a.chair`. */
+  /** A name for a prop the director may move, such as `house-a.chair`, or for a shelf, the supply that lies on it. */
   tag?: string;
 }
 
@@ -73,7 +74,7 @@ const INTERIORS: Placement[] = [
   houseA('PROP_Lantern', -2.75, -1.15, { y: TABLE_TOP }),
   houseA('PROP_Cabinet', -0.4, -3.32),
   houseA('PROP_Frame', -0.4, -3.35, { y: CABINET_TOP, yaw: -QUARTER }),
-  houseA('PROP_Shelf', 2.3, -3.33),
+  houseA('PROP_Shelf', 2.3, -3.33, { tag: 'supplies-house-a' }),
   houseA('PROP_Barrel', 3.6, 3),
   houseA('PROP_CrateB', 3.85, 1.7, { yaw: QUARTER }),
 
@@ -81,7 +82,7 @@ const INTERIORS: Placement[] = [
   houseB('PROP_Table', 1.6, -1.1),
   houseB('PROP_Chair', 1.6, -2, { tag: 'house-b.chair' }),
   houseB('PROP_Lantern', 1.9, -1.1, { y: TABLE_TOP }),
-  houseB('PROP_Shelf', -3.33, -0.6, { yaw: QUARTER }),
+  houseB('PROP_Shelf', -3.33, -0.6, { yaw: QUARTER, tag: 'supplies-house-b' }),
   houseB('PROP_CrateA', 2.95, -2.45),
   houseB('PROP_CrateB', 2.95, -2.35, { y: 0.464, yaw: 1.3 }),
   houseB('PROP_Barrel', -3.15, -2.6),
@@ -95,7 +96,7 @@ const INTERIORS: Placement[] = [
   garage('PROP_CrateA', -4.75, -1),
   garage('PROP_CrateB', -4.75, -1.1, { y: 0.464, yaw: QUARTER + 0.2 }),
   garage('PROP_CrateB', -4.8, 0.7, { yaw: QUARTER }),
-  garage('PROP_Shelf', 4.75, 0.6, { yaw: -QUARTER }),
+  garage('PROP_Shelf', 4.75, 0.6, { yaw: -QUARTER, tag: 'supplies-garage' }),
   garage('PROP_Bucket', 0.2, -3.75),
 
   // Church: pews face the altar, leaving a centre aisle.
@@ -171,6 +172,9 @@ function resolve({ on, x, y = 0, z, yaw = 0, scale = 1, solid, model, tag }: Pla
 }
 
 export const PROPS: Placed[] = [...INTERIORS, ...STREETS, ...WALL_LAMPS, ...POSTS, ...REAR].map(resolve);
+
+/** The shelves that hold a bandage, each under the name of its supply. */
+export const SUPPLY_SHELVES = PROPS.filter((p) => p.model === 'PROP_Shelf' && p.tag).map((p) => ({ id: p.tag as Supply, x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
 
 /**
  * Sizes of the models made for the combat expansion (scripts/assets/props/build_*.py). They are not run through

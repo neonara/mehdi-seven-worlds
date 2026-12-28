@@ -6,13 +6,21 @@ import { ask, newLoadout, nextSlot, stepLoadout, type Loadout, type Weapon } fro
 import { useArsenal } from './arsenal';
 import { pipe } from './melee';
 import { useGame } from './story/store';
+import { activeWorld, useWorld } from '../../core/activeWorld';
+
+/** Whether the pipe is carried, in a world after the first. World 1's own story decides it there. */
+export const useCarriedPipe = create<{ has: boolean }>(() => ({ has: false }));
+const pipeOwned = () => (activeWorld() === 1 ? useGame.getState().story.weapon : useCarriedPipe.getState().has);
 
 /** The slots as they stand: the pipe once it is taken, a firearm once it is found. */
-export const currentSlots = (): Weapon[] => slotsFor(useArsenal.getState().a, useGame.getState().story.weapon);
+export const currentSlots = (): Weapon[] => slotsFor(useArsenal.getState().a, pipeOwned());
 
 export function useSlots(): Weapon[] {
   const a = useArsenal((s) => s.a);
-  const hasPipe = useGame((s) => s.story.weapon);
+  const first = useWorld((s) => s.number === 1);
+  const found = useGame((s) => s.story.weapon);
+  const carried = useCarriedPipe((s) => s.has);
+  const hasPipe = first ? found : carried;
   return useMemo(() => slotsFor(a, hasPipe), [a, hasPipe]);
 }
 
@@ -61,7 +69,8 @@ export const useLoadout = create<Store>((set, get) => ({
     if (!step.drew) return set({ l: step.loadout });
     set({ l: step.loadout, drew: get().drew + 1 });
     useArsenal.getState().setEquipped(WEAPON_ORDER[step.loadout.active]);
-    useGame.getState().checkpoint();
+    // World 1's save only: another world must never write over it.
+    if (activeWorld() === 1) useGame.getState().checkpoint();
   },
   reset() {
     const slots = currentSlots();

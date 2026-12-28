@@ -416,3 +416,35 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .tide[data-urgent='true'] { animation: tide-urgent 1s ease-in-out infinite; border-left-color: #e0604a; }
 @keyframes tide-urgent { 50% { background: rgb(120 40 30 / 70%); } }
 @media (prefers-reduced-motion: reduce) { .tide[data-urgent='true'] { animation: none; background: rgb(120 40 30 / 70%); } }
+
+/* World 3, The Night Ward. */
+.map-safe { fill: rgb(120 104 62 / 80%); }
+.map-shut { fill: #c4513c; }
+.ward-map .map-label { font-size: 2.7px; }
+.ward-notice { white-space: pre-line; }
+.ward-hint { margin: 0.3rem 0 0; max-width: 20rem; font-size: 0.85rem; opacity: 0.85; text-shadow: 0 1px 3px #000; }
+.ward-alarm { margin: 0.35rem 0 0; font-size: 0.85rem; letter-spacing: 0.05em; color: #d9d2b4; text-shadow: 0 1px 3px #000; }
+.ward-alarm.hunted { color: #ff8a70; }
+.ward-weapons span { margin-right: 0.7rem; opacity: 0.6; }
+.ward-weapons span.on { opacity: 1; color: var(--amber); }
+.alarm { position: absolute; inset: 0; pointer-events: none; }
+.alarm.listening { box-shadow: inset 0 0 90px rgb(190 205 180 / 16%); }
+.alarm.hunted { box-shadow: inset 0 0 120px rgb(150 24 14 / 42%); }
+.boss { position: absolute; top: max(0.9rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(26rem, 38vw); text-align: center; font-size: 0.8rem; letter-spacing: 0.16em; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.boss em { font-style: normal; letter-spacing: 0.04em; color: var(--amber); }
+.boss i { position: relative; display: block; height: 8px; margin-top: 0.3rem; background: rgb(8 10 12 / 80%); border: 1px solid rgb(200 200 180 / 45%); }
+.boss b { display: block; height: 100%; background: #7d2a20; transition: width 0.15s; }
+.boss[data-open='true'] b { background: #e2a45a; }
+.boss u { position: absolute; top: 0; width: 1px; height: 100%; background: #d9d6c4; }
+.keypad { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: rgb(3 5 9 / 60%); pointer-events: auto; }
+.keypad article { padding: 0.8rem 1.2rem; border: 1px solid rgb(180 190 175 / 60%); border-radius: 4px; background: rgb(20 26 25 / 96%); text-align: center; }
+.keypad h3 { margin: 0 0 0.3rem; font-size: 0.85rem; font-weight: normal; }
+.keypad output { display: block; font-size: 1.7rem; letter-spacing: 0.2em; color: var(--amber); }
+.keypad article > div { display: grid; grid-template-columns: repeat(5, 52px); gap: 6px; justify-content: center; margin: 0.5rem 0; }
+.keypad button { min-width: 0; min-height: 48px; padding: 0; margin: 0; }
+.keypad button.wide { grid-column: 1 / -1; }
+.keypad small { opacity: 0.65; }
+/* Clear of the thumb buttons on a phone. */
+@media (pointer: coarse) { .keypad article { margin-right: 6rem; } }
+/* The end of World 3 keeps the theatre in view, with the morning coming in. */
+.screen.ward-dawn { background: linear-gradient(rgb(8 11 18 / 35%), rgb(8 11 18 / 72%)); }

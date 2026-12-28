@@ -223,6 +223,36 @@ export const SURFACES: readonly Surface[] = [
   { kind: 'disc', x: TOWER.x, z: TOWER.z, radius: TOWER.radius - TOWER.wall, height: TOWER.lampRoom, open: LAMP_OPENING },
 ];
 
+/** The buildings, as footprints with one doorway each. Doors are on the street side; the cannery's lower floor is inside its walls. */
+export const BUILDINGS: readonly { x0: number; x1: number; z0: number; z1: number; door: Parameters<typeof building>[4]; base: number; height?: number }[] = [
+  // Cannery, harbourmaster's office, boathouse, net lofts, chapel, lifeboat house, keeper's cottage.
+  { x0: -24, x1: -8, z0: -14, z1: 2, door: { side: 's', at: -16, width: 2.4 }, base: LEVEL.harbour, height: 6 },
+  { x0: 8, x1: 16, z0: -8, z1: 0, door: { side: 's', at: 12 }, base: LEVEL.harbour },
+  { x0: 26, x1: 36, z0: -14, z1: -4, door: { side: 's', at: 31, width: 2.4 }, base: LEVEL.harbour, height: 5 },
+  { x0: -40, x1: -30, z0: -10, z1: -2, door: { side: 's', at: -35 }, base: LEVEL.harbour },
+  { x0: -56, x1: -44, z0: -6, z1: 6, door: { side: 'e', at: 0, width: 2 }, base: LEVEL.harbour, height: 7 },
+  { x0: 42, x1: 50, z0: -12, z1: -4, door: { side: 's', at: 46 }, base: LEVEL.harbour },
+  { x0: 12, x1: 20, z0: -88, z1: -80, door: { side: 'w', at: -84 }, base: LEVEL.island },
+];
+
+/** Whether (x, z) is under a roof: inside a building or the lighthouse. */
+export const underRoof = (x: number, z: number) =>
+  Math.hypot(x - TOWER.x, z - TOWER.z) < TOWER.radius || BUILDINGS.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1);
+
+/**
+ * Shelves with a bandage on each, as in World 1 (blueprint 8: 6 in World 2, 4 on the way and 2 for looking round). Each stands
+ * with its back to a wall and faces along its yaw (0 = +Z).
+ */
+export const SHELVES = [
+  { id: 'k-office-1', x: 12.5, z: -7.52, yaw: 0, level: LEVEL.harbour },
+  { id: 'k-office-2', x: 15.52, z: -3, yaw: -Math.PI / 2, level: LEVEL.harbour },
+  { id: 'k-cannery', x: -8.48, z: 0.9, yaw: -Math.PI / 2, level: LEVEL.harbour },
+  { id: 'k-cottage', x: 17, z: -87.52, yaw: 0, level: LEVEL.island },
+  { id: 'k-chapel', x: -55.52, z: 3, yaw: Math.PI / 2, level: LEVEL.harbour },
+  { id: 'k-lifeboat', x: 46, z: -11.52, yaw: 0, level: LEVEL.harbour },
+] as const;
+export type ShelfId = (typeof SHELVES)[number]['id'];
+
 export const WALLS: readonly Wall[] = [
   // The gate behind the spawn, and the cliff on either side of the road.
   wallX(-4, 4, 44, LEVEL.cliff),
@@ -258,13 +288,7 @@ export const WALLS: readonly Wall[] = [
     wallZ(1, p + 1.5, p + 5.5, LEVEL.mud, 2.4),
     wallZ(2.5, p + 1.5, p + 5.5, LEVEL.mud, 2.4),
   ]),
-  // Buildings (doors from the street side). The cannery's lower floor is inside its walls.
-  ...building(-24, -8, -14, 2, { side: 's', at: -16, width: 2.4 }, LEVEL.harbour, 6),
-  ...building(8, 16, -8, 0, { side: 's', at: 12 }, LEVEL.harbour),
-  ...building(26, 36, -14, -4, { side: 's', at: 31, width: 2.4 }, LEVEL.harbour, 5),
-  ...building(-40, -30, -10, -2, { side: 's', at: -35 }, LEVEL.harbour),
-  ...building(-56, -44, -6, 6, { side: 'e', at: 0, width: 2 }, LEVEL.harbour, 7),
-  ...building(42, 50, -12, -4, { side: 's', at: 46 }, LEVEL.harbour),
+  ...BUILDINGS.flatMap((b) => building(b.x0, b.x1, b.z0, b.z1, b.door, b.base, b.height)),
   // The island's low wall, open at the causeway ramp and the jetty; the jetty's parapets.
   ...wallXGaps(-26, 26, -76, [[-3, 1], [-22, -18]], LEVEL.island, 1),
   wallZ(-26, -112, -76, LEVEL.island, 1),
@@ -273,8 +297,6 @@ export const WALLS: readonly Wall[] = [
   wallZ(-22, -76, -66, LEVEL.island, 1),
   wallZ(-18, -76, -66, LEVEL.island, 1),
   wallX(-22, -18, -66, LEVEL.island, 1),
-  // The keeper's cottage.
-  ...building(12, 20, -88, -80, { side: 'w', at: -84 }, LEVEL.island),
 ];
 
 /**
@@ -292,6 +314,10 @@ export const WOOD_FLOORS: readonly { x0: number; x1: number; z0: number; z1: num
   { x0: -30, x1: -26, z0: -26, z1: -14 },
 ];
 
+/** Where the wind-worn timber creaks (piers, boathouse), and where water drips (cannery, lighthouse stair). Heights in metres. */
+export const CREAKS = [{ x: 6, y: 1.4, z: -20 }, { x: -28, y: 1.4, z: -20 }, { x: 31, y: 4, z: -9 }] as const;
+export const DRIPS = [{ x: -20, y: 2.5, z: -8 }, { x: -12, y: 2.5, z: -5 }, { x: 0.8, y: 5, z: -96.8 }] as const;
+
 /** Solid round things: harbour lamp posts, the quay beacon, the bronze pylons, the stair's central column, the wreck. */
 export const LAMP_POSTS = [-32, -16, 0, 16, 32].map((x) => ({ x, z: 14 }));
 export const BEACON = { x: 6, z: -32, radius: 0.7 };
@@ -301,12 +327,41 @@ export const PYLONS = [0, 1, 2].map((i) => {
 });
 export const WRECK = { x: -36, z: -48, width: 4, depth: 11, rotation: 0.5 };
 
+/**
+ * Cargo left on the quay: crates and barrels, solid, all in corners off every route and clear of everything to be found.
+ * `w` is a crate's side or a barrel's width; `on` stands it on the one before.
+ */
+export const CARGO: readonly { kind: 'crate' | 'barrel'; x: number; z: number; w: number; yaw: number; on?: number }[] = [
+  // Between the office and the boathouse, against the quay wall.
+  { kind: 'crate', x: 18, z: -12.6, w: 1.15, yaw: 0.2 },
+  { kind: 'crate', x: 19.5, z: -12.9, w: 0.95, yaw: -0.3 },
+  { kind: 'crate', x: 18.1, z: -12.6, w: 0.8, yaw: 0.6, on: 1.15 },
+  { kind: 'barrel', x: 17.3, z: -11.2, w: 0.8, yaw: 0 },
+  // Between the boathouse and the lifeboat house.
+  { kind: 'barrel', x: 38, z: -12.9, w: 0.8, yaw: 1 },
+  { kind: 'barrel', x: 39, z: -13, w: 0.8, yaw: 2 },
+  { kind: 'crate', x: 40.4, z: -12.7, w: 1.1, yaw: 0.4 },
+  // Under the cliff, along the back of the street.
+  { kind: 'crate', x: 11, z: 22.9, w: 1.2, yaw: 0.15 },
+  { kind: 'crate', x: 12.5, z: 22.7, w: 1, yaw: -0.4 },
+  { kind: 'crate', x: 11.1, z: 22.9, w: 0.85, yaw: 0.5, on: 1.2 },
+  { kind: 'barrel', x: 9.7, z: 22.9, w: 0.8, yaw: 0 },
+  { kind: 'barrel', x: -12, z: 22.9, w: 0.8, yaw: 0 },
+  { kind: 'barrel', x: -13, z: 22.6, w: 0.8, yaw: 1 },
+  { kind: 'crate', x: -14.4, z: 22.8, w: 1.1, yaw: 0.3 },
+  // Beside the net lofts.
+  { kind: 'crate', x: -28.9, z: -3, w: 1, yaw: 0.1 },
+  { kind: 'barrel', x: -29.1, z: -4.4, w: 0.8, yaw: 0 },
+];
+
 export const COLLIDERS: readonly Banded[] = [
   ...WALLS.map((w): Banded => ({ kind: 'box', x: (w.x0 + w.x1) / 2, z: (w.z0 + w.z1) / 2, width: w.x1 - w.x0, depth: w.z1 - w.z0, rotation: 0 })),
+  ...SHELVES.map((s): Banded => ({ kind: 'box', x: s.x, z: s.z, width: 1.35, depth: 0.55, rotation: s.yaw })),
   ...LAMP_POSTS.map((p): Banded => ({ kind: 'circle', x: p.x, z: p.z, radius: 0.18 })),
   { kind: 'circle', ...BEACON },
   ...PYLONS.map((p): Banded => ({ kind: 'circle', x: p.x, z: p.z, radius: 0.45 })),
   { kind: 'box', ...WRECK },
+  ...CARGO.filter((c) => !c.on).map((c): Banded => (c.kind === 'crate' ? { kind: 'box', x: c.x, z: c.z, width: c.w, depth: c.w, rotation: c.yaw } : { kind: 'circle', x: c.x, z: c.z, radius: c.w / 2 })),
   // The tower: the door is open only at the foot of the stair; above it the wall is whole.
   ...ringWall(TOWER.x, TOWER.z, TOWER.radius, TOWER.wall, 28, [
     { angle: 0, width: TOWER.door, band: { min: LEVEL.island + 2, max: Infinity } },

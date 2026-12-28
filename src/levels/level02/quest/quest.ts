@@ -7,8 +7,8 @@
  * it is never shown as done.
  */
 import { groundAt } from '../../../core/terrain';
-import { GUIDE, LAMP_OPENING, LEVEL, SURFACES, TOWER } from '../harbour.config';
-import { OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
+import { GUIDE, LAMP_OPENING, LEVEL, SHELVES, SURFACES, TOWER, type ShelfId } from '../harbour.config';
+import { LINES, OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
 
 export type ValveId = 'air' | 'feed' | 'vaporiser';
 /** The order the lamp is lit in (blueprint P3): air, then the paraffin feed, then the vaporiser, then the match. */
@@ -25,6 +25,9 @@ export interface Quest {
   valves: ValveId[];
   lamp: boolean;
   fragment: boolean;
+  /** Shelves searched (a bandage each), and how many bandages have been used. */
+  shelves: ShelfId[];
+  healsUsed: number;
   /** The last message is read: the ending plays. */
   ended: boolean;
 }
@@ -39,8 +42,13 @@ export const newQuest = (): Quest => ({
   valves: [],
   lamp: false,
   fragment: false,
+  shelves: [],
+  healsUsed: 0,
   ended: false,
 });
+
+/** Bandages in the bag. */
+export const bandages = (q: Quest) => q.shelves.length - q.healsUsed;
 
 /** Index into OBJECTIVES of what is asked of the player now, or null when nothing is. Step A skips number 8. */
 export function objectiveIndex(q: Quest): number | null {
@@ -70,7 +78,8 @@ export const objectiveLine = (q: Quest): string | null => {
 export type SpotId =
   | 'b1' | 'b2' | 'b3' | 'b4'
   | 'lantern' | 'page' | 'beacon' | 'wheel' | 'paraffin'
-  | 'air' | 'feed' | 'vaporiser' | 'plate' | 'match' | 'fragment';
+  | 'air' | 'feed' | 'vaporiser' | 'plate' | 'match' | 'fragment'
+  | ShelfId;
 
 export interface Spot {
   id: SpotId;
@@ -85,7 +94,8 @@ export interface Spot {
   hold: number;
 }
 
-const floorAt = (x: number, z: number, top = 3) => groundAt(SURFACES, x, z, top) ?? 0;
+/** Looked for from the cliff top down: from any lower, what lies on the cliff road is found on the sea floor under it. */
+const floorAt = (x: number, z: number, top: number = LEVEL.cliff) => groundAt(SURFACES, x, z, top) ?? 0;
 const at = (id: SpotId, x: number, z: number, prompt: string, extra: Partial<Pick<Spot, 'reach' | 'hold' | 'level'>> = {}): Spot => ({
   id,
   x,
@@ -117,11 +127,14 @@ export const SPOTS: readonly Spot[] = [
   at('b4', onFloor(3.2).x, onFloor(3.2).z, PROMPTS.bottle, { reach: 1.2, ...lampRoom }),
   at('match', TOWER.x, TOWER.z, PROMPTS.match, { reach: 1.55, ...lampRoom }),
   at('fragment', TOWER.x, TOWER.z, PROMPTS.fragment, { reach: 1.55, ...lampRoom }),
+  // Used from just in front of the shelf, not from inside it.
+  ...SHELVES.map((s) => at(s.id, s.x + 0.6 * Math.sin(s.yaw), s.z + 0.6 * Math.cos(s.yaw), PROMPTS.shelf, { reach: 1.5, level: s.level })),
 ];
 
 export const spotOf = (id: SpotId) => SPOTS.find((s) => s.id === id)!;
 
 const BOTTLE_OF: Partial<Record<SpotId, BottleId>> = { b1: 'b1', b2: 'b2', b3: 'b3', b4: 'b4' };
+export const isShelf = (id: SpotId): id is ShelfId => SHELVES.some((s) => s.id === id);
 export const bottleAt = (id: SpotId) => BOTTLE_OF[id] ?? null;
 
 /** What the world lets the rules know: whether the cannery floor is dry enough to take what lies on it. */
@@ -131,6 +144,7 @@ export interface Ground {
 
 /** Whether `id` can be used now. Nothing is offered that cannot be done, and the required bottles come first. */
 export function available(q: Quest, id: SpotId, g: Ground): boolean {
+  if (isShelf(id)) return !q.shelves.includes(id);
   switch (id) {
     case 'b1':
     case 'b2':
@@ -178,6 +192,7 @@ export interface Used {
 export function useSpot(q: Quest, id: SpotId): Used {
   const bottle = bottleAt(id);
   if (bottle) return { q, card: bottle };
+  if (isShelf(id)) return { q: { ...q, shelves: [...q.shelves, id] }, notice: LINES.bandageFound };
   switch (id) {
     case 'lantern':
       return { q: { ...q, lantern: true } };

@@ -1,6 +1,6 @@
 /**
  * World 2's two end screens (Step A): drowned, and the ending. The ending shows the Keeper's two lines, then a summary that
- * says plainly this is a build. It records nothing: no completed world, no key fragment, no unlocked World 3.
+ * says plainly this is a build. It records World 2 as finished, which unlocks World 3 and counts its fragment.
  */
 import { useState } from 'react';
 import { useApp } from '../../core/appStore';

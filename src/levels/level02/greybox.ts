@@ -1,12 +1,7 @@
-/**
- * Greybox geometry for World 2 (Stage 2), built from the map data in harbour.config.ts. Flat colours only: this is a
- * layout for review, not art. Each list becomes one merged mesh (one draw call).
- */
+/** The lighthouse's round shapes, built from the map data in harbour.config.ts. look/town.ts gives them their surfaces. */
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three';
-import type { HelixSurface, RampSurface } from '../../core/terrain';
-import { LAMP_OPENING, LEVEL, SURFACES, TOWER, WALLS, HELIX } from './harbour.config';
-
-const BOTTOM = -3;
+import type { HelixSurface } from '../../core/terrain';
+import { HELIX, LAMP_OPENING, LEVEL, TOWER } from './harbour.config';
 
 class Builder {
   positions: number[] = [];
@@ -48,37 +43,6 @@ class Builder {
     g.computeBoundingSphere();
     return g;
   }
-}
-
-/** Colour by what the ground is: so heights and tide zones read at a glance in the greybox. */
-function groundColour(s: RampSurface): number {
-  const top = Math.max(s.from, s.to);
-  if (s.from !== s.to) return 0x6f6a62; // ramps and slipways
-  if (top >= LEVEL.cliff) return 0x4c4f4a;
-  if (top >= LEVEL.island) return 0x5d6260;
-  if (top >= LEVEL.harbour) return 0x5a5d5f;
-  if (top >= 1) return 0x6a5f50; // refuge platforms
-  if (top >= 0) return 0x4d4a44; // cannery floor
-  if (top >= LEVEL.causeway) return 0x575049;
-  if (top >= LEVEL.mud) return 0x3d3a33;
-  return 0x4b4537; // sand
-}
-
-export function groundGeometry() {
-  const b = new Builder();
-  for (const s of SURFACES) {
-    if (s.kind !== 'ramp' || Math.max(s.from, s.to) <= LEVEL.seabed) continue;
-    b.block(s.x, s.z, s.width, s.depth, s.rotation, BOTTOM, s.from, s.to, groundColour(s));
-  }
-  return b.build();
-}
-
-export function wallGeometry() {
-  const b = new Builder();
-  for (const w of WALLS) {
-    b.block((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, w.x1 - w.x0, w.z1 - w.z0, 0, BOTTOM, w.base + w.height, w.base + w.height, 0x7a7670);
-  }
-  return b.build();
 }
 
 /** The tower's wall: a ring of blocks, with the doorway left open below a lintel. */

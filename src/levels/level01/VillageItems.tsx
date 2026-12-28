@@ -1,16 +1,18 @@
 /**
  * The story objects. The flashlight, radio, fuse, key and note are stand-ins
  * built from simple shapes until their models are approved; the canister, gear,
- * bell rope and key fragment are the approved models.
+ * bell rope and key fragment are the approved models. The bandages are the rolls that World 2's shelves carry.
  */
 import { useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { ShelfBandages } from '../ShelfBandages';
 import { useGame } from './story/store';
 import { componentStatus } from './story/story';
 import { radioTurn } from './director/changes';
 import { useChanges } from './director/live';
 import { spot, type Spot } from './interactables';
+import { SUPPLY_SHELVES } from './props';
 
 const Metal = ({ color = '#6d6a66', glow = 0.12 }) => (
   <meshStandardMaterial color={color} roughness={0.45} metalness={0.6} emissive={color} emissiveIntensity={glow} />
@@ -166,6 +168,7 @@ export function VillageItems() {
           <Flashlight />
         </group>
       )}
+      <ShelfBandages shelves={SUPPLY_SHELVES.filter((s) => !story.supplies.includes(s.id))} />
       {/* The radio may have been turned while the player was away (see director/changes). */}
       <group {...at({ ...spot('radio'), yaw: spot('radio').yaw + radioTurn(changes) })}>
         <Radio live={story.radioHeard} />

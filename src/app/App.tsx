@@ -2,8 +2,11 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { cinematicEnabled, readOpening, sceneMayMount, shouldPlayOpening, type Entry } from '../cinematic/flow';
 import { useApp } from '../core/appStore';
 import { useWorld } from '../core/activeWorld';
+import { isUnlocked } from '../core/worlds';
 import { resumeQuest, startQuest } from '../levels/level02/quest/store';
 import { HarbourEnding, HarbourOver } from '../levels/level02/HarbourEnding';
+import { resumeWard, startWard } from '../levels/level03/store';
+import { WardEnding, WardOver } from '../levels/level03/WardEnd';
 import { assetUrl, loadImage } from '../core/assets';
 import { installAudioUnlock } from '../core/audio/context';
 import { strikePlayer } from '../levels/level01/danger';
@@ -38,6 +41,8 @@ const AudioDebug = lazy(() => import('../ui/AudioDebug'));
 const Practice = lazy(() => import('../ui/Practice'));
 /** World 2's HUD, fetched only when World 2 is entered. */
 const HarbourHud = lazy(() => import('../levels/level02/HarbourHud'));
+/** World 3's HUD, likewise. */
+const WardHud = lazy(() => import('../levels/level03/WardHud'));
 // The opening cinematic: its own chunk, fetched only when it is going to play (New Game, Watch the opening, ?cinematic).
 const CinematicPlayer = lazy(() => import('../cinematic/CinematicPlayer'));
 
@@ -132,6 +137,19 @@ export function App() {
     [enter, load],
   );
 
+  /** Starts World 3 in the courtyard, or continues it from its saved checkpoint. Never before World 2 is complete. */
+  const beginWard = useCallback(
+    async (mode: 'new' | 'continue' = 'new') => {
+      if (!isUnlocked(3)) return;
+      if (probeGpu() === null) return useApp.getState().fail(NO_WEBGL_MESSAGE);
+      resetInput();
+      enter(3);
+      if (mode === 'new' || !resumeWard()) startWard();
+      return load();
+    },
+    [enter, load],
+  );
+
   /** Plays the opening if the flow says this way in should. The game loads underneath it either way. */
   const playOpening = useCallback((entry: Entry) => {
     if (!shouldPlayOpening({ entry, enabled: true, setting: readOpening(), hasSave: readSave() !== null })) return;
@@ -210,6 +228,7 @@ export function App() {
         <WorldsScreen
           onPlay={(number, mode) => {
             if (number === 2) return void beginHarbour(mode);
+            if (number === 3) return void beginWard(mode);
             if (number !== 1) return;
             playOpening('worlds');
             void begin(readSave());
@@ -227,6 +246,11 @@ export function App() {
           <HarbourHud isTouch={isTouch} />
         </Suspense>
       )}
+      {world === 3 && (
+        <Suspense fallback={null}>
+          <WardHud isTouch={isTouch} />
+        </Suspense>
+      )}
       {phase === 'playing' && isTouch && <TouchControls />}
       {phase === 'paused' && (
         <PauseMenu
@@ -237,13 +261,15 @@ export function App() {
             useMap.getState().show();
             resume();
           }}
-          onRestart={() => (world === 2 ? beginHarbour('new') : begin())}
+          onRestart={() => (world === 3 ? beginWard('new') : world === 2 ? beginHarbour('new') : begin())}
           onMenu={() => useApp.getState().setPhase('title')}
         />
       )}
       {phase === 'journal' && <Journal />}
       {phase === 'over' &&
-        (world === 2 ? (
+        (world === 3 ? (
+          <WardOver onMenu={() => useApp.getState().setPhase('title')} />
+        ) : world === 2 ? (
           <HarbourOver onMenu={() => useApp.getState().setPhase('title')} />
         ) : (
           <GameOver onRetry={() => begin()} onMenu={() => useApp.getState().setPhase('title')} />
@@ -253,7 +279,7 @@ export function App() {
           <Practice />
         </Suspense>
       )}
-      {phase === 'complete' && (world === 2 ? <HarbourEnding /> : <Ending />)}
+      {phase === 'complete' && (world === 3 ? <WardEnding /> : world === 2 ? <HarbourEnding /> : <Ending />)}
       {phase === 'error' && <ErrorScreen />}
       {query.has('fps') && <FpsMeter />}
       {query.has('navbench') && (

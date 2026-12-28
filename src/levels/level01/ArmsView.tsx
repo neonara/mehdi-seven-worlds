@@ -31,8 +31,7 @@ import { body } from '../../player/body';
 import { useVitals } from '../../player/vitals';
 import { createGait } from '../../player/gait';
 import { createSway } from '../../player/arms/sway';
-import { armsActionFor } from './armsActions';
-import { wallsFor } from './level01.colliders';
+import { villageHost, type ArmsHost } from './armsHost';
 import { WEAPON_ORDER } from '../../core/combat/arsenal';
 import { holstered } from '../../core/combat/loadout';
 import { useArsenal } from './arsenal';
@@ -42,10 +41,7 @@ import { createHeldGuns, HOLD } from './heldGuns';
 import { useLoadout } from './loadout';
 import { pipe, useSwing } from './melee';
 import { kick } from '../../player/kick';
-import { fx } from './director/live';
-import { inIntro, useGame } from './story/store';
 import { closeReach, reachOf, torchBeam } from './torchBeam';
-import { watcherBody } from './watcher/encounter';
 
 /** The field of view the arms were posed for; they keep this size as the world's view widens. */
 const ARMS_FOV = 58;
@@ -161,7 +157,7 @@ function prepare(gltf: GLTF) {
   return { scene, torch, lens, aim, glow, pipe: held, tip: scene.getObjectByName('PipeTip'), hands: hands as Record<Side, NonNullable<typeof torch>>, mixer, actions };
 }
 
-export default function ArmsView() {
+export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
   const gltf = useLoader(GLTFLoader, ARMS_URL);
   const model = useMemo(() => prepare(gltf), [gltf]);
   const animator = useMemo(createArmsAnimator, []);
@@ -184,13 +180,7 @@ export default function ArmsView() {
   const shown = useRef<ArmsFrame | null>(null);
   const eye = useRef<PerspectiveCamera | null>(null);
 
-  useEffect(
-    () =>
-      useGame.subscribe(({ action }, before) => {
-        if (action && action !== before.action) animator.play(armsActionFor(action));
-      }),
-    [animator],
-  );
+  useEffect(() => host.watch((action) => void animator.play(action)), [animator, host]);
 
   useEffect(
     () =>
@@ -218,15 +208,6 @@ export default function ArmsView() {
         if (drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as 'handgun' | 'rifle'))) animator.play('pipe-pickup');
       }),
     [animator, guns],
-  );
-
-  useEffect(
-    () =>
-      useGame.subscribe(({ story, run }, before) => {
-        // Reaching for it, not loading a game that already has it.
-        if (story.weapon && !before.story.weapon && run === before.run) animator.play('pipe-pickup');
-      }),
-    [animator],
   );
 
   // For tests and for trying the actions nothing in the game causes yet.
@@ -276,14 +257,13 @@ export default function ArmsView() {
 
   useFrame(({ camera }, delta) => {
     const { phase } = useApp.getState();
-    const { story, dialogue } = useGame.getState();
     const playing = phase === 'playing';
     const dt = playing ? Math.min(delta, MAX_FRAME) : 0;
     eye.current = camera as PerspectiveCamera;
 
     // Not during the title cards and narration, the ending, or before play begins.
     held.current!.visible =
-      !inIntro(dialogue) && !story.complete && (playing || phase === 'paused' || phase === 'journal');
+      !host.hidden() && (playing || phase === 'paused' || phase === 'journal');
 
     // A firearm in hand: held in the pipe's grip, with the pipe itself out of sight.
     const loadout = useLoadout.getState().l;
@@ -301,8 +281,8 @@ export default function ArmsView() {
           footfall: stride.footfall,
           grounded,
           crouched: body.crouch > 0.5,
-          torchOn: story.items.includes('flashlight') && story.flashlightOn,
-          pipe: PIPE_ENABLED && (gun !== null || (story.weapon && !(SLOTS_ENABLED && (holstered(loadout) || loadout.active !== 0)))),
+          torchOn: host.hasTorch() && host.torchOn(),
+          pipe: PIPE_ENABLED && (gun !== null || (host.hasPipe() && !(SLOTS_ENABLED && (holstered(loadout) || loadout.active !== 0)))),
         },
         // Where the pipe meets something the arms stop for an instant.
         (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),
@@ -331,9 +311,9 @@ export default function ArmsView() {
     const widen = Math.tan(((camera as PerspectiveCamera).fov * Math.PI) / 360) / Math.tan((ARMS_FOV * Math.PI) / 360);
     lens.current!.scale.set(widen * SCALE, widen * SCALE, SCALE);
 
-    torchBeam.held = held.current!.visible && model.torch.visible && story.flashlightOn;
+    torchBeam.held = held.current!.visible && model.torch.visible && host.torchOn();
     // The lens goes dark with the torch when the director makes it stutter.
-    model.glow.visible = torchBeam.held && fx.torch > 0.05;
+    model.glow.visible = torchBeam.held && host.torchPower() > 0.05;
     if (!torchBeam.held) return;
     held.current!.updateMatrixWorld(true);
     // Where the lens and the torch's line are, seen from the eye at real size.
@@ -346,9 +326,10 @@ export default function ArmsView() {
     held.current!.localToWorld(torchBeam.target);
     held.current!.localToWorld(torchBeam.origin);
 
-    const walls = wallsFor({ churchOpen: story.churchOpen });
+    const walls = host.walls();
     seen.current.reach = reachOf(camera.position, torchBeam.origin, walls);
-    if (watcherBody.radius > 0) seen.current.reach = Math.min(seen.current.reach, closeReach(camera.position, watcherBody));
+    const close = host.close();
+    if (close) seen.current.reach = Math.min(seen.current.reach, closeReach(camera.position, close));
     // Drawn back towards where the light is without the arms, just below the eye.
     below.copy(camera.position).y -= 0.15;
     torchBeam.origin.sub(below).multiplyScalar(seen.current.reach).add(below);

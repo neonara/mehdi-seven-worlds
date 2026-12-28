@@ -191,20 +191,26 @@ test.describe('World 2 greybox, touch 844x390', () => {
   });
 });
 
-test.describe('World 2 footsteps', () => {
+/** Records every one-shot sound the game asks for, in window.__played. */
+async function record(page: Page) {
+  await page.evaluate(() => {
+    const engine = window.__audio!;
+    const log: string[] = [];
+    (window as unknown as { __played: string[] }).__played = log;
+    const play = engine.play.bind(engine);
+    engine.play = ((id: string, o?: unknown) => (log.push(id), play(id, o as never))) as typeof engine.play;
+  });
+}
+
+const played = (page: Page) => page.evaluate(() => (window as unknown as { __played: string[] }).__played);
+
+test.describe('World 2 movement sounds', () => {
   test('walking down the road asks for the approved step sounds, and only those', async ({ page }) => {
     test.setTimeout(120_000);
     const problems = watch(page);
     await finishedWorld1(page);
     await enterHarbour(page, 'Click to enter');
-    // Record every sound the game asks for.
-    await page.evaluate(() => {
-      const engine = window.__audio!;
-      const log: string[] = [];
-      (window as unknown as { __played: string[] }).__played = log;
-      const play = engine.play.bind(engine);
-      engine.play = ((id: string, o?: unknown) => (log.push(id), play(id, o as never))) as typeof engine.play;
-    });
+    await record(page);
     await page.mouse.move(640, 360);
     await page.keyboard.down('KeyW');
     await expect.poll(async () => (await state(page)).z, { timeout: 60_000 }).toBeLessThan(20);
@@ -212,14 +218,88 @@ test.describe('World 2 footsteps', () => {
     const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
     expect(played.length).toBeGreaterThan(5);
     expect(new Set(played)).toEqual(new Set(['step.cobble']));
-    // The four steps' recordings (15 files: 5 cobble, 3 stone, 4 wood, 3 mud) loaded, and nothing else did.
+    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) loaded, nothing else.
     const stats = await page.evaluate(() => window.__audio!.stats());
     expect(stats.failed).toEqual([]);
-    expect(stats.loaded).toBe(15);
+    expect(stats.loaded).toBe(35);
+    expect(Object.values(stats.loops)).toContain('amb.wind');
     // Standing still adds nothing.
     const n = played.length;
     await page.waitForTimeout(1200);
     expect((await page.evaluate(() => (window as unknown as { __played: string[] }).__played)).length).toBe(n);
+    expect(problems).toEqual([]);
+  });
+
+  test('jumping, landing, crouching and dodging are heard; a long sprint brings breathing; a splash is not a thud', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    await record(page);
+    await page.mouse.move(640, 360);
+    await page.waitForTimeout(300);
+
+    await page.keyboard.press('Space');
+    await expect.poll(() => played(page)).toEqual(['player.cloth', 'player.land']);
+    await page.keyboard.down('KeyC');
+    await expect.poll(async () => (await state(page)).crouch).toBeGreaterThan(0.99);
+    await page.keyboard.up('KeyC');
+    await expect.poll(async () => (await state(page)).crouch).toBeLessThan(0.01);
+    expect(await played(page)).toEqual(['player.cloth', 'player.land', 'player.cloth', 'player.cloth']);
+    await page.keyboard.press('KeyV');
+    await expect.poll(async () => (await played(page)).filter((id) => id === 'player.cloth').length).toBe(4);
+
+    // Out of breath after a few seconds' sprint, and it settles at rest.
+    const breathing = () => page.evaluate(() => window.__audio!.stats().loops.breath ?? null);
+    expect(await breathing()).toBeNull();
+    await page.evaluate(() => window.__harbour!.place(0, 40, 0, 6.3));
+    await page.keyboard.down('ShiftLeft');
+    await page.keyboard.down('KeyW');
+    await expect.poll(breathing, { timeout: 15_000 }).toBe('player.breath');
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ShiftLeft');
+    await expect.poll(breathing, { timeout: 15_000 }).toBeNull();
+
+    // Deep water: the jump rustles, coming down does not thud, and no foot falls.
+    await page.evaluate(() => window.__harbour!.place(25, -40, 0, 0.5));
+    await page.waitForTimeout(500);
+    const before = (await played(page)).length;
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(1500);
+    expect((await played(page)).slice(before)).toEqual(['player.cloth']);
+    expect(problems).toEqual([]);
+  });
+
+  test('taking, reading, going under and drowning are heard; drips in the cannery', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    await record(page);
+    const not = (ids: string[], ...skip: string[]) => ids.filter((id) => !skip.some((s) => id.startsWith(s)));
+    // A message: the paper opens; closing it takes it.
+    // Walked to from the gate, as a player does, not placed: it must be on the road and in reach.
+    await page.mouse.move(640, 360);
+    await page.keyboard.down('KeyW');
+    await expect(page.locator('.prompt')).toContainText('Read the message');
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('KeyE');
+    await expect(page.locator('.bottle-card')).toBeVisible();
+    await page.keyboard.press('KeyE');
+    await expect(page.locator('.bottle-card')).toHaveCount(0);
+    expect(not(await played(page), 'step', 'player').sort()).toEqual(['item.pickup', 'journal.close', 'journal.open']);
+    await page.evaluate(() => window.__harbour!.place(-16, 1, 0, 1.5));
+    await expect.poll(() => page.evaluate(() => Object.values(window.__audio!.stats().loops))).toContain('amb.drip');
+    // High tide, open sea: hurt, then the end.
+    await page.evaluate(() => {
+      window.__harbour!.clock.played = 160;
+      window.__vitals!.getState().reset(12);
+      window.__harbour!.place(25, -40, 0, 0.5);
+    });
+    await expect(page.getByRole('heading', { name: 'YOU DROWNED' })).toBeVisible({ timeout: 40_000 });
+    const end = await played(page);
+    expect(end).toContain('player.hurt');
+    expect(end.at(-1)).toBe('player.death');
     expect(problems).toEqual([]);
   });
 });

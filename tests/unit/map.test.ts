@@ -3,8 +3,9 @@ import { BOUNDS, LANDMARKS, mapBuildings, markers } from '../../src/levels/level
 import { BUILDINGS } from '../../src/levels/level01/level01.config';
 import { SPOTS } from '../../src/levels/level01/interactables';
 import { parseSave } from '../../src/levels/level01/story/save';
+import { SUPPLY_SHELVES } from '../../src/levels/level01/props';
 import { PIPE_SPOT } from '../../src/levels/level01/pipeSpot';
-import { interact, newStory, objective, objectiveLog, ringBell, type StoryState, type Target } from '../../src/levels/level01/story/story';
+import { interact, newStory, SUPPLIES, objective, objectiveLog, ringBell, type StoryState, type Target } from '../../src/levels/level01/story/story';
 
 const ids = (s: StoryState, pipe = true) => markers(s, { pipe }).map((m) => m.id).sort();
 const run = (targets: Target[], from = newStory()) =>
@@ -131,5 +132,18 @@ describe('what the player has explored is saved', () => {
   });
   it('refuses duplicates', () => {
     expect(save({ ...newStory(), explored: ['garage', 'garage'] })).toBeNull();
+  });
+});
+
+describe('the bandages on the shelves', () => {
+  it('has a shelf for every supply, right behind the spot it is taken from, facing it', () => {
+    expect(SUPPLY_SHELVES.map((s) => s.id).sort()).toEqual([...SUPPLIES].sort());
+    for (const shelf of SUPPLY_SHELVES) {
+      const at = SPOTS.find((s) => s.id === shelf.id)!;
+      const [dx, dz] = [at.x - shelf.x, at.z - shelf.z];
+      const ahead = dx * Math.sin(shelf.yaw) + dz * Math.cos(shelf.yaw);
+      expect(ahead, shelf.id).toBeGreaterThan(0.2);
+      expect(Math.hypot(dx, dz), shelf.id).toBeLessThan(0.5);
+    }
   });
 });

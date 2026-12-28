@@ -17,7 +17,8 @@ export interface World {
 export const WORLDS: World[] = [
   { number: 1, name: 'Forgotten Village', status: 'playable' },
   { number: 2, name: 'The Drowned Lighthouse', status: 'building' },
-  ...Array.from({ length: 5 }, (_, i): World => ({ number: i + 3, name: null, status: 'planned' })),
+  { number: 3, name: 'The Night Ward', status: 'playable' },
+  ...Array.from({ length: 4 }, (_, i): World => ({ number: i + 4, name: null, status: 'planned' })),
 ];
 
 export const worldOf = (number: number): World | undefined => WORLDS.find((w) => w.number === number);

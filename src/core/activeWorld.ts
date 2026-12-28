@@ -10,3 +10,6 @@ export const useWorld = create<{ number: number; enter: (number: number) => void
 }));
 
 export const activeWorld = () => useWorld.getState().number;
+
+/** Worlds in which Mehdi can fight: World 2 has no enemies yet, so its buttons and clicks stay plain. */
+export const hasCombat = (number: number) => number !== 2;

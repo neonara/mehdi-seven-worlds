@@ -1,0 +1,80 @@
+# World 3: The Night Ward. Design record and decisions
+
+Written 28 Dec 2026, before implementation. Canon comes from `design/story-bible-proposal.md` (row 3 of the seven worlds)
+and is not changed. Everything marked **new** was decided here because the canon is silent, and is open to correction.
+
+## 1. Canon (kept as written)
+| Fact | Source |
+|---|---|
+| The Night Ward, a hospital with no dawn | story bible |
+| Guardian: the Matron, who hunts by sound | story bible |
+| Move quietly, read the charts, bring the power back | story bible |
+| Clue: a chart in Nour's name, dated tomorrow | story bible |
+| Reward: fragment 3. Mehdi learns she is unhurt, but being made to forget | story bible |
+| World 4 is where her memories are kept (its name is never shown while it is locked) | story bible |
+| Nour never appears; no face and no belongings are invented | standing rule |
+
+## 2. What the audit found
+- World 1 is complete: combat, arsenal, bugs, Watcher, saves, audio approval list.
+- World 2 ships as "Step A": objectives, tide, saves and an ending, but no enemies or boss, and its ending recorded nothing,
+  so World 3 could never unlock.
+- Reusable as they are: player controller, arms, vitals, melee, firearm, hitscan, arsenal, score, nav grid, navigator, audio engine,
+  post-processing, quality tiers, touch controls, campaign carry-over.
+- Missing for World 3: sound as a gameplay system, an enemy that hunts by it, humanoid enemies, lures, a boss, interior lighting.
+
+## 3. New decisions
+**One idea: the ward is quiet, and everything you do is heard.** The Matron is blind. She knows only what she hears, and goes to
+where the sound was, not to where Mehdi is. Standing still beside her is safe until she touches you.
+
+- **Arrival.** Mehdi steps out of the lighthouse beam into a walled courtyard in the rain. Every clock reads 5:59.
+- **The staff** are empty uniforms: nobody is inside. (No gore, and no victims are beaten.)
+- **Sutures** use World 1's crawler model in a pale finish. They wait under beds, bite, and go back under.
+- **Orderlies** see and hear, patrol, search, stagger and collapse into empty cloth.
+- **The Matron** stalks from the third chart onward and cannot be killed there. In the theatre she can.
+- **Trays** can be set to fall after four seconds, so the noise is somewhere Mehdi is not.
+- **Theatre lamps** are the only light she cannot bear. Under one she can be hurt.
+- **Room 7.** Nour wrote one name on the wall so as not to lose it. That name is Mehdi's.
+- **Ending.** The clock moves to six and the first dawn comes through the theatre's dome.
+
+## 4. Objective chain
+1. Enter the hospital. 2. Read the admissions register. 3. Find the night porter's keys (safe room, save).
+4. Read the three charts in Ward Three. 5. Open the dispensary cabinet and take the fuse (code from the charts).
+6. Restore the power (save). 7. Find Room 7 (save). 8. Reach the theatre and face the Matron (safe room, save).
+9. Take the third fragment.
+
+Optional: five patients' wristbands, the day room, the linen store behind a barricade, a handgun, ammunition, bandages.
+
+## 5. The Matron, in the theatre (three phases, 300 health each)
+| Phase | What she does | How she is beaten |
+|---|---|---|
+| 1 | Hunts by sound; reaching blow with a 0.9 s warning | Set a tray under a lamp, go quietly to its switch, light it when she arrives |
+| 2 | Also screams: a ring that crosses the floor. Calls two orderlies | A pillar stops the ring; so does a dodge |
+| 3 | Deaf and wild: aims, then charges in a straight line | Dodge; she hits the wall and is open |
+
+## 6. Audio
+Only ids already in `level01/audio/approved.ts` are used. No list is changed. Doors, switches, pickups, the generator and music
+have recordings that are not approved, so they are silent.
+
+## 7. World 4
+Finishing World 3 calls `completeWorld(3)`. World 4 then shows as unlocked and "Not built yet"; it cannot be entered.
+
+## 8. Launch and review route
+`npm run dev`, then open the address Vite prints. World 3 opens from **Worlds** once World 2 is finished.
+
+To review it without finishing World 2, use a private browser window (so a real save is not touched), and in its console run
+`localStorage.setItem('mehdi.worlds', '[1,2]')`, then reload and choose World 3. Entered that way, he has no weapon until the
+pipe in the porter's lodge.
+
+This route contains spoilers. North is ahead on arrival.
+1. **Courtyard.** Cross it and go in by the porch.
+2. **Entrance hall.** Read the register on the desk. The day room is east: one orderly, a wristband, a bandage, ammunition.
+3. **Porter's lodge**, west of the hall. Safe, and it saves. Pipe, keys, a note, a bandage.
+4. **Main corridor**, then **Ward Three** to the west. Three charts at the beds. Crouch: things under the beds wake at footsteps.
+5. **Dispensary**, east of the corridor. The cabinet code is the three doses in the order they were given: 4 1 7.
+6. **Plant room**, east, further along. Fit the fuse. It saves, and the noise brings company.
+7. **Linen store**, west, behind the barricade: the handgun and a wristband. Optional.
+8. **Rooms 5, 6 and 7**, west side of the north corridor. Wristbands in 5 and 6. Read the wall in 7; it saves.
+9. **Scrub room**, at the north end, east. Safe, and it saves. Then the **theatre**.
+10. **The Matron.** Knock a tray over under a lamp, crouch to that lamp's switch, throw it when she comes, and strike while her
+    bar is gold. When she starts to charge, dodge so that she hits a wall.
+11. Take the fragment. World selection then shows 3 of 7 fragments.

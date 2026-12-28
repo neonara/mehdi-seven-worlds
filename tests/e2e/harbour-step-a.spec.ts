@@ -3,11 +3,11 @@
  * office, beacon, the sluice wheel held for four seconds, the drained cannery, the paraffin, the tower door, the lamp's
  * valves (wrong order first), the match, the fragment and the last message. Long walks are done by placing the player (the
  * walking itself is in harbour.spec.ts); every use of E is real. Also: touch Use, drowning and Retry, Continue, and
- * World 1's records untouched with World 3 still locked. A step log with timestamps is attached to the playthrough.
+ * World 1's records untouched and World 3 unlocked by the ending. A step log with timestamps is attached to the playthrough.
  */
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { LEVEL, TOWER } from '../../src/levels/level02/harbour.config';
+import { LEVEL, SHELVES, TOWER } from '../../src/levels/level02/harbour.config';
 import { spotOf, type SpotId } from '../../src/levels/level02/quest/quest';
 import { BOTTLES, ENDING_CARDS, LINES, OBJECTIVES, PLATE, STEP_A } from '../../src/levels/level02/quest/text';
 
@@ -208,16 +208,17 @@ test.describe('World 2 Step A, desktop playthrough', () => {
     await page.screenshot({ path: info.outputPath('09-summary.png') });
     await step('ending shown');
 
-    // Nothing was recorded: no save, no campaign progress, World 1 untouched, World 3 still not playable.
+    // World 2 is recorded as finished, which unlocks World 3. Its save is gone and World 1 is untouched.
     const keys = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
     expect(keys['mehdi.level02']).toBeUndefined();
-    expect(keys['mehdi.worlds']).toBe('[1]');
+    expect(keys['mehdi.worlds']).toBe('[1,2]');
     expect(keys['mehdi.level01.clock']).toBe('123');
     expect(Object.keys(keys).filter((k) => /fragment|campaign/i.test(k))).toEqual([]);
     await page.getByRole('button', { name: 'World selection' }).click();
-    await expect(page.locator('.worlds li').nth(2).getByRole('button')).toBeDisabled();
-    await expect(page.locator('.campaign')).toContainText('Key fragments 1 / 7');
-    await step('World 3 locked, fragments unchanged');
+    await expect(page.locator('.worlds li').nth(2).getByRole('button')).toBeEnabled();
+    await expect(page.locator('.worlds li').nth(3).getByRole('button')).toBeDisabled();
+    await expect(page.locator('.campaign')).toContainText('Key fragments 2 / 7');
+    await step('World 3 unlocked, two fragments');
 
     writeFileSync(info.outputPath('step-log.txt'), log.join('\n') + '\n');
     expect(problems).toEqual([]);
@@ -257,6 +258,45 @@ test.describe('World 2 Step A, drowning and Continue', () => {
     await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
     expect((await quest(page)).office).toBe(true);
     expect(await page.evaluate(() => localStorage.getItem('mehdi.worlds'))).toBe('[1]');
+    expect(problems).toEqual([]);
+  });
+});
+
+test.describe('World 2 Step A, bandages', () => {
+  test('a shelf gives one, H uses it, and it is kept at the next checkpoint', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    const health = () => page.evaluate(() => window.__vitals!.getState().v.health);
+    await expect(page.locator('.kits')).toHaveText('Bandages 0');
+    await page.keyboard.press('KeyH');
+    // Every shelf can be stood at and searched. The prompt goes with the bandage.
+    for (const [i, s] of SHELVES.entries()) {
+      const spot = spotOf(s.id);
+      await page.evaluate(([x, z, yaw, g]) => window.__harbour!.place(x, z, yaw, g), [spot.x + 0.3 * Math.sin(s.yaw), spot.z + 0.3 * Math.cos(s.yaw), s.yaw, s.level + 0.3]);
+      await expect(page.locator('.prompt')).toContainText('Take the bandage');
+      if (i === 0) {
+        await page.waitForTimeout(400);
+        await page.screenshot({ path: info.outputPath('shelf.png') });
+      }
+      await page.keyboard.press('KeyE');
+      if (i === 0) {
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: info.outputPath('shelf-taken.png') });
+      }
+      await expect(page.locator('.kits')).toContainText(`Bandages ${i + 1}`);
+      await expect(page.locator('.prompt')).toHaveCount(0);
+    }
+    // Unhurt, it is not wasted; hurt, +40.
+    await page.keyboard.press('KeyH');
+    await expect(page.locator('.kits')).toHaveText('Bandages 6');
+    await page.evaluate(() => window.__vitals!.getState().reset(35));
+    await expect(page.locator('.kits')).toContainText('press H');
+    await page.keyboard.press('KeyH');
+    await expect.poll(health).toBe(75);
+    await expect(page.locator('.kits')).toContainText('Bandages 5');
+    await expect(page.locator('.notice')).toHaveText('Bandaged: +40 health');
     expect(problems).toEqual([]);
   });
 });
@@ -304,7 +344,7 @@ test.describe('World 2 Step A, what the game tells you', () => {
 
     // Two metres from the message: facing it there is a prompt, looking away there is none.
     const b1 = spotOf('b1');
-    const stand = (yaw: number) => page.evaluate(([x, z, g, y]) => window.__harbour!.place(x, z, y, g + 0.3), [b1.x, b1.z + 2, b1.level, yaw]);
+    const stand = (yaw: number) => page.evaluate(([x, z, g, y]) => window.__harbour!.place(x, z, y, g + 1.2), [b1.x, b1.z + 2, b1.level, yaw]);
     await stand(0);
     await expect(page.locator('.prompt')).toContainText(b1.prompt);
     await stand(Math.PI);
@@ -418,10 +458,25 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
       await expect(page.locator('.bell-bar')).toBeVisible();
       await expect.poll(() => page.evaluate(() => window.__harbour!.quest.getState().sluiceShut), { timeout: 15_000 }).toBe(true);
       await use.dispatchEvent('pointerup');
+      // Hurt, with a bandage: the Heal button shows beside Use.
+      await page.evaluate(() => {
+        const h = window.__harbour!.quest;
+        h.setState({ q: { ...h.getState().q, shelves: ['k-chapel'] } });
+        window.__vitals!.getState().reset(50);
+      });
+      const heal = page.getByRole('button', { name: 'Heal 1' });
+      await expect(heal).toBeVisible();
+      await page.screenshot({ path: info.outputPath('touch-heal.png') });
       // The Use button is clear of the other buttons.
       const boxes = await page.locator('.touch-button').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.left, r.top, r.right, r.bottom] as const; }));
       const u = boxes.find((b) => b[0] === 'Use');
       if (u) for (const b of boxes) if (b !== u) expect(b[1] >= u[3] || b[3] <= u[1] || b[2] >= u[4] || b[4] <= u[2], `${b[0]} overlaps Use`).toBe(true);
+      const h = boxes.find((b) => b[0] === 'Heal 1')!;
+      expect(h[2]).toBeGreaterThanOrEqual(0);
+      for (const b of boxes) if (b !== h) expect(b[1] >= h[3] || b[3] <= h[1] || b[2] >= h[4] || b[4] <= h[2], `${b[0]} overlaps Heal`).toBe(true);
+      await heal.tap();
+      await expect(heal).toHaveCount(0);
+      expect(await page.evaluate(() => window.__vitals!.getState().v.health)).toBe(90);
       expect(problems).toEqual([]);
     });
   });

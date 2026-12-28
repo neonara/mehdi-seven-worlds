@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useApp } from '../core/appStore';
-import { activeWorld } from '../core/activeWorld';
+import { activeWorld, hasCombat } from '../core/activeWorld';
 import { worldActions } from '../core/worldActions';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
@@ -59,9 +59,17 @@ export function useDesktopInput() {
       syncShift(e.shiftKey);
       if (e.code === 'KeyE') input.use = true;
       // Actions happen once per press, never by holding a key down while walking.
-      // Worlds other than the first have no story actions yet: moving, jumping, dodging, the map and pause only.
+      // Worlds after the first register what their keys do in worldActions; weapons are shared by every world with a fight in it.
       if (press && activeWorld() !== 1) {
+        if (worldActions.key?.(e.code)) return e.preventDefault();
         if (e.code === 'KeyE') return void worldActions.use?.();
+        if (e.code === 'KeyF') return void worldActions.torch?.();
+        if (SLOTS_ENABLED && hasCombat(activeWorld())) {
+          if (e.code === 'KeyR') return void (input.reload = true);
+          const slot = /^(?:Digit|Numpad)([123])$/.exec(e.code)?.[1];
+          if (slot) return useLoadout.getState().choose(Number(slot) - 1);
+        }
+        if (e.code === 'KeyH') return void worldActions.heal?.();
         if (e.code === 'Space' || e.code === 'Enter') worldActions.dismiss?.();
         if (e.code === 'KeyV') return void (input.dodge = true);
         if (isMapKey(e)) return useMap.getState().toggle();
@@ -102,8 +110,8 @@ export function useDesktopInput() {
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
-      // Nothing to swing or fire outside World 1 yet: a click only takes the mouse.
-      if (activeWorld() !== 1) {
+      // Nothing to swing or fire in World 2 yet: a click only takes the mouse.
+      if (!hasCombat(activeWorld())) {
         if (!document.pointerLockElement) requestPointerLock();
         return;
       }

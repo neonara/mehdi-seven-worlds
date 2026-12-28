@@ -7,7 +7,8 @@ export function HitMarker() {
   useEffect(
     () =>
       combatEvents.on((event) => {
-        if (event.kind === 'bug' && event.what === 'died') setMark((m) => ({ n: m.n + 1, kill: true }));
+        if (event.kind === 'staff') event.what !== 'glance' && setMark((m) => ({ n: m.n + 1, kill: event.what === 'died' }));
+        else if (event.kind === 'bug' && event.what === 'died') setMark((m) => ({ n: m.n + 1, kill: true }));
         else if (event.kind === 'bullet' && event.on !== 'wall' && event.on !== 'ground') setMark((m) => ({ n: m.n + 1, kill: false }));
       }),
     [],

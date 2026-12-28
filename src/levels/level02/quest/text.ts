@@ -5,6 +5,7 @@
  * change them. The rest comes from the design blueprint or is a plain label (a verb on a prompt, a heading). Anything
  * new needs the user's approval first.
  */
+import { COMBAT } from '../../../core/combat/config';
 
 /** The nine objectives. Number 8 belongs to the final version of World 2 and is not a step of Step A. */
 export const OBJECTIVES = [
@@ -80,6 +81,9 @@ export const LINES = {
   sluiceTrapped: "The sea's inside now.",
   deepWater: 'Get to higher ground',
   wading: 'Wading',
+  /** World 1's own words for the same things. */
+  bandageFound: 'Found a bandage',
+  bandaged: `Bandaged: +${COMBAT.healAmount} health`,
 };
 
 /** The Keeper's line (the user's wording, approved) and the second ending card, from the blueprint. */
@@ -90,7 +94,7 @@ export const STEP_A = {
   tag: 'World 2 · Step A build, no enemies yet',
   heading: 'THE DROWNED LIGHTHOUSE',
   title: 'STEP A BUILD',
-  note: 'The Undertow and the rest of World 2 are still to be built. World 3 stays locked.',
+  note: 'The Undertow and the rest of World 2 are still to be built. World 3 is unlocked.',
 };
 
 export const OVER = { heading: 'THE DROWNED LIGHTHOUSE', title: 'YOU DROWNED' };
@@ -109,6 +113,7 @@ export const PROMPTS = {
   fragment: 'Take the fragment',
   page: 'Read the page',
   plate: 'Read the plate',
+  shelf: 'Take the bandage',
 } as const;
 
 /** Names on the map, for what the player has found or can find. */

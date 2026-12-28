@@ -18,6 +18,8 @@ export type CombatEvent =
   | { kind: 'broke'; what: 'crate' | 'barrel' | 'barricade' | 'glass'; x: number; y: number; z: number }
   /** Something a bug did or had done to it: for the sound. */
   | { kind: 'bug'; bug: 'crawler' | 'shellback'; what: 'noticed' | 'step' | 'windup' | 'strike' | 'hurt' | 'died'; x: number; z: number }
+  /** World 3's staff: a blow that hurt, one that did nothing, a death. `y` is where to show it. */
+  | { kind: 'staff'; who: 'orderly' | 'matron'; what: 'hurt' | 'glance' | 'died'; heavy: boolean; x: number; y: number; z: number }
   /** A gun or ammunition was picked up. */
   | { kind: 'found'; what: 'gun' | 'ammo' }
   /** A gun fired. */

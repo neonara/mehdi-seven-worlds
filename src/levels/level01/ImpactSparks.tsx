@@ -113,6 +113,15 @@ export default function ImpactSparks() {
           window.__sparks && (window.__sparks.bursts += 1);
           return;
         }
+        if (event.kind === 'staff') {
+          // Empty cloth gives dust; a blow that does nothing rings like metal.
+          const from = { x: body.x - event.x, z: body.z - event.z };
+          const length = Math.hypot(from.x, from.z) || 1;
+          const kind: SparkKind = event.what === 'died' ? 'finish' : event.heavy ? 'heavy' : 'light';
+          burst(sparks, kind, event, { x: from.x / length, z: from.z / length }, still.matches, Math.random, event.what === 'glance' ? TINT.metal : TINT.dust);
+          window.__sparks && (window.__sparks.bursts += 1);
+          return;
+        }
         if (event.kind !== 'blow') return;
         const { blow } = event;
         const kind: SparkKind = blow.kind === 'stagger' ? (blow.heavy ? 'heavy' : 'light') : blow.kind;

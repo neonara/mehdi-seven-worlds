@@ -9,6 +9,7 @@ import { bugsKilled } from '../core/combat/score';
 import { bestScore, useScore } from '../levels/level01/score';
 import { useGame } from '../levels/level01/story/store';
 import { readSave as readHarbourSave } from '../levels/level02/quest/save';
+import { readSave as readWardSave } from '../levels/level03/quest/save';
 import { SoundSettings } from './SoundSettings';
 
 /** Asks for a second press before doing something that loses progress. */
@@ -76,16 +77,31 @@ export function TitleScreen({ backdrop, isTouch, onNewGame, onContinue, onWatchO
 export function WorldsScreen({ onPlay }: { onPlay: (world: number, mode?: 'new' | 'continue') => void }) {
   const done = completedWorlds();
   const [building, setBuilding] = useState<World | null>(null);
+  const [choosing, setChoosing] = useState(false);
   if (building) {
     return (
       <section className="screen solid">
         <h2>World {building.number}</h2>
         <h1>{building.name}</h1>
         <p>This world is still being built.</p>
-        {/* Step A: World 2 can be played from the gate to the lamp, with no enemies yet. It records nothing in the campaign. */}
+        {/* Step A: World 2 can be played from the gate to the lamp, with no enemies yet. Finishing it unlocks World 3. */}
         {building.number === 2 && readHarbourSave() && <button onClick={() => onPlay(2, 'continue')}>Continue Step A build</button>}
         {building.number === 2 && <button onClick={() => onPlay(2, 'new')}>Play Step A build</button>}
         <button onClick={() => setBuilding(null)}>Back</button>
+      </section>
+    );
+  }
+  // World 3 with a run in progress: carry on with it, or begin again.
+  if (choosing) {
+    return (
+      <section className="screen solid">
+        <h2>World 3</h2>
+        <h1>{worldOf(3)?.name}</h1>
+        <div className="menu">
+          <button onClick={() => onPlay(3, 'continue')}>Continue</button>
+          <ConfirmButton label="Start again" confirm="Erase this run?" onConfirm={() => onPlay(3, 'new')} />
+          <button onClick={() => setChoosing(false)}>Back</button>
+        </div>
       </section>
     );
   }
@@ -102,7 +118,7 @@ export function WorldsScreen({ onPlay }: { onPlay: (world: number, mode?: 'new' 
             <li key={w.number}>
               <button
                 disabled={!label.open}
-                onClick={() => (w.status === 'playable' ? onPlay(w.number) : setBuilding(w))}
+                onClick={() => (w.status !== 'playable' ? setBuilding(w) : w.number === 3 && readWardSave() ? setChoosing(true) : onPlay(w.number))}
               >
                 <b>World {w.number}</b>
                 <span>{label.name}</span>
@@ -126,7 +142,7 @@ export function LoadingScreen({ world = 1 }: { world?: number }) {
   const progress = useApp((s) => s.progress);
   return (
     <section className="screen solid" aria-live="polite">
-      <p>{world === 1 ? 'Loading the village…' : 'Loading the harbour…'}</p>
+      <p>{world === 1 ? 'Loading the village…' : world === 2 ? 'Loading the harbour…' : 'Loading the hospital…'}</p>
       <progress value={progress} max={1} />
     </section>
   );
@@ -136,7 +152,7 @@ export function ReadyScreen({ isTouch, onStart, world = 1 }: { isTouch: boolean;
   return (
     <section className="screen">
       <h2>{worldOf(world)?.name ?? 'Forgotten Village'}</h2>
-      <Controls isTouch={isTouch} basic={world !== 1} />
+      <Controls isTouch={isTouch} basic={world === 2} ward={world === 3} />
       <button onClick={onStart}>{isTouch ? 'Tap to begin' : 'Click to enter'}</button>
     </section>
   );
@@ -164,7 +180,7 @@ export function PauseMenu({ isTouch, world = 1, onResume, onMap, onRestart, onMe
         <ConfirmButton label="Restart level" confirm="Lose progress?" onConfirm={onRestart} />
         <button onClick={onMenu}>Main menu</button>
       </div>
-      <Controls isTouch={isTouch} basic={world !== 1} />
+      <Controls isTouch={isTouch} basic={world === 2} ward={world === 3} />
       <SoundSettings />
       <Graphics />
     </section>
@@ -222,18 +238,33 @@ export function ErrorScreen() {
 }
 
 /** `basic`: only moving and looking, for a world whose actions are not built yet (World 2, Stage 2). */
-function Controls({ isTouch, basic = false }: { isTouch: boolean; basic?: boolean }) {
+function Controls({ isTouch, basic = false, ward = false }: { isTouch: boolean; basic?: boolean; ward?: boolean }) {
+  if (ward) {
+    return isTouch ? (
+      <p>
+        Left thumb to move · drag on the right to look · Crouch to be quiet · Run is loud
+        <br />
+        Use when it shows · Strike and Heavy, or Fire and Reload · Switch weapon · Dodge · Light · Heal · Map
+      </p>
+    ) : (
+      <p>
+        WASD / ZQSD or arrows to move · mouse to look · C to crouch and be quiet · Shift to run, which is loud
+        <br />Click to strike, right click for a heavy blow · 1–3 weapon · R reload · V to dodge · Space to jump
+        <br />E use · F flashlight · H bandage · M map · Esc pause
+      </p>
+    );
+  }
   if (basic) {
     return isTouch ? (
       <p>
         Left thumb to move · drag on the right to look
         <br />
-        Use when it shows · Run to sprint · Jump to hop · Crouch to stay low · Dodge to get clear · Map
+        Use when it shows · Run to sprint · Jump to hop · Crouch to stay low · Dodge to get clear · Heal uses a bandage when you are hurt · Map
       </p>
     ) : (
       <p>
         WASD / ZQSD or arrows to move · mouse to look · Shift to run · Space to jump
-        <br />C to crouch · V to dodge · E use · M map · Esc pause
+        <br />C to crouch · V to dodge · H to use a bandage · E use · M map · Esc pause
       </p>
     );
   }

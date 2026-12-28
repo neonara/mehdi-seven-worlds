@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useApp } from '../core/appStore';
 import { useWorld } from '../core/activeWorld';
 import { worldActions } from '../core/worldActions';
+import { bandages as harbourBandages } from '../levels/level02/quest/quest';
 import { useQuest } from '../levels/level02/quest/store';
+import { bandages as wardBandages } from '../levels/level03/quest/quest';
+import { useWard } from '../levels/level03/store';
 import { addLook, input, resetInput } from '../core/input';
 import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
 import { takeFind, useFindOffer } from '../levels/level01/finds';
@@ -23,7 +26,14 @@ export function TouchControls() {
   const basic = useWorld((s) => s.number !== 1);
   // World 2 has one story action: Use (a press, or a hold at the sluice wheel).
   const harbour = useWorld((s) => s.number === 2);
+  // World 3 has all of World 1's fighting, and its own Use, Heal and Light.
+  const ward = useWorld((s) => s.number === 3);
+  const wardTarget = useWard((s) => s.target !== null);
+  const wardKits = useWard((s) => wardBandages(s.q));
+  const wardTorch = useWard((s) => s.torch);
+  const wardPipe = useWard((s) => s.q.pipe);
   const harbourTarget = useQuest((s) => s.target !== null);
+  const harbourKits = useQuest((s) => harbourBandages(s.q));
   const locked = useGame((s) => !basic && (inIntro(s.dialogue) || s.story.complete));
   const target = useGame((s) => s.target !== null);
   const pipeHere = usePipeItem((s) => s.offered);
@@ -48,8 +58,8 @@ export function TouchControls() {
   useEffect(() => resetInput, []);
   // A button that vanishes under a finger never hears it lift.
   useEffect(() => {
-    if (!canUse && !(harbour && harbourTarget)) input.use = false;
-  }, [canUse, harbour, harbourTarget]);
+    if (!canUse && !(harbour && harbourTarget) && !(ward && wardTarget)) input.use = false;
+  }, [canUse, harbour, harbourTarget, ward, wardTarget]);
 
   const down = (ref: typeof move) => (e: PointerEvent<HTMLDivElement>) => {
     if (ref.current) return;
@@ -123,7 +133,7 @@ export function TouchControls() {
         onPointerDown={() => setCrouch((input.touchCrouch = !input.touchCrouch))}>
         Crouch
       </button>
-      {!basic && armed && pipeInHand && (
+      {(ward ? PIPE_ENABLED && wardPipe : !basic && armed) && pipeInHand && (
         <>
           <button className="touch-button strike" onPointerDown={() => (input.attack = 'light')}>
             Strike
@@ -134,7 +144,7 @@ export function TouchControls() {
         </>
       )}
       {/* A firearm in hand: Fire is held (a rifle keeps firing), Reload is a tap. They sit where Strike and Heavy do. */}
-      {!basic && SLOTS_ENABLED && gunInHand && (
+      {(ward || !basic) && SLOTS_ENABLED && gunInHand && (
         <>
           <button
             className="touch-button strike fire"
@@ -153,7 +163,7 @@ export function TouchControls() {
           </button>
         </>
       )}
-      {!basic && SLOTS_ENABLED && canSwitch && (
+      {(ward || !basic) && SLOTS_ENABLED && canSwitch && (
         <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
           Switch
         </button>
@@ -161,6 +171,11 @@ export function TouchControls() {
       {!basic && kits > 0 && hurt && (
         <button className="touch-button heal" onPointerDown={() => useGame.getState().heal()}>
           Heal {kits}
+        </button>
+      )}
+      {((harbour && harbourKits > 0) || (ward && wardKits > 0)) && hurt && (
+        <button className="touch-button heal" onPointerDown={() => worldActions.heal?.()}>
+          Heal {ward ? wardKits : harbourKits}
         </button>
       )}
       {!basic && canUse && (
@@ -177,7 +192,7 @@ export function TouchControls() {
           Use
         </button>
       )}
-      {harbour && harbourTarget && (
+      {((harbour && harbourTarget) || (ward && wardTarget)) && (
         <button
           className="touch-button use"
           onPointerDown={() => {
@@ -189,6 +204,11 @@ export function TouchControls() {
           onPointerLeave={() => (input.use = false)}
         >
           Use
+        </button>
+      )}
+      {ward && (
+        <button className="touch-button light" aria-pressed={wardTorch} onPointerDown={() => worldActions.torch?.()}>
+          Light
         </button>
       )}
       {!basic && torch !== null && (

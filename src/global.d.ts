@@ -7,6 +7,13 @@ interface Window {
     /** Puts the player at (x, z) standing on whatever is under them up to `feet` (the top of a stair, the lamp room). */
     place: (x: number, z: number, yaw: number, feet?: number) => void;
   };
+  /** Present only with ?debug in World 3: its live state, its staff, which doors are shut, and a way to stand somewhere. */
+  __ward?: {
+    store: typeof import('./levels/level03/store').useWard;
+    live: typeof import('./levels/level03/live').live;
+    doors: () => string[];
+    place: (x: number, z: number, yaw: number) => void;
+  };
   /** Present only with ?debug: where the story objects are. */
   __spots?: import('./levels/level01/interactables').Spot[];
   /** Present only with ?debug: the live story, for tests. */
@@ -78,6 +85,7 @@ interface Window {
       eye: number;
       fov: number;
       /** Metres the player is pressed into a collider. */
+      crouch: number;
       overlap: number;
     };
     setPose: (x: number, z: number, yaw: number, pitch?: number) => void;

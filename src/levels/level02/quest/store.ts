@@ -6,9 +6,10 @@ import { create } from 'zustand';
 import { useApp } from '../../../core/appStore';
 import { input } from '../../../core/input';
 import { cycleSeconds, tideAt } from '../../../core/tide';
+import { completeWorld } from '../../../core/worlds';
 import { placePlayer } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
-import { CHECKPOINTS, COTTAGE, DOOR, guide, inside, newQuest, nearestSpot, objectiveIndex, OFFICE, readBottle, spotOf, useSpot, type CheckpointId, type Quest, type SpotId } from './quest';
+import { bandages, CHECKPOINTS, COTTAGE, DOOR, guide, inside, newQuest, nearestSpot, objectiveIndex, OFFICE, readBottle, spotOf, useSpot, type CheckpointId, type Quest, type SpotId } from './quest';
 import { clearSave, readSave, writeSave, type Checkpoint, type Save } from './save';
 import { LINES, type CardId } from './text';
 import { COMBAT } from '../../../core/combat/config';
@@ -48,6 +49,8 @@ interface QuestStore {
   sluiceShut: boolean;
   act: () => void;
   dismiss: () => void;
+  /** Uses a bandage, if there is one and something to heal. */
+  heal: () => void;
   tick: (dt: number, x: number, z: number, ground: number, yaw?: number) => void;
   drown: () => void;
   retry: () => void;
@@ -108,6 +111,8 @@ export const useQuest = create<QuestStore>((set, get) => {
 
   const finish = () => {
     clearSave();
+    // The World 3 brief (28 Dec 2026): finishing World 2 unlocks World 3. What World 1 handed on passes through untouched.
+    completeWorld(2);
     useApp.getState().setPhase('complete');
     if (document.pointerLockElement) document.exitPointerLock();
   };
@@ -155,6 +160,13 @@ export const useQuest = create<QuestStore>((set, get) => {
       if (!card) return;
       set({ card: null });
       if (q.ended) finish();
+    },
+
+    heal: () => {
+      const { q, card } = get();
+      if (useApp.getState().phase !== 'playing' || card || bandages(q) < 1 || !useVitals.getState().heal()) return;
+      set({ q: { ...q, healsUsed: q.healsUsed + 1 } });
+      say(LINES.bandaged);
     },
 
     tick: (dt, x, z, ground, yaw) => {

@@ -13,7 +13,7 @@ import { useMap } from '../../ui/mapStore';
 import { Bar } from '../../ui/Vitals';
 import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
 import { harbourClock, useHarbour } from './store';
-import { objectiveLine, objectiveStates, spotOf } from './quest/quest';
+import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
 import { cardOf, FINAL_ONLY, LINES, OBJECTIVES, PINS, STEP_A } from './quest/text';
 import { waterAt } from './water';
@@ -179,6 +179,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const exhausted = useVitals((s) => s.v.exhausted);
   const wet = useHarbour((s) => s.wet);
   const mapOpen = useMap((s) => s.open);
+  const kits = useQuest((s) => bandages(s.q));
   const objective = useQuest((s) => (s.showObjective || mapOpen ? objectiveLine(s.q) : null));
   const notice = useQuest((s) => s.notice);
   const flare = useQuest((s) => s.flare);
@@ -190,6 +191,12 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
         <div className="vitals">
           <Bar name="health" label="Health" value={health} max={COMBAT.maxHealth} state={health <= COMBAT.lowHealth ? 'low' : ''} />
           <Bar name="stamina" label="Stamina" value={stamina} max={COMBAT.maxStamina} state={exhausted ? 'spent' : ''} />
+          <p className="tally">
+            <span className="kits">
+              Bandages {kits}
+              {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
+            </span>
+          </p>
         </div>
         {objective && <p className="objective">{objective}</p>}
         <p className="stage-tag">{STEP_A.tag}</p>
@@ -200,7 +207,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
       {flare && <div className="lamp-flare" aria-hidden="true" />}
       <UsePrompt isTouch={isTouch} />
       <BottleCard isTouch={isTouch} />
-      {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · E use · M map · Esc pause</p>}
+      {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · E use · H bandage · M map · Esc pause</p>}
     </>
   );
 }

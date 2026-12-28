@@ -12,6 +12,8 @@ import { PostEffects } from './post/PostEffects';
 
 /** World 2's scene: its own chunk, fetched only when World 2 is entered. */
 const HarbourScene = lazy(() => import('../levels/level02/HarbourScene'));
+/** World 3's, likewise. */
+const WardScene = lazy(() => import('../levels/level03/WardScene'));
 
 /** Calls back once shaders are compiled and a frame has been drawn. */
 function FirstFrame({ onReady }: { onReady: () => void }) {
@@ -45,7 +47,7 @@ export default function GameCanvas({ onReady }: { onReady: () => void }) {
     >
       {/* One boundary, so "ready" is only reported once textures and models are in. */}
       <Suspense fallback={null}>
-        {world === 2 ? <HarbourScene quality={quality} /> : <VillageScene quality={quality} />}
+        {world === 3 ? <WardScene quality={quality} /> : world === 2 ? <HarbourScene quality={quality} /> : <VillageScene quality={quality} />}
         <FirstFrame onReady={onReady} />
       </Suspense>
       {/* Inside the same Canvas and renderer: off on Low, or with ?post=off (post/post.config). */}

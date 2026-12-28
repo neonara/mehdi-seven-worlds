@@ -1,12 +1,13 @@
 /**
  * The things the story moves, as greybox shapes for review (no final art yet): messages, the lantern and its light, the
- * beacon, the sluice wheel and buoy, the paraffin, the tower door, the lamp room's valves, the lamp and its beam, the
- * fragment, and the water, which has a hole where the cannery's own pool is. Lit and unlit states follow the quest.
+ * beacon, the sluice wheel and buoy, the paraffin, the tower door, the lamp room's valves, the lamp and its beam,
+ * and the fragment. Lit and unlit states follow the quest.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { DoubleSide, Path, Shape, ShapeGeometry, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PointLight } from 'three';
-import { BEACON, BOUNDS, LEVEL, LIGHTING, POOL, TOWER } from './harbour.config';
+import { DoubleSide, type Group, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial, type PointLight } from 'three';
+import { ShelfBandages, useShelfModel } from '../ShelfBandages';
+import { BEACON, LEVEL, LIGHTING, SHELVES, TOWER } from './harbour.config';
 import { livePool } from './pool';
 import { DOOR, spotOf, type SpotId, type ValveId } from './quest/quest';
 import { useQuest } from './quest/store';
@@ -31,45 +32,6 @@ function useRise(active: boolean, seconds: number) {
     v.current = active ? Math.min(1, v.current + step) : Math.max(0, v.current - step * 2);
   });
   return v;
-}
-
-/** The sea: one plane at the tide's height with a hole where the cannery pool is, and the pool as its own plane. */
-export function Water() {
-  const sea = useRef<Mesh>(null);
-  const pool = useRef<Mesh>(null);
-  const geometry = useMemo(() => {
-    const pad = 200;
-    const shape = new Shape();
-    shape.moveTo(BOUNDS.minX - pad, -(BOUNDS.minZ - pad));
-    shape.lineTo(BOUNDS.maxX + pad, -(BOUNDS.minZ - pad));
-    shape.lineTo(BOUNDS.maxX + pad, -(BOUNDS.maxZ + pad));
-    shape.lineTo(BOUNDS.minX - pad, -(BOUNDS.maxZ + pad));
-    shape.closePath();
-    // Rotated flat, the shape's y is -z.
-    const hole = new Path();
-    hole.moveTo(POOL.x0, -POOL.z0);
-    hole.lineTo(POOL.x0, -POOL.z1);
-    hole.lineTo(POOL.x1, -POOL.z1);
-    hole.lineTo(POOL.x1, -POOL.z0);
-    hole.closePath();
-    shape.holes.push(hole);
-    return new ShapeGeometry(shape);
-  }, []);
-  useFrame(() => {
-    if (sea.current) sea.current.position.y = levelAt(harbourClock.played);
-    if (pool.current) pool.current.position.y = livePool.p.level;
-  });
-  return (
-    <>
-      <mesh ref={sea} geometry={geometry} rotation-x={-Math.PI / 2} name="water">
-        <meshStandardMaterial color="#173843" roughness={0.18} metalness={0.2} transparent opacity={0.82} depthWrite={false} side={DoubleSide} />
-      </mesh>
-      <mesh ref={pool} rotation-x={-Math.PI / 2} position={[(POOL.x0 + POOL.x1) / 2, LEVEL.pool, (POOL.z0 + POOL.z1) / 2]} name="pool">
-        <planeGeometry args={[POOL.x1 - POOL.x0, POOL.z1 - POOL.z0]} />
-        <meshStandardMaterial color="#14312b" roughness={0.2} metalness={0.2} transparent opacity={0.88} depthWrite={false} />
-      </mesh>
-    </>
-  );
 }
 
 const at = (id: SpotId, y: number): [number, number, number] => {
@@ -363,6 +325,23 @@ function LampRoom() {
   );
 }
 
+const ON_SHELVES = SHELVES.map((s) => ({ id: s.id, x: s.x, y: s.level, z: s.z, yaw: s.yaw }));
+
+/** The shelves the bandages are on: World 1's model. */
+function Shelves() {
+  const taken = useQuest((s) => s.q.shelves);
+  const shelf = useShelfModel();
+  const copies = useMemo(() => SHELVES.map(() => shelf.clone()), [shelf]);
+  return (
+    <>
+      {SHELVES.map((s, i) => (
+        <primitive key={s.id} object={copies[i]} position={[s.x, s.level, s.z]} rotation={[0, s.yaw, 0]} name={s.id} />
+      ))}
+      <ShelfBandages shelves={ON_SHELVES.filter((s) => !taken.includes(s.id))} />
+    </>
+  );
+}
+
 /** Everything the story places in the world. */
 export function StoryProps() {
   const bottles = useQuest((s) => s.q.bottles);
@@ -381,6 +360,7 @@ export function StoryProps() {
       <Beacon />
       <Sluice />
       <Paraffin />
+      <Shelves />
       <Door />
       <LampRoom />
     </>

@@ -1,8 +1,9 @@
 /**
  * What Mehdi's feet sound like in the harbour. Pure rules, no Web Audio or React, so they are tested in Node.
- * Only the four approved footstep recordings are used; nothing else in World 2 is voiced yet.
+ * Only the approved movement recordings are used (approved.ts).
  */
 import { createGait } from '../../../player/gait';
+import type { Move } from '../../level01/audio/scene';
 import { LEVEL, POOL, WOOD_FLOORS } from '../harbour.config';
 import type { Wet } from '../water';
 
@@ -43,3 +44,6 @@ export function createHarbourSteps() {
     },
   };
 }
+
+/** The landing thud is of feet on ground: coming down in water has no approved sound, so it is silent. */
+export const heardMoves = (moves: readonly Move[], wet: Wet): Move[] => moves.filter((m) => m !== 'land' || wet === 'dry');

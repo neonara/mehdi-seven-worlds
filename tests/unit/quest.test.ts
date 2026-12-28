@@ -1,8 +1,10 @@
 /** World 2, Step A: the approved wording, the order of the story, what can be used where, saves, and the live store. */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LEVEL } from '../../src/levels/level02/harbour.config';
+import { SHELVES } from '../../src/levels/level02/harbour.config';
 import {
   available,
+  bandages,
   bottleAt,
   CHECKPOINTS,
   guide,
@@ -23,6 +25,7 @@ import {
 import { isSave, type Save } from '../../src/levels/level02/quest/save';
 import { BOTTLES, cardOf, ENDING_CARDS, FINAL_ONLY, LINES, OBJECTIVES, PLATE, STEP_A } from '../../src/levels/level02/quest/text';
 import { GUIDE } from '../../src/levels/level02/harbour.config';
+import { supportAt } from '../../src/levels/level02/water';
 import { newPool } from '../../src/levels/level02/pool';
 
 const dry = { drained: true };
@@ -71,7 +74,7 @@ describe('the approved wording', () => {
     expect(ENDING_CARDS[0]).toBe('The Keeper takes what people cannot bear to lose.');
     expect(ENDING_CARDS).toHaveLength(2);
     expect(ENDING_CARDS.join(' ')).not.toMatch(/fragment|free|Choir|Undertow/i);
-    expect(STEP_A.note).toContain('World 3 stays locked');
+    expect(STEP_A.note).toContain('World 3 is unlocked');
   });
 });
 
@@ -119,6 +122,10 @@ describe('what can be used', () => {
       const q = needs(s.id);
       expect(nearestSpot(q, dry, s.x, s.z, s.level)?.id, s.id).toBe(s.id);
     }
+  });
+
+  it('everything lies on the floor a player walking there stands on, not under it', () => {
+    for (const s of SPOTS) expect(s.level, s.id).toBeCloseTo(supportAt(s.x, s.z, 20, 0), 5);
   });
 
   it('is out of reach from another floor', () => {
@@ -260,6 +267,31 @@ describe('the save', () => {
   });
 });
 
+describe('bandages', () => {
+  it('six shelves, one bandage each, searched once', () => {
+    expect(SHELVES).toHaveLength(6);
+    let q = newQuest();
+    for (const s of SHELVES) {
+      expect(available(q, s.id, dry)).toBe(true);
+      const used = useSpot(q, s.id);
+      expect(used.notice).toBe('Found a bandage');
+      q = used.q;
+      expect(available(q, s.id, dry)).toBe(false);
+    }
+    expect(bandages(q)).toBe(6);
+    expect(objectiveIndex(q)).toBe(0);
+  });
+  it('a save from before bandages still loads; an impossible count does not', () => {
+    const q = { ...newQuest(), office: true };
+    const save = (over: object) => ({ version: 1, deaths: 0, checkpoint: { id: 'C2', played: 0, health: 80, q: { ...q, ...over }, pool: newPool(-0.4) } });
+    expect(isSave(JSON.parse(JSON.stringify(save({ shelves: undefined, healsUsed: undefined }))))).toBe(true);
+    expect(isSave(save({ shelves: ['k-chapel'], healsUsed: 1 }))).toBe(true);
+    expect(isSave(save({ shelves: ['k-chapel'], healsUsed: 2 }))).toBe(false);
+    expect(isSave(save({ shelves: ['k-chapel', 'k-chapel'] }))).toBe(false);
+    expect(isSave(save({ shelves: ['nowhere'] }))).toBe(false);
+  });
+});
+
 describe('the live store', () => {
   const storage = new Map<string, string>();
   beforeEach(() => {
@@ -272,7 +304,7 @@ describe('the live store', () => {
     vi.stubGlobal('document', { pointerLockElement: null, exitPointerLock: () => {} });
   });
 
-  it('a new run has no save; the office writes one; a retry comes back there; the ending clears it and unlocks nothing', async () => {
+  it('a new run has no save; the office writes one; a retry comes back there; the ending clears it and unlocks World 3', async () => {
     const { startQuest, useQuest, resumeQuest } = await import('../../src/levels/level02/quest/store');
     const { useApp } = await import('../../src/core/appStore');
     const { readSave } = await import('../../src/levels/level02/quest/save');
@@ -316,7 +348,7 @@ describe('the live store', () => {
     expect(useQuest.getState().card).toBeNull();
     expect(useApp.getState().phase).toBe('complete');
     expect(readSave()).toBeNull();
-    expect(storage.get('mehdi.worlds')).toBe('[1]');
+    expect(storage.get('mehdi.worlds')).toBe('[1,2]');
     expect(storage.get('mehdi.level01.clock')).toBe('123');
     expect([...storage.keys()].filter((k) => /fragment|campaign|world3/i.test(k))).toEqual([]);
   });

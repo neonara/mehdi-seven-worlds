@@ -22,10 +22,7 @@ const clockText = (page: Page) => page.locator('.clock .time').innerText();
 
 async function fresh(page: Page, { touch = false } = {}) {
   await page.goto('/?debug');
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();

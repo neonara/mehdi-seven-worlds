@@ -25,10 +25,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 async function arena(page: Page, touch: boolean, at: { px: number; pz: number; yaw: number; wx: number; wz: number }) {
   await page.route('**/assets/characters/watcher.glb', (r) => r.fulfill({ path: WATCHER, contentType: 'model/gltf-binary' }));
   await page.goto('/?debug&watcher' + (touch ? '&touchattack' : ''));
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();
@@ -274,10 +271,7 @@ async function firstEncounter(page: Page, touch: boolean) {
   const cdp: CDPSession | null = touch ? await page.context().newCDPSession(page) : null;
   await page.route('**/assets/characters/watcher.glb', (r) => r.fulfill({ path: WATCHER, contentType: 'model/gltf-binary' }));
   await page.goto('/?debug&watcher' + (touch ? '&touchattack' : ''));
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();

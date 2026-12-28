@@ -9,13 +9,13 @@
 export const OPENING_KEY = 'mehdi.opening';
 
 /**
- * `auto` is the default since the owner chose the opening film (28 December 2026): New Game plays it. `never`, only when
- * `mehdi.opening` is exactly that, goes straight into the game (the browser tests use it). The title menu's "Watch the
- * opening" button plays it whatever this says.
+ * `never` is the default: New Game goes straight into the game. `auto` plays the opening on New Game; it is on only
+ * when `mehdi.opening` is exactly `auto` (the owner enables it once they have watched it in the real flow). The
+ * title menu's "Watch the opening" button plays it whatever this says.
  */
 export type OpeningSetting = 'auto' | 'never';
 
-export const parseOpening = (raw: string | null | undefined): OpeningSetting => (raw === 'never' ? 'never' : 'auto');
+export const parseOpening = (raw: string | null | undefined): OpeningSetting => (raw === 'auto' ? 'auto' : 'never');
 
 /** Which opening: the film, unless the address asks for one of the two drawn ones it replaced. */
 export type OpeningVersion = 'film' | 'nour' | 'classic';
@@ -57,12 +57,12 @@ export function shouldPlayOpening({ entry, enabled, setting, hasSave }: FlowInpu
   }
 }
 
-/** The player's saved setting. A browser that will not say (private mode, no storage) gets the default, `auto`. */
+/** The player's saved setting. A browser that will not say (private mode, no storage) gets the default, `never`. */
 export function readOpening(): OpeningSetting {
   try {
     return parseOpening(localStorage.getItem(OPENING_KEY));
   } catch {
-    return 'auto';
+    return 'never';
   }
 }
 

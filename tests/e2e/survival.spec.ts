@@ -29,10 +29,7 @@ const shot = (page: Page, info: TestInfo, name: string) =>
 async function enter(page: Page, { touch = false, url = '/?debug' } = {}) {
   await page.goto(url);
   // A second visit in one test finds a saved game, and New Game then asks twice.
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();

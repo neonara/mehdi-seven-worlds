@@ -1,8 +1,10 @@
-/** The opening film: the default opening, in the game's own flow. (The drawn openings it replaced: cinematic*.spec.ts.) */
+/** The opening film, in the game's own flow with `mehdi.opening` on `auto`. (The drawn openings it replaced: cinematic*.spec.ts.) */
 import { expect, test, type Page } from '@playwright/test';
 
-// Nothing saved: what a new player gets.
-const FRESH = { cookies: [], origins: [] };
+const AUTO = {
+  cookies: [],
+  origins: [{ origin: 'http://127.0.0.1:4317', localStorage: [{ name: 'mehdi.opening', value: 'auto' }] }],
+};
 
 function watch(page: Page) {
   const problems: string[] = [];
@@ -24,9 +26,9 @@ const film = (page: Page) =>
 const playing = (page: Page) => page.waitForFunction(() => window.__game?.getState().phase === 'playing');
 
 test.describe('on a desktop', () => {
-  test.use({ viewport: { width: 1600, height: 900 }, storageState: FRESH });
+  test.use({ viewport: { width: 1600, height: 900 }, storageState: AUTO });
 
-  test('New Game plays the film with its sound, for a player with nothing saved', async ({ page }) => {
+  test('New Game plays the film with its sound', async ({ page }) => {
     const problems = watch(page);
     await page.goto('/');
     await page.getByRole('button', { name: 'New Game' }).click();
@@ -81,6 +83,10 @@ test.describe('on a desktop', () => {
     const enter = page.getByRole('button', { name: 'Click to enter' });
     await expect(enter).toBeVisible({ timeout: 60_000 });
     await expect(enter).toBeFocused();
+    // Hovered and focused, it must not paint over the film's last frame.
+    await enter.hover();
+    await page.waitForTimeout(400);
+    expect(await enter.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     await expect(page.locator('.cin-skip')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Forgotten Village' })).toHaveCount(0);
     expect((await film(page)).time).toBeGreaterThan(161);
@@ -143,7 +149,7 @@ test.describe('on a desktop', () => {
 });
 
 test.describe('on a phone (emulated)', () => {
-  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, storageState: FRESH });
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, storageState: AUTO });
 
   test('gets the light copy, whole on the screen, and a tap at the end begins the game', async ({ page }) => {
     const problems = watch(page);

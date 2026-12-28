@@ -364,14 +364,17 @@ div.cin-thread {
 /* Shown whole, never cropped: its subtitles are near the bottom edge. */
 .cin-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
 .cin:has(.cin-film) { background: #000; }
+/* Clear of the Pause button, which shares the usual corner. */
+.cin:has(.cin-film) .cin-buffering { right: auto; left: calc(1rem + env(safe-area-inset-left)); }
 /* The film's last frame says "Click to enter": the whole screen is the button. */
-.cin-film-enter, .cin-film-enter:hover, .cin-film-enter:focus-visible {
+.cin-film-enter {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   border: 0;
-  background: transparent;
+  /* Over the theme's hover and focus colours, which would paint out the whole picture. */
+  background: transparent !important;
   box-shadow: none;
   outline: none;
   cursor: pointer;

@@ -17,10 +17,7 @@ function watch(page: Page) {
 
 async function enter(page: Page, touch = false) {
   await page.goto('/?debug');
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: touch ? 'Tap to begin' : 'Click to enter' }).click();
@@ -219,10 +216,7 @@ test('a bullet only makes the Watcher flinch: no Resolve is lost, and it is not 
   const problems = watch(page);
   await page.route('**/assets/characters/watcher.glb', (r) => r.fulfill({ path: WATCHER, contentType: 'model/gltf-binary' }));
   await page.goto('/?debug&watcher');
-  await page.evaluate(() => {
-    localStorage.clear();
-    localStorage.setItem('mehdi.opening', 'never'); // straight into the game
-  });
+  await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.getByRole('button', { name: 'New Game' }).click();
   await page.getByRole('button', { name: 'Click to enter' }).click();

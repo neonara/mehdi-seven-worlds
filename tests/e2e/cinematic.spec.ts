@@ -194,8 +194,8 @@ test.describe('sound', () => {
 });
 
 // ---- The opening in the game's own flow ----------------------------------------------------------------------------
-// These are about the drawn opening, `?version=nour` (the default is the film: opening-film.spec.ts). New Game
-// goes straight into the game unless `mehdi.opening` is exactly `auto`; it is turned on where the opening is the point.
+// These are about the drawn opening, `?version=nour` (the default is the film: opening-film.spec.ts). The test config
+// sets `mehdi.opening` to `never`; it is turned on where the opening is the point.
 const AUTO = {
   cookies: [],
   origins: [{ origin: 'http://127.0.0.1:4317', localStorage: [{ name: 'mehdi.opening', value: 'auto' }] }],
@@ -294,7 +294,8 @@ test.describe('in the game flow, desktop', () => {
     });
   });
 
-  test.describe('by default, and with the setting `never`', () => {
+  // The default (New Game plays the opening) is in opening-film.spec.ts.
+  test.describe('with the setting `never`', () => {
     test('New Game goes straight to the game, as it did before the opening existed', async ({ page }) => {
       const problems = watch(page);
       await page.goto('/');
@@ -302,22 +303,6 @@ test.describe('in the game flow, desktop', () => {
       await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
       await expect(page.locator('.cin')).toHaveCount(0);
       expect(problems).toEqual([]);
-    });
-
-    test('clearing the page storage leaves it off (the default, not a saved value, keeps it off)', async ({ page }) => {
-      await page.goto('/');
-      await page.evaluate(() => localStorage.clear());
-      await page.getByRole('button', { name: 'New Game' }).click();
-      await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.cin')).toHaveCount(0);
-    });
-
-    test('a value other than `auto` leaves it off', async ({ page }) => {
-      await page.goto('/');
-      await page.evaluate(() => localStorage.setItem('mehdi.opening', 'yes'));
-      await page.getByRole('button', { name: 'New Game' }).click();
-      await expect(page.getByRole('button', { name: 'Click to enter' })).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.cin')).toHaveCount(0);
     });
 
     test('Watch the opening is on the title and plays it whatever the setting', async ({ page }) => {

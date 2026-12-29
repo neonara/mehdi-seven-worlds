@@ -1,3 +1,4 @@
+import { useLoader } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BoxGeometry,
@@ -18,7 +19,9 @@ import {
   Vector3,
   type BufferAttribute,
   type Material,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
+  RepeatWrapping,
+  TextureLoader,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Quality } from '../../core/quality';
@@ -26,6 +29,9 @@ import { useBroken } from './breakables';
 import { dressing, MUD, VARIANTS, type Dressing, type DressingKind } from './dressing';
 import { TILE_METRES } from './villageGeometry';
 import { useVillageMaterials } from './villageMaterials';
+import { noiseTexture, weather } from './weathering';
+
+const RUST_URLS = ['albedo', 'normal', 'arm'].map((map) => `${import.meta.env.BASE_URL}assets/textures/T_Rust_${map}.webp`);
 
 function randoms(start: number) {
   let seed = start;
@@ -214,6 +220,9 @@ function Batch({ geometry, material, items, order = 0 }: { geometry: BufferGeome
 /** Everything in dressing.ts, one instanced draw per kind and variant. */
 export function VillageDressing({ quality, detailMaps }: { quality: Quality; detailMaps: boolean }) {
   const village = useVillageMaterials(detailMaps);
+  const rust = useLoader(TextureLoader, detailMaps ? RUST_URLS : []);
+  const noise = useMemo(noiseTexture, []);
+  useEffect(() => () => noise.dispose(), [noise]);
   const broken = useBroken((s) => s.keys);
 
   const geometry = useMemo(() => {
@@ -254,8 +263,20 @@ export function VillageDressing({ quality, detailMaps }: { quality: Quality; det
       return copy;
     };
     const plank = lifted(village.Planks, 1.9);
+    let rusted: MeshStandardMaterial | null = null;
+    if (rust.length) {
+      const [map, normalMap, arm] = rust;
+      for (const t of rust) {
+        t.wrapS = t.wrapT = RepeatWrapping;
+        t.repeat.set(0.35, 3);
+        t.needsUpdate = true;
+      }
+      map.colorSpace = SRGBColorSpace;
+      rusted = new MeshStandardMaterial({ map, normalMap, aoMap: arm, roughnessMap: arm, metalnessMap: arm, metalness: 0.6, color: '#8f7d74' });
+    }
     const decal = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     const mudded = lifted(village.Mud, 0.8);
+    weather(mudded, 'Mud', noise);
     Object.assign(mudded, decal, { transparent: true, vertexColors: true, depthWrite: false });
     return {
       stone: lifted(village.StoneBlock, 2.5),
@@ -263,13 +284,13 @@ export function VillageDressing({ quality, detailMaps }: { quality: Quality; det
       slate: lifted(village.Slate, 1.9),
       log: plank,
       wheel: plank,
-      iron: new MeshLambertMaterial({ color: '#2b2320' }),
+      iron: rusted ?? new MeshLambertMaterial({ color: '#2b2320' }),
       grass: leaf(textures.grass),
       ivy: leaf(textures.ivy),
       shadow: new MeshBasicMaterial({ map: textures.shadow, color: '#05070c', transparent: true, opacity: 0.72, depthWrite: false, ...decal, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
       mud: mudded,
     };
-  }, [village, textures]);
+  }, [village, textures, rust, noise]);
   useEffect(() => () => Object.values(material).forEach((m) => m.dispose()), [material]);
 
   const batches = useMemo(() => {

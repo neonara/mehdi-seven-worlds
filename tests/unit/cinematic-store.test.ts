@@ -253,15 +253,15 @@ describe('when the opening plays', () => {
     expect(cinematicEnabled('?nowatcher')).toBe(false);
   });
 
-  it('reads the setting, and anything unknown means the normal behaviour', () => {
+  it('reads the setting, and anything but `never` plays the opening', () => {
     expect(OPENING_KEY).toBe('mehdi.opening');
-    // Off unless it was turned on by name.
-    expect(parseOpening(null)).toBe('never');
-    expect(parseOpening(undefined)).toBe('never');
+    // On unless it was turned off by name.
+    expect(parseOpening(null)).toBe('auto');
+    expect(parseOpening(undefined)).toBe('auto');
     expect(parseOpening('auto')).toBe('auto');
     expect(parseOpening('never')).toBe('never');
-    expect(parseOpening('whatever')).toBe('never');
-    expect(parseOpening('AUTO')).toBe('never');
+    expect(parseOpening('whatever')).toBe('auto');
+    expect(parseOpening('NEVER')).toBe('auto');
   });
 
   it('is the film unless the address asks for a drawn one by name', () => {
@@ -312,22 +312,22 @@ describe('when the opening plays', () => {
 describe('the saved opening setting', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('is read from the page storage, and anything but `auto` means never', () => {
-    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === OPENING_KEY ? 'auto' : null) });
-    expect(readOpening()).toBe('auto');
+  it('is read from the page storage, and anything but `never` means auto', () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === OPENING_KEY ? 'never' : null) });
+    expect(readOpening()).toBe('never');
     vi.stubGlobal('localStorage', { getItem: () => 'whatever' });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
     vi.stubGlobal('localStorage', { getItem: () => null });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
   });
 
-  it('is never when the browser will not let the page read storage at all', () => {
+  it('is auto when the browser will not let the page read storage at all', () => {
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('denied');
       },
     });
-    expect(readOpening()).toBe('never');
+    expect(readOpening()).toBe('auto');
   });
 });
 

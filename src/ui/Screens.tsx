@@ -83,10 +83,10 @@ export function WorldsScreen({ onPlay }: { onPlay: (world: number, mode?: 'new' 
       <section className="screen solid">
         <h2>World {building.number}</h2>
         <h1>{building.name}</h1>
-        <p>This world is still being built.</p>
-        {/* Step A: World 2 can be played from the gate to the lamp, with no enemies yet. Finishing it unlocks World 3. */}
-        {building.number === 2 && readHarbourSave() && <button onClick={() => onPlay(2, 'continue')}>Continue Step A build</button>}
-        {building.number === 2 && <button onClick={() => onPlay(2, 'new')}>Play Step A build</button>}
+        {building.status !== 'playable' && <p>This world is still being built.</p>}
+        {/* World 2 can be played to its end. Finishing it unlocks World 3. */}
+        {building.number === 2 && readHarbourSave() && <button onClick={() => onPlay(2, 'continue')}>Continue</button>}
+        {building.number === 2 && <button onClick={() => onPlay(2, 'new')}>Play</button>}
         <button onClick={() => setBuilding(null)}>Back</button>
       </section>
     );
@@ -118,7 +118,7 @@ export function WorldsScreen({ onPlay }: { onPlay: (world: number, mode?: 'new' 
             <li key={w.number}>
               <button
                 disabled={!label.open}
-                onClick={() => (w.status !== 'playable' ? setBuilding(w) : w.number === 3 && readWardSave() ? setChoosing(true) : onPlay(w.number))}
+                onClick={() => (w.status !== 'playable' || w.number === 2 ? setBuilding(w) : w.number === 3 && readWardSave() ? setChoosing(true) : onPlay(w.number))}
               >
                 <b>World {w.number}</b>
                 <span>{label.name}</span>

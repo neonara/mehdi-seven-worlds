@@ -173,18 +173,19 @@ async function playThrough(
   await expect(page.getByText('More worlds await.')).toBeVisible();
   await page.getByRole('button', { name: 'World selection' }).click();
   await expect(page.locator('.worlds li')).toHaveCount(7);
-  // World 2 is unlocked and named, but still being built: it says so instead of loading. Worlds 3 to 7 stay locked.
+  // World 2 is unlocked and named, and can be played. Worlds 3 to 7 stay locked.
   await expect(page.locator('.worlds button:disabled')).toHaveCount(5);
   await expect(page.locator('.worlds li').first()).toContainText('Completed');
   await expect(page.locator('.worlds li').nth(1)).toContainText('The Drowned Lighthouse');
-  await expect(page.locator('.worlds li').nth(1)).toContainText('Being built');
+  await expect(page.locator('.worlds li').nth(1)).not.toContainText('Being built');
   await expect(page.getByText('Key fragments 1 / 7')).toBeVisible();
   // What World 2 will start with: this run never took the pipe or a gun.
   const campaign = await page.evaluate(() => JSON.parse(localStorage.getItem('mehdi.campaign') ?? 'null'));
   expect(campaign?.carry?.['1']).toEqual({ pipe: false, handgun: null, rifle: null });
   await shot(page, info, '14-worlds');
   await page.locator('.worlds li').nth(1).getByRole('button').click();
-  await expect(page.getByText('This world is still being built.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(page.getByText('This world is still being built.')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page.locator('.worlds li')).toHaveCount(7);
   expect(problems).toEqual([]);

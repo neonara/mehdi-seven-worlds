@@ -5,9 +5,10 @@
  * change them. The rest comes from the design blueprint or is a plain label (a verb on a prompt, a heading). Anything
  * new needs the user's approval first.
  */
+import type { Hint } from '../undertow/brain';
 import { COMBAT } from '../../../core/combat/config';
 
-/** The nine objectives. Number 8 belongs to the final version of World 2 and is not a step of Step A. */
+/** The nine objectives. */
 export const OBJECTIVES = [
   'Follow the cliff road to the harbour.',
   'Find the storm lantern in the boathouse.',
@@ -19,9 +20,6 @@ export const OBJECTIVES = [
   'Face the Undertow and protect the light.',
   'Recover the second key fragment.',
 ] as const;
-
-/** Shown beside objective 8 wherever the nine are listed: it is not part of this build. */
-export const FINAL_ONLY = 'Final version only';
 
 export type BottleId = 'b1' | 'b2' | 'b3' | 'b4';
 /** Anything read as a card: the four messages, the harbourmaster's log and the valve plate. */
@@ -79,7 +77,8 @@ export const LINES = {
   sluiceClue: 'Shut the sluice when the green buoy shows its chain, or you are only shutting the sea in.',
   towerDoor: 'The lamp is dry. No point climbing without fuel.',
   sluiceTrapped: "The sea's inside now.",
-  deepWater: 'Get to higher ground',
+  /** The user's approval, 29 December 2026: it was "Get to higher ground". */
+  deepWater: "Mehdi can't swim. Let the current carry you.",
   wading: 'Wading',
   /** World 1's own words for the same things. */
   bandageFound: 'Found a bandage',
@@ -89,12 +88,11 @@ export const LINES = {
 /** The Keeper's line (the user's wording, approved) and the second ending card, from the blueprint. */
 export const ENDING_CARDS = ['The Keeper takes what people cannot bear to lose.', 'It is waiting for you to stop coming.'] as const;
 
-/** The build note on the summary: Step A is not the whole of World 2. */
-export const STEP_A = {
-  tag: 'World 2 · Step A build',
+/** The summary at the end (approved 29 December 2026). */
+export const DONE = {
   heading: 'THE DROWNED LIGHTHOUSE',
-  title: 'STEP A BUILD',
-  note: 'The Undertow and the rest of World 2 are still to be built. World 3 is unlocked.',
+  title: 'WORLD 2 COMPLETE',
+  note: 'World 3 is unlocked.',
 };
 
 export const OVER = { heading: 'THE DROWNED LIGHTHOUSE', title: 'YOU DROWNED' };
@@ -111,10 +109,22 @@ export const PROMPTS = {
   vaporiser: 'Open the valve: vaporiser',
   match: 'Strike the match',
   fragment: 'Take the fragment',
+  /** The Undertow's cage, and the yard's bronze posts (approved 29 December 2026). */
+  take: 'Take the lamp',
+  set: 'Set the lamp',
   page: 'Read the page',
   plate: 'Read the plate',
   shelf: 'Take the bandage',
 } as const;
+
+/** How the Undertow is beaten, a line at a time as the fight goes (approved 29 December 2026). */
+export const HINTS: Record<Hint, string> = {
+  strip: 'Put the strip of light between you and it.',
+  beam: 'Stay near it, and wait for the beam.',
+  set: 'Stand still at a bronze post to set a lamp.',
+  post: 'Put the lit post between you and it.',
+  held: 'It is held. Go to it and take a lamp.',
+};
 
 /** Names on the map, for what the player has found or can find. */
 export const PINS = { bottle: 'Message in a bottle', lantern: 'Storm lantern', wheel: 'Sluice wheel', paraffin: 'Paraffin', lamp: 'Lamp', fragment: 'Key fragment' };

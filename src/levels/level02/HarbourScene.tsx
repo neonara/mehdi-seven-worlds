@@ -5,9 +5,12 @@
 import type { Quality } from '../../core/quality';
 import { Choir } from './choir/Choir';
 import { HarbourAudio } from './audio/HarbourAudio';
+import { HarbourArms } from './HarbourArms';
 import { HarbourPlayer } from './HarbourPlayer';
 import { Harbour } from './look/Harbour';
 import { StoryProps } from './StoryScene';
+import { ClosingChoir } from './undertow/ClosingChoir';
+import { Undertow } from './undertow/Undertow';
 
 export default function HarbourScene({ quality }: { quality: Quality }) {
   return (
@@ -15,7 +18,10 @@ export default function HarbourScene({ quality }: { quality: Quality }) {
       <Harbour quality={quality} />
       <StoryProps />
       <Choir quality={quality} />
+      <Undertow quality={quality} />
+      <ClosingChoir quality={quality} />
       <HarbourPlayer />
+      <HarbourArms />
       <HarbourAudio />
     </>
   );

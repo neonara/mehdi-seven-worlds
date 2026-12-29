@@ -18,7 +18,7 @@ async function enter(page: Page, query = '', begin = 'Click to enter') {
   await page.goto(`/?debug${query}`);
   await page.getByRole('button', { name: 'Worlds' }).click();
   await page.locator('.worlds li').nth(1).getByRole('button').click();
-  await page.getByRole('button', { name: 'Play Step A build' }).click();
+  await page.getByRole('button', { name: 'Play' }).click();
   await page.getByRole('button', { name: begin }).click();
   await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
 }
@@ -38,7 +38,7 @@ test.describe('the Drowned Choir, desktop', () => {
     const problems = watch(page);
     await enter(page);
     // Before the lantern and the office the two on the quay are not there.
-    expect((await member(page, 'pier')).state).toBe('gone');
+    await expect.poll(async () => (await member(page, 'pier')).state).toBe('gone');
     await onThePier(page, 4, Math.PI);
     await expect.poll(async () => (await member(page, 'pier')).state).toBe('here');
     await onThePier(page, -19, 0);

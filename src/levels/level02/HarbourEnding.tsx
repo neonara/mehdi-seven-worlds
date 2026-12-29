@@ -1,11 +1,11 @@
 /**
- * World 2's two end screens (Step A): drowned, and the ending. The ending shows the Keeper's two lines, then a summary that
- * says plainly this is a build. It records World 2 as finished, which unlocks World 3 and counts its fragment.
+ * World 2's two end screens: drowned, and the ending. The ending shows the Keeper's two lines, then a summary.
+ * It records World 2 as finished, which unlocks World 3 and counts its fragment.
  */
 import { useState } from 'react';
 import { useApp } from '../../core/appStore';
 import { useQuest } from './quest/store';
-import { BOTTLES, ENDING_CARDS, OVER, STEP_A } from './quest/text';
+import { BOTTLES, ENDING_CARDS, DONE, OVER } from './quest/text';
 
 export function HarbourOver({ onMenu }: { onMenu: () => void }) {
   const deaths = useQuest((s) => s.deaths);
@@ -38,10 +38,10 @@ export function HarbourEnding() {
     );
   }
   return (
-    <section className="screen solid fade-in" aria-label="Step A complete">
-      <h2>{STEP_A.heading}</h2>
-      <h1>{STEP_A.title}</h1>
-      <p>{STEP_A.note}</p>
+    <section className="screen solid fade-in" aria-label="World 2 complete">
+      <h2>{DONE.heading}</h2>
+      <h1>{DONE.title}</h1>
+      <p>{DONE.note}</p>
       <dl className="summary">
         <dt>Messages read</dt>
         <dd>

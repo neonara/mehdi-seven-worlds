@@ -14,9 +14,11 @@ import { Bar } from '../../ui/Vitals';
 import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
 import { useChoir } from './choir/live';
 import { harbourClock, useHarbour } from './store';
+import { skipClosing } from './undertow/live';
+import { useUndertow } from './undertow/state';
 import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
-import { cardOf, FINAL_ONLY, LINES, OBJECTIVES, PINS, STEP_A } from './quest/text';
+import { cardOf, HINTS, LINES, OBJECTIVES, PINS } from './quest/text';
 import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
@@ -113,7 +115,6 @@ function HarbourMap() {
           {OBJECTIVES.map((o, i) => (
             <li key={o} className={states[i]}>
               {states[i] === 'done' ? '✓' : states[i] === 'now' ? '○' : '·'} {o}
-              {states[i] === 'later' && <small> ({FINAL_ONLY})</small>}
             </li>
           ))}
         </ol>
@@ -147,7 +148,7 @@ function UsePrompt({ isTouch }: { isTouch: boolean }) {
         {spot.hold > 0 && ' (hold)'}
       </p>
       {hold > 0 && (
-        <div className="bell-bar" role="progressbar" aria-label="Turning" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hold * 100)}>
+        <div className="bell-bar" role="progressbar" aria-label={target === 'take' ? 'Taking' : target === 'set' ? 'Setting' : 'Turning'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hold * 100)}>
           <i>
             <b style={{ width: `${hold * 100}%` }} />
           </i>
@@ -173,9 +174,12 @@ function BottleCard({ isTouch }: { isTouch: boolean }) {
   );
 }
 
-/** Under water while one of them holds the player, and a faint mark at the edge of the screen where one is near in the dark. */
+/** Under water while one of them holds the player, and a faint mark at the edge of the screen where one is near in the dark, or
+ * where the Undertow is about to strike from out of sight. */
 function ChoirSigns() {
-  const { under, left, right, behind } = useChoir();
+  const { under, ...near } = useChoir();
+  const attack = useUndertow();
+  const [left, right, behind] = (['left', 'right', 'behind'] as const).map((k) => near[k] || attack[k]);
   return (
     <>
       {left && <div className="choir-near left" aria-hidden="true" />}
@@ -197,7 +201,19 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const objective = useQuest((s) => (s.showObjective || mapOpen ? objectiveLine(s.q) : null));
   const notice = useQuest((s) => s.notice);
   const flare = useQuest((s) => s.flare);
+  const hint = useUndertow((s) => s.hint);
+  const scene = useUndertow((s) => s.scene);
+  const skips = useUndertow((s) => s.skips);
   if (!playing) return null;
+  // The closing scene is left alone on the screen: no words, only a way out of it for whoever has seen it.
+  if (scene) {
+    return (
+      <>
+        {mapOpen && <HarbourMap />}
+        {skips && (isTouch ? <button className="scene-skip" onPointerDown={() => skipClosing()}>Skip</button> : <small className="scene-skip">Press Space to skip</small>)}
+      </>
+    );
+  }
   return (
     <>
       {mapOpen && <HarbourMap />}
@@ -213,11 +229,10 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
           </p>
         </div>
         {objective && <p className="objective">{objective}</p>}
-        <p className="stage-tag">{STEP_A.tag}</p>
       </div>
       <TideDial />
       <div className="crosshair" />
-      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : null}
+      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : null}
       {flare && <div className="lamp-flare" aria-hidden="true" />}
       <ChoirSigns />
       <UsePrompt isTouch={isTouch} />

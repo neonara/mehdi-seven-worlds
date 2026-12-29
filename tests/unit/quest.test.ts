@@ -23,7 +23,7 @@ import {
   type SpotId,
 } from '../../src/levels/level02/quest/quest';
 import { isSave, type Save } from '../../src/levels/level02/quest/save';
-import { BOTTLES, cardOf, ENDING_CARDS, FINAL_ONLY, LINES, OBJECTIVES, PLATE, STEP_A } from '../../src/levels/level02/quest/text';
+import { BOTTLES, cardOf, DONE, ENDING_CARDS, LINES, OBJECTIVES, PLATE } from '../../src/levels/level02/quest/text';
 import { GUIDE } from '../../src/levels/level02/harbour.config';
 import { supportAt } from '../../src/levels/level02/water';
 import { newPool } from '../../src/levels/level02/pool';
@@ -74,12 +74,12 @@ describe('the approved wording', () => {
     expect(ENDING_CARDS[0]).toBe('The Keeper takes what people cannot bear to lose.');
     expect(ENDING_CARDS).toHaveLength(2);
     expect(ENDING_CARDS.join(' ')).not.toMatch(/fragment|free|Choir|Undertow/i);
-    expect(STEP_A.note).toContain('World 3 is unlocked');
+    expect(DONE).toEqual({ heading: 'THE DROWNED LIGHTHOUSE', title: 'WORLD 2 COMPLETE', note: 'World 3 is unlocked.' });
   });
 });
 
 describe('the order of the story', () => {
-  it('follows objectives 1-7 then 9; number 8 is never current and never done', () => {
+  it('follows all nine objectives, and all nine are done at the end', () => {
     let q = newQuest();
     const seen: (number | null)[] = [objectiveIndex(q)];
     for (const step of ['b1', 'lantern', 'beacon', 'paraffin'] as const) {
@@ -91,14 +91,13 @@ describe('the order of the story', () => {
     seen.push(objectiveIndex(q));
     q = { ...q, lamp: true };
     seen.push(objectiveIndex(q));
+    q = { ...q, taken: 6 };
+    seen.push(objectiveIndex(q));
     q = play(q, 'fragment');
     seen.push(objectiveIndex(q));
-    expect(seen).toEqual([0, 1, 2, 4, 5, 6, 8, null]);
-    expect(seen).not.toContain(7);
+    expect(seen).toEqual([0, 1, 2, 4, 5, 6, 7, 8, null]);
     const states = objectiveStates(q);
-    expect(states[7]).toBe('later');
-    expect(states.filter((s) => s === 'done')).toHaveLength(8);
-    expect(FINAL_ONLY).toBe('Final version only');
+    expect(states).toEqual(Array(9).fill('done'));
   });
 
   it('the current objective is the first not done, even when facts arrive out of order', () => {
@@ -114,7 +113,7 @@ describe('what can be used', () => {
     const needs = (id: SpotId): Quest => {
       if (id === 'b1' || id === 'b2' || id === 'b3' || id === 'paraffin' || id === 'page' || id === 'wheel') return newQuest();
       if (id === 'lantern') return { ...newQuest(), bottles: ['b1'] };
-      if (id === 'fragment') return { ...rich, lamp: true };
+      if (id === 'fragment') return { ...rich, lamp: true, taken: 6 };
       if (id === 'b4') return { ...rich, lamp: true, fragment: true };
       return rich;
     };

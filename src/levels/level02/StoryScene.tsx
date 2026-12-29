@@ -17,10 +17,12 @@ import { messageBottle } from './look/messageBottle';
 import { CAN_AT, paraffinCan, paraffinDrum } from './look/paraffin';
 import { FRAGMENT_URL, keyFragment } from './look/keyFragment';
 import { sluiceGear } from './look/sluiceGear';
-import { towerDoor } from './look/towerDoor';
-import { spotOf, type SpotId, type ValveId } from './quest/quest';
+import { DOOR_SIZE, FLAT, towerDoor } from './look/towerDoor';
+import { COTTAGE_DOOR, faced, spotOf, type SpotId, type ValveId } from './quest/quest';
 import { useQuest } from './quest/store';
 import { PLATE, READINGS } from './quest/text';
+import { partOf } from './undertow/brain';
+import { liveUndertow, useUndertow } from './undertow/state';
 import { harbourClock } from './store';
 import { levelAt } from './water';
 import { tideAt } from '../../core/tide';
@@ -59,11 +61,11 @@ function Bottle({ id, shown }: { id: keyof typeof LYING; shown: boolean }) {
 }
 
 /** The storm lantern, burning. The light it throws is a separate one, placed for the room. */
-function LanternModel({ position, yaw, scale = 1 }: { position: [number, number, number]; yaw: number; scale?: number }) {
+function LanternModel({ position, yaw }: { position: [number, number, number]; yaw: number }) {
   const model = useMemo(stormLantern, []);
   useEffect(() => () => model.dispose(), [model]);
   useFrame(({ clock }) => model.burn(clock.elapsedTime, 1));
-  return <primitive object={model.group} position={position} rotation-y={yaw} scale={scale} />;
+  return <primitive object={model.group} position={position} rotation-y={yaw} />;
 }
 
 /** The boathouse's tie beam and the rope the lantern hangs from; both stay when it is taken. */
@@ -84,13 +86,6 @@ function LanternRope() {
   );
 }
 
-/** The can as it is carried, its spout away from the lantern. */
-function HeldCan() {
-  const can = useMemo(() => paraffinCan(true), []);
-  useEffect(() => () => can.dispose(), [can]);
-  return <primitive object={can.group} position={[0, -0.13, 0]} rotation-y={2.5} scale={0.72} />;
-}
-
 /** The second key fragment, over the lamp and then in the hand. */
 function Fragment() {
   const gltf = useLoader(GLTFLoader, FRAGMENT_URL);
@@ -104,19 +99,15 @@ const OVER_THE_LAMP = 1.98;
 
 function Lantern() {
   const taken = useQuest((s) => s.q.lantern);
-  const hasCan = useQuest((s) => s.q.paraffin && !s.q.valves.includes('feed') && !s.q.lamp);
   const hasFragment = useQuest((s) => s.q.fragment && !s.q.ended);
   const lanternUp = useRise(taken, 0.8);
-  const canUp = useRise(hasCan, 0.7);
   const fragmentUp = useRise(hasFragment, 0.9);
   const light = useRef<PointLight>(null);
   const hand = useRef<Group>(null);
-  const lanternMesh = useRef<Group>(null);
-  const canMesh = useRef<Group>(null);
   const fragMesh = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
-  // Carried: a warm light that goes where the player goes, and what is in the hands, held low in front of the view. Each
-  // item rises into place when it is taken, and the lantern's light comes up with it, with a brief flare as it is lit.
+  // Carried: a warm light that goes where the player goes, coming up with a brief flare as the lantern is taken, and the
+  // fragment, held low in front of the view. The lantern and the can themselves hang from Mehdi's hands (HarbourArms).
   useFrame(({ clock }) => {
     const eye = camera.position;
     const t = clock.elapsedTime;
@@ -130,17 +121,6 @@ function Lantern() {
     if (hand.current) {
       hand.current.position.copy(eye);
       hand.current.quaternion.copy(camera.quaternion);
-    }
-    if (lanternMesh.current) {
-      lanternMesh.current.visible = lanternUp.current > 0;
-      lanternMesh.current.position.set(0.34, -0.3 - (1 - up) * 0.6, -0.55);
-      // A slight sway, as if it hangs.
-      lanternMesh.current.rotation.z = Math.sin(t * 1.7) * 0.03;
-    }
-    const can = ease(canUp.current);
-    if (canMesh.current) {
-      canMesh.current.visible = canUp.current > 0;
-      canMesh.current.position.set(-0.36, -0.34 - (1 - can) * 0.6, -0.55);
     }
     const frag = ease(fragmentUp.current);
     if (fragMesh.current) {
@@ -160,12 +140,6 @@ function Lantern() {
       )}
       {taken && <pointLight ref={light} color={LIGHTING.lantern.color} intensity={0} distance={LIGHTING.lantern.distance} decay={LIGHTING.lantern.decay} />}
       <group ref={hand}>
-        <group ref={lanternMesh} visible={false}>
-          <LanternModel position={[-0.02, -0.085, 0]} yaw={0.45} scale={0.72} />
-        </group>
-        <group ref={canMesh} visible={false}>
-          <HeldCan />
-        </group>
         <group ref={fragMesh} visible={false} name="held-fragment">
           <Fragment />
         </group>
@@ -251,12 +225,23 @@ function Paraffin() {
 }
 
 function Door() {
-  const open = useQuest((s) => s.q.paraffin);
+  const barred = useUndertow((s) => s.on);
+  const open = useQuest((s) => s.q.paraffin) && !barred;
   const door = useMemo(towerDoor, []);
   useEffect(() => () => door.dispose(), [door]);
   const swung = useRise(open, 3);
   useFrame(() => door.swing(ease(swung.current)));
   return <primitive object={door.group} position={[TOWER.x, LEVEL.island, TOWER.z + TOWER.radius - 0.06]} name="tower-door" />;
+}
+
+/** The keeper's cottage's, of the same make: folded back against the wall but for as long as the Undertow is in the yard. */
+function CottageDoor() {
+  const barred = useUndertow((s) => s.on);
+  const door = useMemo(towerDoor, []);
+  useEffect(() => () => door.dispose(), [door]);
+  const swung = useRise(!barred, 3);
+  useFrame(() => door.swing(ease(swung.current) * FLAT));
+  return <primitive object={door.group} position={[COTTAGE_DOOR.x - 0.12, LEVEL.island, COTTAGE_DOOR.z]} rotation-y={-Math.PI / 2} scale={COTTAGE_DOOR.width / DOOR_SIZE.width} name="cottage-door" />;
 }
 
 /** Turned to face whoever stands at the lamp. */
@@ -285,11 +270,19 @@ function ValvePlate() {
   return <primitive object={plate.group} position={at('plate', 0)} rotation-y={facingLamp('plate')} name="valve-plate" />;
 }
 
+/** The lens's angle with a beam over the strip that points `beam`-ward: at 0 one looks along -z. */
+const lensOver = (beam: number) => Math.atan2(-Math.cos(beam), -Math.sin(beam));
+
 /** The lamp room: valves, the plate, the lamp, its flare and beam, the lens and the fragment resting in it. */
 function LampRoom() {
   const lamp = useQuest((s) => s.q.lamp);
   const fragment = useQuest((s) => s.q.fragment);
-  const up = useRise(lamp, 2.5);
+  const scene = useUndertow((s) => s.scene);
+  const beaten = useQuest((s) => faced(s.q)) && !scene;
+  // The Undertow drowns the lamp for the last part of the fight; it burns again in the closing scene.
+  const dark = useUndertow((s) => s.dark);
+  const drowned = useQuest((s) => !faced(s.q) && partOf(s.q.taken) === 2) || dark;
+  const up = useRise(lamp && !drowned, 2.5);
   const room = useMemo(() => lampRoom(), []);
   useEffect(() => () => room.dispose(), [room]);
   const angle = useRef(0);
@@ -303,9 +296,11 @@ function LampRoom() {
   // until lit) so that lighting the lamp never makes the scene rebuild its shaders.
   useFrame(({ clock }, dt) => {
     const k = ease(up.current);
-    if (up.current > 0) angle.current += dt * 0.35 * k;
+    // While the Undertow is there, one of its beams stands over the strip the fight goes by (undertow/light.ts).
+    if (lamp && !beaten) angle.current = lensOver(liveUndertow.f.beam);
+    else if (up.current > 0) angle.current -= dt * 0.35 * k;
     model.turn(angle.current);
-    room.shine(k, angle.current, clock.elapsedTime);
+    room.shine(lamp && !beaten ? k * 0.45 : k, angle.current, clock.elapsedTime);
     model.burn(useQuest.getState().flare ? 0.5 + 0.2 * Math.sin(clock.elapsedTime * 40) : LIGHTING.lamp.glow * k);
     if (lampLight.current) lampLight.current.intensity = LIGHTING.lamp.intensity * k;
     if (spin.current) {
@@ -326,7 +321,7 @@ function LampRoom() {
         <pointLight ref={flash} color="#ff9040" intensity={0} distance={10} decay={1.5} />
         <pointLight ref={lampLight} color="#ffe6a8" intensity={0} distance={LIGHTING.lamp.distance} decay={LIGHTING.lamp.decay} />
       </group>
-      {lamp && !fragment && (
+      {lamp && beaten && !fragment && (
         <group ref={spin} position={[TOWER.x, top + OVER_THE_LAMP, TOWER.z]} scale={1.5} name="key-fragment">
           <Fragment />
         </group>
@@ -377,6 +372,7 @@ export function StoryProps() {
       <Paraffin />
       <Shelves />
       <Door />
+      <CottageDoor />
       <LampRoom />
     </>
   );

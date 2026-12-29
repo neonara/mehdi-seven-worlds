@@ -36,10 +36,10 @@ function memoryStorage() {
 beforeEach(() => vi.stubGlobal('localStorage', memoryStorage()));
 
 describe('the world list', () => {
-  it('has seven worlds: World 1 playable, World 2 being built, World 3 playable, the rest planned and unnamed', () => {
+  it('has seven worlds: Worlds 1 to 3 playable, the rest planned and unnamed', () => {
     expect(WORLDS.map((w) => w.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(worldOf(1)).toMatchObject({ name: 'Forgotten Village', status: 'playable' });
-    expect(worldOf(2)).toMatchObject({ name: 'The Drowned Lighthouse', status: 'building' });
+    expect(worldOf(2)).toMatchObject({ name: 'The Drowned Lighthouse', status: 'playable' });
     expect(worldOf(3)).toMatchObject({ name: 'The Night Ward', status: 'playable' });
     for (const n of [4, 5, 6, 7]) expect(worldOf(n)).toMatchObject({ name: null, status: 'planned' });
   });
@@ -47,7 +47,7 @@ describe('the world list', () => {
   it('never shows a locked world its name, and only opens what can be entered', () => {
     const w2 = worldOf(2)!;
     expect(worldLabel(w2, [])).toEqual({ name: 'Locked', note: null, open: false });
-    expect(worldLabel(w2, [1])).toEqual({ name: 'The Drowned Lighthouse', note: 'Being built', open: true });
+    expect(worldLabel(w2, [1])).toEqual({ name: 'The Drowned Lighthouse', note: null, open: true });
     expect(worldLabel(worldOf(1)!, [])).toEqual({ name: 'Forgotten Village', note: null, open: true });
     expect(worldLabel(worldOf(3)!, [1])).toEqual({ name: 'Locked', note: null, open: false });
     expect(worldLabel(worldOf(3)!, [1, 2])).toEqual({ name: 'The Night Ward', note: null, open: true });

@@ -1,6 +1,6 @@
 /**
- * World 2's sound: Mehdi's movement, the World 1 recordings reused here and the Choir's hum (approved.ts). The water, the lights and the
- * machinery have no approved recordings yet, so they are silent. The mix numbers are World 1's.
+ * World 2's sound: Mehdi's movement, the World 1 recordings reused here, the Choir's hum, the Undertow, and the
+ * sea, puzzles and lights (approved.ts). The mix numbers are World 1's.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
@@ -21,8 +21,12 @@ import { liveChoir } from '../choir/live';
 import { underRoof } from '../harbour.config';
 import { useQuest } from '../quest/store';
 import { useHarbour } from '../store';
+import { createUndertowSound, undertowLoops, UNDERTOW_SOUNDS } from '../undertow/sound';
+import { liveUndertow } from '../undertow/state';
 import { HARBOUR_SOUNDS } from './approved';
-import { createHarbourSteps, heardMoves } from './footsteps';
+import { livePool } from '../pool';
+import { createHarbourSteps, heardMoves, stepSound } from './footsteps';
+import { createPlaceSound, placeLoops, PLACE_SOUNDS } from './place';
 import { creakNear, createHurt, harbourLoops, pickedUp } from './scene';
 
 const allowed = (id: string) => (HARBOUR_SOUNDS as readonly string[]).includes(id);
@@ -30,12 +34,14 @@ const allowed = (id: string) => (HARBOUR_SOUNDS as readonly string[]).includes(i
 const RUSTLE = { jump: { volume: 1 }, crouch: { volume: 0.6 }, stand: { volume: 0.6 }, dodge: { volume: 1, rate: 1.15 } };
 
 export function createHarbourAudio(context: AudioContext) {
-  const engine = createEngine({ context, sounds: { ...SOUNDS, ...HUMS }, allows: allowed });
+  const engine = createEngine({ context, sounds: { ...SOUNDS, ...HUMS, ...UNDERTOW_SOUNDS, ...PLACE_SOUNDS }, allows: allowed });
   const steps = createHarbourSteps();
   const moves = createMoves();
   const exertion = createExertion();
   const creak = createOccasional(8, 11, 28);
   const hurt = createHurt();
+  const undertow = createUndertowSound();
+  const place = createPlaceSound();
   let time = 0;
   engine.setVolumes(useVolumes.getState());
   void engine.preload(HARBOUR_SOUNDS);
@@ -53,6 +59,8 @@ export function createHarbourAudio(context: AudioContext) {
       exertion.reset();
       creak.reset();
       hurt.reset();
+      undertow.reset();
+      place.reset();
     }
   };
   onPhase(useApp.getState().phase, null);
@@ -73,12 +81,12 @@ export function createHarbourAudio(context: AudioContext) {
     tick(dt: number) {
       if (!playing()) return;
       time += dt;
-      const { wet } = useHarbour.getState();
+      const { wet, tide } = useHarbour.getState();
       // A message card holds Mehdi still: he makes no sound but his breath, which settles.
       const free = useQuest.getState().card === null;
       if (free) {
         const step = steps.update(body.x, body.z, body.ground, dt, wet, body.y === 0);
-        if (step) engine.play(`step.${step.floor}`, { volume: step.running ? 1 : body.crouch > 0.5 ? 0.35 : 0.7, rate: step.running ? 1.07 : 1 });
+        if (step) engine.play(stepSound(step.floor), { volume: step.running ? 1 : body.crouch > 0.5 ? 0.35 : 0.7, rate: step.running ? 1.07 : 1 });
         for (const move of heardMoves(moves.update(body.y, body.crouch, body.dash.left), wet)) {
           if (move === 'land') engine.play('player.land');
           else engine.play('player.cloth', RUSTLE[move]);
@@ -92,10 +100,19 @@ export function createHarbourAudio(context: AudioContext) {
         const position = creakNear(body.x, body.z);
         if (position) engine.play('amb.creak', { position });
       }
+      const { f, plan } = liveUndertow;
+      const heard = undertow.update(f, plan, dt);
+      const { q, target, hold, sluiceShut } = useQuest.getState();
+      const now = { q, target, hold, sluiceShut, pool: livePool.p, tide, wet };
+      const around = place.update(now, dt, underRoof(body.x, body.z));
+      for (const id of [...heard.stop, ...around.stop]) engine.stop(id, 0.25);
+      for (const { id, ...how } of [...heard.play, ...around.play]) engine.play(id, how);
       const breath = breathVolume(exertion.update(free && Math.hypot(body.vx, body.vz) > RUNNING, dt));
       engine.setLoops({
         ...harbourLoops({ x: body.x, z: body.z, y: body.ground + body.y + PLAYER.eyeHeight, time, breath }),
         ...humLoops(liveChoir.c.members, { x: body.x, z: body.z, yaw: body.yaw, roof: underRoof(body.x, body.z) }),
+        ...undertowLoops(f, q.lamp),
+        ...placeLoops(now, body.x, body.z),
       });
     },
     dispose() {

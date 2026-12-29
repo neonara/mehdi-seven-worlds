@@ -304,7 +304,17 @@ export function App() {
               openingActive.current = false;
               setOpening(null);
             }}
-            handoff={opening.village ? { villageReady: phase === 'ready', onPlay: play } : undefined}
+            handoff={
+              opening.village
+                ? {
+                    villageReady: phase === 'ready',
+                    onPlay: (titleShown) => {
+                      if (titleShown) useGame.getState().dropTitle();
+                      play();
+                    },
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}

@@ -1,6 +1,6 @@
 /** One drowned figure: its three stances, the water that runs from its hands, and the dark under its feet. */
 import {
-  BufferAttribute, CapsuleGeometry, CircleGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk,
+  BufferAttribute, CapsuleGeometry, CircleGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, Vector3,
   type BufferGeometry, type Object3D, type Texture,
 } from 'three';
 import { NOISE } from '../look/stormLantern';
@@ -18,23 +18,30 @@ const RUNS: Record<Outfit, readonly [number, number, number][]> = {
 const DROPS = 3;
 
 /** Soaked cloth and skin. Given the two textures, the fine shape comes from the baked view of the figure, front or back. */
-export function soaked(colour: Texture | null, detail: Texture | null) {
+export interface SoakedOptions {
+  /** How deep the figure is, front to back: the span its detail texture was baked over (scripts/assets/field-figure.mjs). */
+  depth?: readonly [number, number];
+  /** A strong light on it, 0 to 1, and where from: the lighthouse's lamp, which is no light of the scene's own. */
+  lamp?: { on: { value: number }; from: Vector3 };
+}
+export function soaked(colour: Texture | null, detail: Texture | null, { depth = [-0.42, 0.5], lamp }: SoakedOptions = {}) {
   const fine = !!colour && !!detail;
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
   m.onBeforeCompile = (s) => {
     if (fine) Object.assign(s.uniforms, { uColour: { value: colour }, uDetail: { value: detail } });
+    if (lamp) Object.assign(s.uniforms, { uLamp: lamp.on, uFrom: { value: lamp.from } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 view; varying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvView = view; vBody = position; vShape = normal; vTurn = normalMatrix;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn; ${fine ? 'uniform sampler2D uColour, uDetail;' : ''}\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn; ${fine ? 'uniform sampler2D uColour, uDetail;' : ''} ${lamp ? 'uniform float uLamp; uniform vec3 uFrom;' : ''}\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `vec3 shape = normalize(vShape); vec3 cloth = vColor.rgb;
         ${fine ? `{ vec3 d = texture2D(uDetail, vView).xyz; float side = vView.x < .5 ? 1. : -1.; vec2 flat_ = d.xy * 2. - 1.;
           vec3 close = vec3(flat_, side * sqrt(max(0., 1. - dot(flat_, flat_))));
           // Only where that view really saw this part of the body, and not edge on.
-          float use = smoothstep(.12, .38, side * shape.z) * (1. - smoothstep(.03, .06, abs(mix(-.42, .5, d.z) - vBody.z)));
+          float use = smoothstep(.12, .38, side * shape.z) * (1. - smoothstep(.03, .06, abs(mix(${depth[0].toFixed(2)}, ${depth[1].toFixed(2)}, d.z) - vBody.z)));
           shape = normalize(mix(shape, close, use)); cloth = mix(cloth, texture2D(uColour, vView).rgb, use); }` : ''}
         diffuseColor.rgb *= cloth;`,
       )
@@ -42,13 +49,14 @@ export function soaked(colour: Texture | null, detail: Texture | null) {
         '#include <roughnessmap_fragment>',
         `float skin = smoothstep(.14, .3, cloth.g), hair = 1. - smoothstep(.02, .05, cloth.g);
         float rivulet = smoothstep(.5, .8, lf(vec3(vBody.x * 70., vBody.y * 5., vBody.z * 70.)));
-        float roughnessFactor = mix(mix(.56, .4, skin), .3, hair) - rivulet * .16;`,
+        float roughnessFactor = ${lamp ? 'mix(.78, .45, skin)' : 'mix(mix(.56, .4, skin), .3, hair)'} - rivulet * .16;`,
       )
       // The moon behind them, on the wet edge of the shape: what is seen of one that no lamp reaches.
       .replace(
         '#include <emissivemap_fragment>',
         `float edge = pow(clamp(1. - dot(normal, normalize(vViewPosition)), 0., 1.), 2.6);
-        totalEmissiveRadiance += vec3(.05, .083, .134) * (edge * (.45 + .55 * clamp(shape.y + .6, 0., 1.)) + .035 + cloth * .12);`,
+        totalEmissiveRadiance += vec3(.05, .083, .134) * (edge * (.45 + .55 * clamp(shape.y + .6, 0., 1.)) + .035 + cloth * .12);
+        ${lamp ? 'totalEmissiveRadiance += cloth * vec3(1., .8, .5) * uLamp * (.12 + 2.6 * max(dot(normal, normalize((viewMatrix * vec4(uFrom, 0.)).xyz)), 0.));' : ''}`,
       )
       // The lantern hangs by the player's head: an arm's length off it would bleach the face it is there to show.
       .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace(
@@ -57,7 +65,7 @@ export function soaked(colour: Texture | null, detail: Texture | null) {
       ))
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vTurn * shape);');
   };
-  m.customProgramCacheKey = () => `choir-${fine}`;
+  m.customProgramCacheKey = () => `choir-${fine}-${depth}-${!!lamp}`;
   return m;
 }
 
@@ -118,6 +126,11 @@ export function drownedFigure(bodies: ReturnType<typeof figureBodies>, outfit: O
     group,
     pose(stance: Stance) {
       for (const s of STANCES) stances[s].visible = s === stance;
+    },
+    /** 1 there, 0 gone: what goes with the body. The body itself fades by its own material, if that is see-through. */
+    fade(k: number) {
+      (ground.material as MeshBasicMaterial).opacity = k;
+      drops.visible = k > 0.6;
     },
     /** The water that never stops: each drop gathers at the hand, falls, and is followed by the next. */
     run(t: number) {

@@ -11,18 +11,23 @@ import { PLAYER } from '../../player/player.config';
 import { useVitals } from '../../player/vitals';
 import { CHOIR_COLLIDERS, liveChoir, resetChoir, tickChoir } from './choir/live';
 import { prepareCurrent } from './current';
-import { BOUNDS, CLOCK_STARTS_AT_Z, COLLIDERS, TIDE } from './harbour.config';
-import { DOOR } from './quest/quest';
-import { DROWN, useQuest } from './quest/store';
+import { BOUNDS, CLOCK_STARTS_AT_Z, COLLIDERS, DROWN, TIDE } from './harbour.config';
+import { COTTAGE_DOOR, DOOR } from './quest/quest';
+import { useQuest } from './quest/store';
 import { harbourClock, useHarbour } from './store';
+import { resetUndertow, skipClosing, tickUndertow, UNDERTOW_COLLIDER } from './undertow/live';
+import { liveUndertow, useUndertow } from './undertow/state';
 import { aimFor, depthAt, drift, paceIn, shelterFor, supportAt, wetness } from './water';
 
-/** The tower door, solid until there is fuel: it is the only collider the story changes. */
+/** The tower door, solid until there is fuel, and again while the Undertow is out there. */
 const DOOR_COLLIDER: Banded = { kind: 'box', x: DOOR.x, z: DOOR.z, width: DOOR.width, depth: DOOR.depth, rotation: 0 };
+/** The cottage's, shut only then: there is nowhere to wait it out. */
+const COTTAGE_COLLIDER: Banded = { kind: 'box', x: COTTAGE_DOOR.x, z: COTTAGE_DOOR.z, width: 0.4, depth: COTTAGE_DOOR.width, rotation: 0 };
 
 export function HarbourPlayer() {
   const run = useHarbour((s) => s.run);
-  const doorOpen = useQuest((s) => s.q.paraffin);
+  const barred = useUndertow((s) => s.on);
+  const doorOpen = useQuest((s) => s.q.paraffin) && !barred;
   const safe = useRef({ x: body.x, z: body.z });
   /** Seconds out of their depth, for drowning. */
   const under = useRef(0);
@@ -32,10 +37,11 @@ export function HarbourPlayer() {
     safe.current = { x: body.x, z: body.z };
     under.current = 0;
     resetChoir();
+    resetUndertow();
   }, [run]);
   useEffect(() => {
     worldActions.use = () => useQuest.getState().act();
-    worldActions.dismiss = () => useQuest.getState().dismiss();
+    worldActions.dismiss = () => void (skipClosing() || useQuest.getState().dismiss());
     worldActions.heal = () => useQuest.getState().heal();
     return () => {
       worldActions.use = null;
@@ -50,6 +56,7 @@ export function HarbourPlayer() {
       state: useHarbour,
       quest: useQuest,
       choir: liveChoir,
+      undertow: liveUndertow,
       place: (x, z, yaw, feet = 20) => {
         placePlayer(x, z, yaw, 0, supportAt(x, z, feet, harbourClock.played));
         safe.current = { x, z };
@@ -60,7 +67,7 @@ export function HarbourPlayer() {
     };
   }, []);
 
-  const colliders = useMemo<readonly Collider[]>(() => [...COLLIDERS, ...CHOIR_COLLIDERS, ...(doorOpen ? [] : [DOOR_COLLIDER])], [doorOpen]);
+  const colliders = useMemo<readonly Collider[]>(() => [...COLLIDERS, ...CHOIR_COLLIDERS, UNDERTOW_COLLIDER, ...(doorOpen ? [] : [DOOR_COLLIDER]), ...(barred ? [COTTAGE_COLLIDER] : [])], [doorOpen, barred]);
   const terrain = useMemo(() => (x: number, z: number, feet: number) => supportAt(x, z, feet, harbourClock.played), []);
   const pace = useMemo(() => () => paceIn(useHarbour.getState().wet), []);
 
@@ -92,12 +99,13 @@ export function HarbourPlayer() {
           useVitals.setState({ v: { ...v, health } });
           if (health <= 0) useQuest.getState().drown();
         }
-        const held = tickChoir(dt, colliders);
+        const embraced = tickChoir(dt, colliders);
+        const held = tickUndertow(dt) || embraced;
         useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw);
         const tide = tideAt(TIDE, harbourClock.played).phase;
         const shown = useHarbour.getState();
         if (shown.wet !== wet || shown.tide !== tide) shown.set({ wet, tide });
-        // A message open on the screen holds the player still, and so does the embrace.
+        // A message open on the screen holds the player still, and so do the embrace and the closing scene.
         return held || useQuest.getState().card !== null || useApp.getState().phase !== 'playing';
       }}
     />

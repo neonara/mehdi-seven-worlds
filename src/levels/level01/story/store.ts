@@ -175,6 +175,8 @@ interface Game {
   /** Records how far the bell has been pulled (0 to 1); at 1 it rings. */
   setBell: (progress: number) => void;
   skipIntro: () => void;
+  /** Leaves out the game's title card, before it has been read: the opening film has just shown the title. */
+  dropTitle: () => void;
   tick: (dt: number) => void;
   checkpoint: () => void;
   /** Notes that the player has been inside a building, so the map may show what is in it. */
@@ -223,6 +225,12 @@ export const useGame = create<Game>((set, get) => ({
       run: get().run + 1,
     });
     writeSave(get().story);
+  },
+
+  dropTitle: () => {
+    const { current, queue } = get().dialogue;
+    // Until the first tick the card is still waiting in the queue.
+    if ((current ?? queue[0]) === 'card.game') set({ dialogue: say(SILENCE, OPENING.filter((id) => id !== 'card.game')) });
   },
 
   resume: (save) => {

@@ -100,6 +100,11 @@ function leaf() {
 
 const count = (g: BufferGeometry) => (g.index?.count ?? g.getAttribute('position').count) / 3;
 
+/** Metres across and high with its frame. */
+export const DOOR_SIZE = { width: WIDTH + (FRAME + 0.004) * 2, height: HEIGHT + SILL + FRAME } as const;
+/** Folded back flat, for a straight wall. */
+export const FLAT = Math.PI / FOLDED;
+
 export function towerDoor() {
   const [timber, metal] = [oak(), agedMetal()];
   const parts = leaf();

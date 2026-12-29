@@ -4,6 +4,7 @@ interface Window {
     clock: { played: number };
     state: typeof import('./levels/level02/store').useHarbour;
     choir: typeof import('./levels/level02/choir/live').liveChoir;
+    undertow: typeof import('./levels/level02/undertow/state').liveUndertow;
     quest: typeof import('./levels/level02/quest/store').useQuest;
     /** Puts the player at (x, z) standing on whatever is under them up to `feet` (the top of a stair, the lamp room). */
     place: (x: number, z: number, yaw: number, feet?: number) => void;
@@ -92,6 +93,13 @@ interface Window {
     setPose: (x: number, z: number, yaw: number, pitch?: number) => void;
   };
   /** Present only with ?debug when the arms are on. */
+  /** World 2's arms (level02/HarbourArms.tsx). */
+  __carry?: () => {
+    left: import('./player/arms/animator').ClipName;
+    right: import('./player/arms/animator').ClipName;
+    holds: { left: boolean; right: boolean };
+    hands: { left: [number, number]; right: [number, number] };
+  };
   __arms?: {
     play: (action: import('./player/arms/animator').ArmsAction) => boolean;
     state: () => {

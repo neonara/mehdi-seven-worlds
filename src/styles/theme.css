@@ -391,8 +391,13 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .tide-needle { stroke: #e8e2d4; stroke-width: 2; stroke-linecap: round; }
 .tide small { opacity: 0.7; }
 .tide[data-phase='rising'], .tide[data-phase='high'] { border-left-color: var(--amber); }
-.stage-tag { margin: 0; padding: 0.15rem 0.5rem; font-size: 0.7rem; opacity: 0.7; background: rgb(8 11 18 / 50%); }
 .notice.quiet { color: #b9c6cc; opacity: 0.8; font-size: 0.85rem; }
+/* The Undertow's help line, below the objective on a phone's short screen. */
+@media (max-height: 500px) { .notice.help { top: 37%; } .notice.deep { top: 31%; } }
+/* Out of the closing scene, clear of the touch buttons. */
+.scene-skip { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
+small.scene-skip { opacity: 0.6; }
+button.scene-skip { pointer-events: auto; z-index: 6; }
 .map-sea { fill: rgb(18 44 56 / 85%); }
 .map-land { fill: rgb(96 92 86 / 95%); }
 .map-flat { fill: rgb(92 82 64 / 90%); }

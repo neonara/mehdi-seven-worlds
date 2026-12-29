@@ -1,10 +1,8 @@
-/** The opening film, in the game's own flow with `mehdi.opening` on `auto`. (The drawn openings it replaced: cinematic*.spec.ts.) */
+/** The opening film: what New Game plays for a player with nothing saved. (The drawn openings it replaced: cinematic*.spec.ts.) */
 import { expect, test, type Page } from '@playwright/test';
 
-const AUTO = {
-  cookies: [],
-  origins: [{ origin: 'http://127.0.0.1:4317', localStorage: [{ name: 'mehdi.opening', value: 'auto' }] }],
-};
+// Nothing saved: what a new player gets.
+const FRESH = { cookies: [], origins: [] };
 
 function watch(page: Page) {
   const problems: string[] = [];
@@ -26,7 +24,7 @@ const film = (page: Page) =>
 const playing = (page: Page) => page.waitForFunction(() => window.__game?.getState().phase === 'playing');
 
 test.describe('on a desktop', () => {
-  test.use({ viewport: { width: 1600, height: 900 }, storageState: AUTO });
+  test.use({ viewport: { width: 1600, height: 900 }, storageState: FRESH });
 
   test('New Game plays the film with its sound', async ({ page }) => {
     const problems = watch(page);
@@ -62,6 +60,8 @@ test.describe('on a desktop', () => {
     await expect.poll(async () => (await film(page)).paused).toBe(true);
     await page.locator('.cin-enter button').click({ timeout: 60_000 });
     await playing(page);
+    // Skipped, the film's title was not seen: the game's own title card stays.
+    await expect(page.getByText('MEHDI: THE SEVEN WORLDS')).toBeVisible();
     await expect(cin(page)).toHaveCount(0);
     expect(problems).toEqual([]);
   });
@@ -93,7 +93,9 @@ test.describe('on a desktop', () => {
     await enter.click();
     await playing(page);
     await expect(cin(page)).toHaveCount(0);
-    await expect(page.getByText('MEHDI: THE SEVEN WORLDS')).toBeVisible({ timeout: 10_000 });
+    // The film has just shown the game's title, so the village's own cards start with the world's.
+    await expect(page.getByText('WORLD 1 — FORGOTTEN VILLAGE')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText('MEHDI: THE SEVEN WORLDS')).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 
@@ -149,7 +151,7 @@ test.describe('on a desktop', () => {
 });
 
 test.describe('on a phone (emulated)', () => {
-  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, storageState: AUTO });
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, storageState: FRESH });
 
   test('gets the light copy, whole on the screen, and a tap at the end begins the game', async ({ page }) => {
     const problems = watch(page);

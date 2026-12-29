@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { armsActionFor } from '../../src/levels/level01/armsActions';
 import { reachOf } from '../../src/levels/level01/torchBeam';
 import { createSway, type SwayInput } from '../../src/player/arms/sway';
-import { CLIP_SECONDS, createArmsAnimator, type ArmsInput, type ClipName, type Layer } from '../../src/player/arms/animator';
+import { CARRY_CLIP_SECONDS, CLIP_SECONDS, createArmsAnimator, type ArmsInput, type ClipName, type Layer } from '../../src/player/arms/animator';
 import { crouchAmount, eyeAt } from '../../src/player/movement';
 
 const STILL: ArmsInput = {
@@ -19,6 +19,61 @@ function hold(animator: ReturnType<typeof createArmsAnimator>, input: Partial<Ar
 }
 const top = (layers: Layer[]) => [...layers].sort((a, b) => b.weight - a.weight)[0].clip;
 const total = (layers: Layer[]) => layers.reduce((sum, l) => sum + l.weight, 0);
+
+/** World 2: a lantern in the right hand, and later a can in the left. */
+describe('arms with full hands', () => {
+  const lantern = { carry: { left: false, right: true } };
+  const both = { carry: { left: true, right: true } };
+  const moves: [string, Partial<ArmsInput>, string][] = [
+    ['still', {}, 'idle'], ['walking', { moving: true }, 'walk'], ['running', { moving: true, running: true }, 'run'], ['in the air', { grounded: false }, 'idle'],
+  ];
+  it.each(moves)('%s: the lantern stays up, and the empty left hand stays low', (_, input, how) => {
+    const one = hold(createArmsAnimator(), { ...input, ...lantern });
+    expect([top(one.left), top(one.right), one.carry]).toEqual([`free_${how}`, `carry_${how}`, { left: false, right: true }]);
+    const two = hold(createArmsAnimator(), { ...input, ...both });
+    expect([top(two.left), top(two.right), two.carry]).toEqual([`carry_${how}`, `carry_${how}`, { left: true, right: true }]);
+  });
+
+  it('takes the lantern with the right hand, and has it only once the fingers have closed', () => {
+    const animator = createArmsAnimator();
+    hold(animator, {});
+    animator.play('pickup');
+    const early = hold(animator, lantern, 0.2);
+    expect([top(early.right), early.carry.right]).toEqual(['pickup', false]);
+    expect(hold(animator, lantern, 0.25).carry.right).toBe(true);
+    expect(top(hold(animator, lantern, 1).right)).toBe('carry_idle');
+  });
+
+  it('works with the left hand and never lets go of the lantern; the can comes back after', () => {
+    const animator = createArmsAnimator();
+    hold(animator, both);
+    animator.play('interact');
+    const busy = hold(animator, both, 0.25);
+    expect([top(busy.left), top(busy.right), busy.carry]).toEqual(['interact', 'carry_idle', { left: false, right: true }]);
+    expect(hold(animator, both, 1).carry).toEqual({ left: true, right: true });
+  });
+
+  it('flinches with the lantern still in the hand', () => {
+    const animator = createArmsAnimator();
+    hold(animator, both);
+    animator.play('damage');
+    const hurt = hold(animator, both, 0.2);
+    expect([top(hurt.left), top(hurt.right), hurt.carry]).toEqual(['carry_damage', 'carry_damage', { left: true, right: true }]);
+  });
+
+  it('carries nothing in a world that says nothing of it', () => {
+    expect(hold(createArmsAnimator(), {}).carry).toEqual({ left: false, right: false });
+  });
+
+  it('has every pose in the shipped file, at the length the animator expects', () => {
+    const file = readFileSync('public/assets/characters/mehdi-arms-carry.glb');
+    const json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString());
+    expect(json.meshes ?? []).toEqual([]);
+    const lengths = Object.fromEntries(json.animations.map((a: { name: string; samplers: { input: number }[] }) => [a.name, Math.max(...a.samplers.map((s) => json.accessors[s.input].max[0]))]));
+    expect(Object.keys(lengths).sort()).toEqual(Object.keys(CARRY_CLIP_SECONDS).sort());
+    for (const [name, seconds] of Object.entries(CARRY_CLIP_SECONDS)) expect(lengths[name]).toBeCloseTo(seconds, 2);
+  });
+});
 
 describe('arms animator', () => {
   const stances: [string, Partial<ArmsInput>, ClipName, ClipName][] = [

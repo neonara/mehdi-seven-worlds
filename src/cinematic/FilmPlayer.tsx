@@ -25,8 +25,11 @@ const param = (name: string) => parseAt(new URLSearchParams(location.search).get
 const source = (touch: boolean) => import.meta.env.BASE_URL + filmUrl(touch, window.innerWidth * window.devicePixelRatio);
 
 export interface FilmHandoff {
-  /** Starts the game. Called inside the press, for fullscreen and the mouse lock; the film then fades off it. */
-  onPlay: () => void;
+  /**
+   * Starts the game. Called inside the press, for fullscreen and the mouse lock; the film then fades off it.
+   * `titleShown`: entered from the film's last frame, which shows the game's title; false when it was skipped.
+   */
+  onPlay: (titleShown: boolean) => void;
   /** The village is built and showing underneath. */
   villageReady: boolean;
 }
@@ -153,7 +156,7 @@ function Playing({ onDone, handoff }: { onDone?: () => void; handoff?: FilmHando
 
   const enter = () => {
     if (entered || !handoff?.villageReady) return;
-    handoff.onPlay();
+    handoff.onPlay(status !== 'skipped');
     setEntered(true);
   };
 

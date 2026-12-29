@@ -4,8 +4,10 @@
  */
 import type { SoundId } from '../../level01/audio/sounds';
 import type { HumId } from '../choir/hum';
+import { UNDERTOW_IDS, type UndertowSoundId } from '../undertow/sound';
+import { PLACE_IDS, type PlaceSoundId } from './place';
 
-export const HARBOUR_SOUNDS: readonly (SoundId | HumId)[] = [
+export const HARBOUR_SOUNDS: readonly (SoundId | HumId | UndertowSoundId | PlaceSoundId)[] = [
   // Mehdi's own movement, 23 and 28 December 2026.
   'step.cobble',
   'step.stone',
@@ -27,4 +29,8 @@ export const HARBOUR_SOUNDS: readonly (SoundId | HumId)[] = [
   'choir.hum.coat',
   'choir.hum.dress',
   'choir.hum.cap',
+  // The Undertow's fight and closing scene: version A of all thirteen, picked by the owner on 29 December 2026.
+  ...UNDERTOW_IDS.map((id) => `undertow.${id}` as const),
+  // The sea, the puzzles and the lights: version A of all fifteen, picked by the owner on 29 December 2026.
+  ...PLACE_IDS.map((id) => `harbour.${id}` as const),
 ];

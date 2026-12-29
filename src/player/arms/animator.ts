@@ -36,8 +36,19 @@ export const PIPE_CLIP_SECONDS = {
   pipe_heavy: 27 / 30,
 } as const;
 
-export type ClipName = keyof typeof CLIP_SECONDS | keyof typeof PIPE_CLIP_SECONDS;
-const SECONDS: Record<ClipName, number> = { ...CLIP_SECONDS, ...PIPE_CLIP_SECONDS };
+/** World 2's: the storm lantern in the right hand, the paraffin can in the left (scripts/assets/lantern/carry.py). */
+export const CARRY_CLIP_SECONDS = {
+  carry_idle: 3,
+  carry_walk: 1,
+  carry_run: 20 / 30,
+  carry_damage: 16 / 30,
+  free_idle: 3,
+  free_walk: 1,
+  free_run: 20 / 30,
+} as const;
+
+export type ClipName = keyof typeof CLIP_SECONDS | keyof typeof PIPE_CLIP_SECONDS | keyof typeof CARRY_CLIP_SECONDS;
+const SECONDS: Record<ClipName, number> = { ...CLIP_SECONDS, ...PIPE_CLIP_SECONDS, ...CARRY_CLIP_SECONDS };
 export type Side = 'left' | 'right';
 
 /** Things that happen once. */
@@ -55,6 +66,8 @@ export interface ArmsInput {
   torchOn: boolean;
   /** The pipe is carried in the left hand. */
   pipe?: boolean;
+  /** Which hands are full: a lantern in the right, a can in the left. */
+  carry?: Record<Side, boolean>;
 }
 
 export interface Layer {
@@ -71,6 +84,8 @@ export interface ArmsFrame {
   torch: boolean;
   /** Whether the pipe is in the left hand. */
   pipe: boolean;
+  /** Whether what a hand carries is in it now: not while it reaches for something. */
+  carry: Record<Side, boolean>;
 }
 
 /** How quickly one stance gives way to another, per second. */
@@ -79,7 +94,9 @@ const BLEND = 12;
 const EASE_IN = 0.08;
 const EASE_OUT = 0.14;
 /** These share a stride, so their place in it comes from the feet. */
-const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run', 'pipe_walk', 'pipe_run'];
+const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run', 'pipe_walk', 'pipe_run', 'carry_walk', 'carry_run', 'free_walk', 'free_run'];
+/** How far through picking something up the fingers have closed on it (build_arms.py). */
+const CLOSED = 0.46;
 /** While the left hand does one of these, the pipe is put out of the way. */
 const NEEDS_THE_HAND: readonly ClipName[] = ['interact', 'pickup'];
 
@@ -93,6 +110,7 @@ export function createArmsAnimator() {
   let sinceLanding: number = CLIP_SECONDS.land;
   let wasGrounded = true;
   let torchOn = false;
+  let carry: Record<Side, boolean> = { left: false, right: false };
 
   const baseClip = (side: Side, input: ArmsInput): ClipName => {
     const torch = input.torchOn && side === 'right';
@@ -100,6 +118,9 @@ export function createArmsAnimator() {
     if (input.pipe && side === 'left') {
       return !input.moving || !input.grounded ? 'pipe_idle' : input.running ? 'pipe_run' : 'pipe_walk';
     }
+    if (input.carry?.[side]) return !input.moving || !input.grounded ? 'carry_idle' : input.running ? 'carry_run' : 'carry_walk';
+    // Beside a lantern the empty hand stays low, out of its light.
+    if (side === 'left' && input.carry?.right) return !input.moving || !input.grounded ? 'free_idle' : input.running ? 'free_run' : 'free_walk';
     if (!input.grounded) return 'jump';
     if (sinceLanding < CLIP_SECONDS.land) return 'land';
     if (input.crouched) return input.moving ? 'crouch_walk' : 'crouch';
@@ -121,7 +142,7 @@ export function createArmsAnimator() {
     play(action: ArmsAction): boolean {
       const start = (side: Side, clip: ClipName): void => void (oneShot[side] = { clip, time: 0 });
       // The free hand does the reaching.
-      const free: Side = torchOn ? 'left' : 'right';
+      const free: Side = torchOn || carry.right ? 'left' : 'right';
       switch (action) {
         case 'interact':
         case 'pickup':
@@ -153,8 +174,8 @@ export function createArmsAnimator() {
           start('right', torchOn ? 'torch_attack' : 'attack');
           return true;
         case 'damage':
-          start('left', 'damage');
-          start('right', torchOn ? 'torch_damage' : 'damage');
+          start('left', carry.left ? 'carry_damage' : 'damage');
+          start('right', torchOn ? 'torch_damage' : carry.right ? 'carry_damage' : 'damage');
           return true;
       }
     },
@@ -168,6 +189,7 @@ export function createArmsAnimator() {
       else sinceLanding = Math.min(CLIP_SECONDS.land, sinceLanding + dt);
       wasGrounded = input.grounded;
       torchOn = input.torchOn;
+      carry = input.carry ?? carry;
 
       const layers = (side: Side): Layer[] => {
         const target = baseClip(side, input);
@@ -210,7 +232,12 @@ export function createArmsAnimator() {
       const right = layers('right');
       // Stays in the hand while the thumb is still on the switch.
       const busy = oneShot.left && NEEDS_THE_HAND.includes(oneShot.left.clip);
-      return { left, right, torch: input.torchOn || oneShot.right?.clip === 'torch_click', pipe: !!input.pipe && !busy };
+      const holds = (side: Side) => {
+        const shot = oneShot[side];
+        // Taking it: it is in the hand once the fingers have closed on it.
+        return carry[side] && !(shot && (shot.clip === 'interact' || (shot.clip === 'pickup' && shot.time < CLOSED * SECONDS.pickup)));
+      };
+      return { left, right, carry: { left: holds('left'), right: holds('right') }, torch: input.torchOn || oneShot.right?.clip === 'torch_click', pipe: !!input.pipe && !busy };
     },
   };
 }

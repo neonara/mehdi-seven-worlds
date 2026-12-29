@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { LatheGeometry, Vector2, type BufferAttribute, type Material, type MeshBasicMaterial, type PointLight } from 'three';
+import { LatheGeometry, MeshStandardMaterial, Vector2, type BufferAttribute, type Material, type MeshBasicMaterial, type PointLight } from 'three';
 import { BUILDINGS, FOUNTAIN } from './level01.config';
 import { useGame } from './story/store';
 import { STRUCTURES, toWorld } from './structures';
 import { buildVillageGeometry, TILE_METRES } from './villageGeometry';
+import { TEXTURE_SETS } from '../../core/assets';
 import { useVillageMaterials } from './villageMaterials';
+import { dirtyGlass, noiseTexture, weather } from './weathering';
 
 /** Basin, pedestal and upper bowl turned from one profile. */
 function Fountain({ stone, water }: { stone: Material; water: Material }) {
@@ -60,6 +62,16 @@ function InteriorLight() {
 
 export function VillageStructures({ detailMaps }: { detailMaps: boolean }) {
   const materials = useVillageMaterials(detailMaps);
+  const noise = useMemo(noiseTexture, []);
+  useEffect(() => () => noise.dispose(), [noise]);
+  // Unlit panes are real glass, dusty enough that the moon never makes one look lit; the low tier keeps the flat colour.
+  const pane = useMemo(() => {
+    for (const set of TEXTURE_SETS) weather(materials[set], set, noise, materials.StoneWall);
+    dirtyGlass(materials.WindowLit, noise);
+    dirtyGlass(materials.WindowChurch, noise);
+    return detailMaps ? dirtyGlass(new MeshStandardMaterial({ color: '#0d1420', roughness: 0.6, metalness: 0 }), noise) : materials.WindowDark;
+  }, [materials, noise, detailMaps]);
+  useEffect(() => () => pane.dispose(), [pane]);
   const geometry = useMemo(() => buildVillageGeometry(STRUCTURES), []);
   useEffect(() => () => geometry.forEach((g) => g.dispose()), [geometry]);
   const power = useGame((s) => s.story.generatorOn);
@@ -70,7 +82,7 @@ export function VillageStructures({ detailMaps }: { detailMaps: boolean }) {
   return (
     <>
       {[...geometry].map(([surface, g]) => (
-        <mesh key={surface} geometry={g} material={materials[surface]} />
+        <mesh key={surface} geometry={g} material={surface === 'WindowDark' ? pane : materials[surface]} />
       ))}
       <Fountain stone={materials.StoneBlock} water={materials.WindowDark} />
       <InteriorLight />

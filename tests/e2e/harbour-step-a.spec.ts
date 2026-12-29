@@ -7,9 +7,9 @@
  */
 import { writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { LEVEL, SHELVES, TOWER } from '../../src/levels/level02/harbour.config';
+import { LEVEL, PYLONS, SHELVES, TOWER } from '../../src/levels/level02/harbour.config';
 import { spotOf, type SpotId } from '../../src/levels/level02/quest/quest';
-import { BOTTLES, ENDING_CARDS, LINES, OBJECTIVES, PLATE, STEP_A } from '../../src/levels/level02/quest/text';
+import { BOTTLES, DONE, ENDING_CARDS, HINTS, LINES, OBJECTIVES, PLATE } from '../../src/levels/level02/quest/text';
 
 function watch(page: Page) {
   const problems: string[] = [];
@@ -29,7 +29,7 @@ async function finishedWorld1(page: Page) {
   });
 }
 
-async function enterHarbour(page: Page, begin: string, panel = 'Play Step A build') {
+async function enterHarbour(page: Page, begin: string, panel = 'Play') {
   await page.goto('/?debug');
   await page.getByRole('button', { name: 'Worlds' }).click();
   await page.locator('.worlds li').nth(1).getByRole('button').click();
@@ -181,13 +181,75 @@ test.describe('World 2 Step A, desktop playthrough', () => {
     await standAt(page, 'match');
     await page.keyboard.press('KeyE');
     await expect.poll(async () => (await quest(page)).lamp).toBe(true);
-    await expect(page.locator('.objective')).toHaveText(OBJECTIVES[8]);
-    // Objective 8 was never shown, and nothing says the Undertow is beaten.
-    await expect(page.getByText(OBJECTIVES[7])).toHaveCount(0);
+    await expect(page.locator('.objective')).toHaveText(OBJECTIVES[7]);
     await page.screenshot({ path: info.outputPath('06-lamp-lit.png') });
     await step('lamp lit');
 
-    // 9. The fragment is found; the last message ends the level.
+    // 9. Outside, the Undertow. Six lamps are taken from it with the key held: two in the jammed lamp's strip, two as the beam comes
+    // round, and two by lamps set on the bronze posts. Its attacks have a spec of their own, and are kept off here.
+    const undertow = () => page.evaluate(() => window.__harbour!.undertow.f);
+    const put = (x: number, z: number, yaw = 0) => page.evaluate(([x, z, yaw]) => window.__harbour!.place(x, z, yaw, 1.8), [x, z, yaw]);
+    await page.evaluate((g) => window.__harbour!.place(0, -91.5, Math.PI, g), LEVEL.island + 0.3);
+    for (const taken of [1, 2, 3, 4, 5, 6]) {
+      await expect.poll(async () => (await undertow()).state, { timeout: 40_000 }).toBe('up');
+      await page.evaluate(() => void (window.__harbour!.undertow.f.next = 99));
+      await expect(page.locator('.notice')).toHaveText(HINTS[taken <= 2 ? 'strip' : taken <= 4 ? 'beam' : 'set']);
+      if (taken <= 2) {
+        // The far side of the strip from it.
+        await page.evaluate(() => {
+          const { f } = window.__harbour!.undertow;
+          const [bx, bz] = [-10.9, -90.9];
+          const a = Math.atan2(bz - f.z, bx - f.x);
+          window.__harbour!.place(Math.max(-23, bx + Math.cos(a) * 6), Math.min(-79, Math.max(-109, bz + Math.sin(a) * 6)), 0, 1.8);
+        });
+      } else if (taken <= 4) {
+        // Near it, until the beam comes round.
+        await put(-14, -100);
+      } else {
+        // Below while the lamp is set, then up again some way from the post.
+        const post = PYLONS[1];
+        await page.evaluate(() => void Object.assign(window.__harbour!.undertow.f, { state: 'below', left: 60 }));
+        await put(post.x, post.z + 1.2);
+        await expect(page.locator('.prompt')).toContainText('Set the lamp');
+        await page.keyboard.down('KeyE');
+        await expect(page.getByRole('progressbar', { name: 'Setting' })).toBeVisible();
+        await expect.poll(async () => (await undertow()).posts[1], { timeout: 20_000 }).toBe(true);
+        await page.keyboard.up('KeyE');
+        await expect(page.locator('.notice')).toHaveText(HINTS.post);
+        await page.evaluate(([x, z]) => void Object.assign(window.__harbour!.undertow.f, { state: 'up', next: 99, x, z }), [post.x, post.z + 9]);
+        await page.evaluate(([x, z]) => {
+          const { f } = window.__harbour!.undertow;
+          const a = Math.atan2(z - f.z, x - f.x);
+          window.__harbour!.place(x + Math.cos(a) * 2, z + Math.sin(a) * 2, 0, 1.8);
+        }, [post.x, post.z]);
+      }
+      await expect.poll(async () => (await undertow()).state, { timeout: 40_000, intervals: [50] }).toBe('held');
+      const { x, z } = await undertow();
+      // Beside it, on the side away from whatever post or wall is near.
+      const side = taken > 4 ? Math.atan2(x - PYLONS[1].x, z - PYLONS[1].z) : Math.atan2(x - TOWER.x, z - TOWER.z);
+      await put(x + Math.sin(side) * 1.5, z + Math.cos(side) * 1.5, side);
+      await expect(page.locator('.prompt')).toContainText('Take the lamp');
+      await expect(page.locator('.notice')).toHaveText(HINTS.held);
+      if (taken % 2) await page.screenshot({ path: info.outputPath(`06b-undertow-held-${taken}.png`) });
+      await page.keyboard.down('KeyE');
+      await expect.poll(async () => (await quest(page)).taken).toBe(taken);
+      await page.keyboard.up('KeyE');
+      if (taken % 2 === 0) expect(await page.evaluate(() => JSON.parse(localStorage.getItem('mehdi.level02')!).checkpoint)).toMatchObject({ id: 'C5', q: { taken } });
+    }
+    // The closing scene, with nothing else on the screen; the lamp lights itself again, and then the way up is open.
+    await expect.poll(async () => (await undertow()).state).toBe('drawn');
+    await expect(page.locator('.objective')).toHaveCount(0);
+    await page.waitForTimeout(8000);
+    await page.screenshot({ path: info.outputPath('06c-closing.png') });
+    await expect.poll(async () => (await undertow()).state, { timeout: 60_000 }).toBe('over');
+    await expect(page.locator('.objective')).toHaveText(OBJECTIVES[8]);
+    await page.keyboard.press('KeyM');
+    await expect(page.locator('.objectives li').nth(7)).toHaveClass(/done/);
+    await page.keyboard.press('KeyM');
+    await expect(page.locator('.notice')).toHaveCount(0);
+    await step('six lamps taken back');
+
+    // 10. The fragment is found; the last message ends the level.
     await standAt(page, 'fragment');
     await page.keyboard.press('KeyE');
     await expect.poll(async () => (await quest(page)).fragment).toBe(true);
@@ -202,8 +264,8 @@ test.describe('World 2 Step A, desktop playthrough', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.locator('.cinematic.card.ending')).toContainText(ENDING_CARDS[1]);
     await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByRole('heading', { name: STEP_A.title })).toBeVisible();
-    await expect(page.getByText(STEP_A.note)).toBeVisible();
+    await expect(page.getByRole('heading', { name: DONE.title })).toBeVisible();
+    await expect(page.getByText(DONE.note)).toBeVisible();
     await expect(page.locator('.summary')).toContainText(`Messages read4 / ${Object.keys(BOTTLES).length}`);
     await page.screenshot({ path: info.outputPath('09-summary.png') });
     await step('ending shown');
@@ -253,7 +315,7 @@ test.describe('World 2 Step A, drowning and Continue', () => {
     await page.goto('/?debug');
     await page.getByRole('button', { name: 'Worlds' }).click();
     await page.locator('.worlds li').nth(1).getByRole('button').click();
-    await page.getByRole('button', { name: 'Continue Step A build' }).click();
+    await page.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('button', { name: 'Click to enter' }).click();
     await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
     expect((await quest(page)).office).toBe(true);
@@ -481,3 +543,58 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
     });
   });
 }
+
+test("Mehdi's hands: empty, the lantern taken, the wheel, the can and the can poured out", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await finishedWorld1(page);
+  await enterHarbour(page, 'Click to enter');
+  const hands = () => page.evaluate(() => window.__carry!());
+  await expect.poll(async () => (await hands()).right).toBe('idle');
+  expect((await hands()).holds).toEqual({ left: false, right: false });
+
+  // The lantern: the right hand goes out for it, and it stays in that hand.
+  await standAt(page, 'lantern');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await hands()).right, { intervals: [30] }).toBe('pickup');
+  await page.screenshot({ path: info.outputPath('arms-1-taking.png') });
+  await expect.poll(async () => (await hands()).right).toBe('carry_idle');
+  const held = await hands();
+  expect(held.holds).toEqual({ left: false, right: true });
+  expect(held.left).toBe('free_idle');
+  // On the screen: to the right of the middle, below it, and not off the edge.
+  expect(held.hands.right[0]).toBeGreaterThan(0.55);
+  expect(held.hands.right[0]).toBeLessThan(0.95);
+  expect(held.hands.right[1]).toBeGreaterThan(0.5);
+  expect(held.hands.right[1]).toBeLessThan(0.75);
+
+  // The wheel, held: the left hand keeps at it, the lantern stays up.
+  await page.evaluate(() => window.__harbour!.quest.setState((s) => ({ q: { ...s.q, bottles: ['b1', 'b2'], office: true, beacon: true } })));
+  await standAt(page, 'wheel');
+  await page.keyboard.down('KeyE');
+  await expect.poll(async () => (await hands()).left, { intervals: [30] }).toBe('interact');
+  await page.waitForTimeout(1500);
+  await expect.poll(async () => (await hands()).left, { intervals: [30] }).toBe('interact');
+  expect((await hands()).right).toBe('carry_idle');
+  await page.keyboard.up('KeyE');
+
+  // The can, in the left hand, walking and running, and through a blow.
+  await page.evaluate(() => {
+    const h = window.__harbour!;
+    h.quest.setState((s) => ({ q: { ...s.q, paraffin: true } }));
+    h.place(12, -11, 1.5);
+  });
+  await expect.poll(async () => (await hands()).holds).toEqual({ left: true, right: true });
+  await page.keyboard.down('KeyW');
+  await expect.poll(async () => (await hands()).left).toBe('carry_walk');
+  await page.keyboard.down('ShiftLeft');
+  await expect.poll(async () => (await hands()).right).toBe('carry_run');
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  await page.screenshot({ path: info.outputPath('arms-2-can.png') });
+
+  // Poured: the hand is empty again.
+  await page.evaluate(() => window.__harbour!.quest.setState((s) => ({ q: { ...s.q, valves: ['air', 'feed'] } })));
+  await expect.poll(async () => (await hands()).holds).toEqual({ left: false, right: true });
+  expect(problems).toEqual([]);
+});

@@ -46,6 +46,12 @@ export const WATER = {
 } as const;
 
 /**
+ * Out of his depth for this long he starts to drown, then loses this much health a second (blueprint 7.3; 3 seconds until
+ * 29 December 2026).
+ */
+export const DROWN = { after: 6, perSecond: 6 } as const;
+
+/**
  * The cannery's own water (blueprint P1). It is walled off from the sea, so its level is not the tide's: it follows the sea
  * while the sluice is open, and a sluice shut at low tide lets it drain over `drainSeconds`.
  */

@@ -19,8 +19,12 @@ describe('floorAt', () => {
   it('the office, boathouse, cottage and piers are wood', () => {
     for (const [x, z] of [[12, -4], [31, -9], [16, -84], [6, -25], [-28, -20]]) expect(here(x, z)).toBe('wood');
   });
-  it('the causeway, island, tower, cannery and quay are stone', () => {
-    for (const [x, z] of [[-1, -45], [10, -100], [TOWER.x, TOWER.z + 1.5], [-16, -8], [-16, -2], [20, -2]]) expect(here(x, z)).toBe('stone');
+  it('the island, tower, refuges and quay are dry stone', () => {
+    for (const [x, z] of [[10, -100], [TOWER.x, TOWER.z + 1.5], [3, -40], [20, -2]]) expect(here(x, z)).toBe('stone');
+  });
+  it('stone the tide comes over is wet: the causeway, the foot of its slipway and the cannery floor', () => {
+    for (const [x, z] of [[-1, -45], [-1, -19], [-16, -8], [-16, -2]]) expect(here(x, z)).toBe('wet');
+    expect(here(-1, -14.2)).toBe('stone');
   });
   it('the low flats are mud', () => {
     expect(here(-6, -40)).toBe('mud');
@@ -40,8 +44,8 @@ describe('createHarbourSteps', () => {
     return heard;
   };
   it('walking makes steps about a stride apart', () => expect(walk('dry')).toBeGreaterThanOrEqual(5));
-  it('is silent in water, where no recording is approved', () => {
-    expect(walk('wading')).toBe(0);
+  it('wades in shallow water, and is silent out of his depth', () => {
+    expect(walk('wading')).toBeGreaterThanOrEqual(5);
     expect(walk('deep')).toBe(0);
   });
   it('is silent in the air', () => expect(walk('dry', false)).toBe(0));

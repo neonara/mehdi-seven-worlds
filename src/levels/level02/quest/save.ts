@@ -4,6 +4,7 @@
  */
 import type { Pool } from '../pool';
 import { SHELVES } from '../harbour.config';
+import { UNDERTOW } from '../undertow/undertow.config';
 import { newQuest, type CheckpointId, type Quest } from './quest';
 
 export const SAVE_KEY = 'mehdi.level02';
@@ -23,7 +24,7 @@ export interface Save {
   deaths: number;
 }
 
-const IDS: readonly string[] = ['C1', 'C2', 'C3', 'C4'];
+const IDS: readonly string[] = ['C1', 'C2', 'C3', 'C4', 'C5'];
 const isNum = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 
 /** Whether `value` is a save this build wrote: a damaged or foreign one is ignored, never half-used. */
@@ -40,6 +41,8 @@ export function isSave(value: unknown): value is Save {
   const used: unknown = q.healsUsed ?? 0;
   if (!Array.isArray(shelves) || new Set(shelves).size !== shelves.length || !shelves.every((id) => SHELVES.some((k) => k.id === id))) return false;
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > shelves.length) return false;
+  const taken: unknown = q.taken ?? 0;
+  if (!Number.isInteger(taken) || (taken as number) < 0 || (taken as number) > UNDERTOW.lamps) return false;
   const p = c.pool as Partial<Pool> | undefined;
   return !!p && typeof p.shut === 'boolean' && isNum(p.level) && isNum(p.drain);
 }

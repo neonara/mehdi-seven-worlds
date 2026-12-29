@@ -16,14 +16,15 @@ import { COMBAT } from '../../../core/combat/config';
 import { TIDE } from '../harbour.config';
 import { levelAt } from '../water';
 import { livePool, newPool, poolDepth, resetPool, stepPool, trapped, turnSluice } from '../pool';
+import { canTake, lampSet, lampTaken, postFor } from '../undertow/brain';
+import { liveUndertow } from '../undertow/state';
+import { UNDERTOW } from '../undertow/undertow.config';
 import { harbourClock, startHarbour, useHarbour } from '../store';
 
 /** Seconds a message stays on screen. */
 const NOTICE = 5;
 /** How long the lamp flares for a wrong order. */
 const FLARE = 2;
-/** A swimmer out of their depth for this long starts to drown, then loses this much health a second (blueprint 7.3). */
-export const DROWN = { after: 3, perSecond: 6 } as const;
 /** A retry never starts with less health than this. */
 const MIN_HEALTH = 50;
 
@@ -51,6 +52,10 @@ interface QuestStore {
   dismiss: () => void;
   /** Uses a bandage, if there is one and something to heal. */
   heal: () => void;
+  /** The Undertow comes up: a checkpoint, once. */
+  faceIt: () => void;
+  /** A blow landed: whatever was being held has to be started again. */
+  jolt: () => void;
   tick: (dt: number, x: number, z: number, ground: number, yaw?: number) => void;
   drown: () => void;
   retry: () => void;
@@ -84,6 +89,8 @@ let lastObjective: number | null | undefined;
 
 /** Whether the wheel's key has been let go since it last turned: one hold turns it once. */
 let needRelease = false;
+/** Where the player stood last frame: a lamp is set on a post standing still. */
+let stood = { x: 0, z: 0 };
 /** Seconds since the door's reminder, so standing at it does not repeat the line. */
 let doorQuiet = 0;
 
@@ -169,6 +176,14 @@ export const useQuest = create<QuestStore>((set, get) => {
       say(LINES.bandaged);
     },
 
+    faceIt: () => {
+      if (get().checkpoint?.id !== 'C5') checkpoint('C5');
+    },
+
+    jolt: () => {
+      holdNow = 0;
+    },
+
     tick: (dt, x, z, ground, yaw) => {
       const s = get();
       const played = harbourClock.played;
@@ -195,11 +210,32 @@ export const useQuest = create<QuestStore>((set, get) => {
         doorQuiet = NOTICE + 3;
       }
 
-      const target = nearestSpot(q, { drained: poolDepth(livePool.p) <= 0.3 }, x, z, ground, yaw)?.id ?? null;
+      const me = { x, z, yaw: yaw ?? 0 };
+      const post = postFor(liveUndertow.f, me);
+      const still = Math.hypot(x - stood.x, z - stood.z) < 0.5 * dt;
+      stood = { x, z };
+      const target = canTake(liveUndertow.f, me) ? 'take' : post !== null ? 'set' : nearestSpot(q, { drained: poolDepth(livePool.p) <= 0.3 }, x, z, ground, yaw)?.id ?? null;
       let hold = holdNow;
-      if (target === 'wheel' && input.use && !needRelease) {
-        hold += dt / spotOf('wheel').hold;
-        if (hold >= 1) {
+      if (target && target !== s.target) hold = 0;
+      if (target === 'set' && !still) hold = 0;
+      else if ((target === 'wheel' || target === 'take' || target === 'set') && input.use && !needRelease) {
+        hold += dt / spotOf(target).hold;
+        if (hold >= 1 && target === 'take') {
+          hold = 0;
+          needRelease = true;
+          liveUndertow.f = lampTaken(liveUndertow.f);
+          q = { ...q, taken: liveUndertow.f.taken };
+          set({ q });
+          // Each part is a checkpoint, begun with a little health whatever the last one cost.
+          if (q.taken % UNDERTOW.perPart === 0) {
+            useVitals.setState(({ v }) => ({ v: { ...v, health: Math.max(v.health, UNDERTOW.mercy) } }));
+            checkpoint('C5');
+          }
+        } else if (hold >= 1 && target === 'set') {
+          hold = 0;
+          needRelease = true;
+          liveUndertow.f = lampSet(liveUndertow.f, post!);
+        } else if (hold >= 1) {
           hold = 0;
           needRelease = true;
           const shut = !livePool.p.shut;
@@ -217,7 +253,7 @@ export const useQuest = create<QuestStore>((set, get) => {
       if (objective !== lastObjective) {
         lastObjective = objective;
         sinceProgress = 0;
-      } else sinceProgress += dt;
+      } else if (liveUndertow.f.state !== 'drawn') sinceProgress += dt;
       const told = guide(sinceProgress);
       const patch: Partial<QuestStore> = {};
       if (target !== s.target) patch.target = target;

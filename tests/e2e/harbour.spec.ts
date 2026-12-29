@@ -32,7 +32,7 @@ async function enterHarbour(page: Page, button: string) {
   const world2 = page.locator('.worlds li').nth(1);
   await expect(world2).toContainText('The Drowned Lighthouse');
   await world2.getByRole('button').click();
-  await page.getByRole('button', { name: 'Play Step A build' }).click();
+  await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.getByRole('heading', { name: 'The Drowned Lighthouse' })).toBeVisible();
   await page.getByRole('button', { name: button }).click();
   await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
@@ -51,7 +51,7 @@ test.describe('World 2 greybox, desktop', () => {
     expect(start.eye).toBeCloseTo(6 + 1.65, 1);
     await expect(page.locator('.objective')).toHaveText('Follow the cliff road to the harbour.');
     await expect(page.locator('.tide')).toContainText('Low tide');
-    await expect(page.getByText('World 2 · Step A build')).toBeVisible();
+    await expect(page.getByText(/step a|being built/i)).toHaveCount(0);
     await page.mouse.move(640, 360);
     await page.waitForTimeout(800);
     await page.screenshot({ path: info.outputPath('01-gate.png') });
@@ -72,12 +72,12 @@ test.describe('World 2 greybox, desktop', () => {
     // On the causeway at low tide: dry. At high tide: deep, the warning shows, and the current moves the player.
     await page.evaluate(() => window.__harbour!.place(-1, -30, 0, 0.5));
     await page.waitForTimeout(400);
-    await expect(page.getByText('Get to higher ground')).toHaveCount(0);
+    await expect(page.getByText("Mehdi can't swim. Let the current carry you.")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('04-causeway-low.png') });
     await page.evaluate(() => {
       window.__harbour!.clock.played = 100 + 50 + 30;
     });
-    await expect(page.getByText('Get to higher ground')).toBeVisible();
+    await expect(page.getByText("Mehdi can't swim. Let the current carry you.")).toBeVisible();
     await expect(page.locator('.tide')).toContainText('High tide');
     const swept = await state(page);
     await expect.poll(async () => Math.hypot((await state(page)).x - swept.x, (await state(page)).z - swept.z)).toBeGreaterThan(0.5);
@@ -218,10 +218,10 @@ test.describe('World 2 movement sounds', () => {
     const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
     expect(played.length).toBeGreaterThan(5);
     expect(new Set(played)).toEqual(new Set(['step.cobble']));
-    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) and the Choir's 3 notes loaded, nothing else.
+    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) the Choir's 3 notes, the Undertow's 13 and the harbour's own 19 loaded, nothing else.
     const stats = await page.evaluate(() => window.__audio!.stats());
     expect(stats.failed).toEqual([]);
-    expect(stats.loaded).toBe(38);
+    expect(stats.loaded).toBe(70);
     expect(Object.values(stats.loops)).toContain('amb.wind');
     // Standing still adds nothing.
     const n = played.length;
@@ -301,6 +301,95 @@ test.describe('World 2 movement sounds', () => {
     const end = await played(page);
     expect(end).toContain('player.hurt');
     expect(end.at(-1)).toBe('player.death');
+    expect(problems).toEqual([]);
+  });
+
+  test('the sea, the puzzles and the lights are heard: steps in the wet, the bell, the wheel, the pool and each light', async ({ page }) => {
+    test.setTimeout(120_000);
+    const problems = watch(page);
+    await finishedWorld1(page);
+    await enterHarbour(page, 'Click to enter');
+    await record(page);
+    const loops = () => page.evaluate(() => Object.keys(window.__audio!.stats().loops));
+    const own = async () => (await played(page)).filter((id) => id.startsWith('harbour.')).map((id) => id.slice(8));
+    const clear = () => page.evaluate(() => void (window as unknown as { __played: string[] }).__played.splice(0));
+    const put = (clock: number, x: number, z: number, yaw: number, feet: number) =>
+      page.evaluate(([clock, x, z, yaw, feet]) => {
+        window.__harbour!.clock.played = clock;
+        window.__harbour!.place(x, z, yaw, feet);
+      }, [clock, x, z, yaw, feet]);
+    const walk = async (ms: number) => {
+      await page.keyboard.down('KeyW');
+      await page.waitForTimeout(ms);
+      await page.keyboard.up('KeyW');
+    };
+    await page.mouse.move(640, 360);
+    await expect.poll(loops).toContain('surf');
+
+    // The causeway at low tide, and with the water over it.
+    await put(10, -1, -40, 0, 0.5);
+    await walk(2500);
+    expect(new Set(await own())).toEqual(new Set(['wet']));
+    await put(124, -1, -40, 0, 0.5);
+    await page.waitForTimeout(300);
+    await clear();
+    await walk(3000);
+    expect(new Set(await own())).toEqual(new Set(['wade']));
+    await clear();
+
+    // The bell, as the tide starts to go out.
+    await put(219, 20, 6, 0, 1.5);
+    await expect.poll(own).toEqual(['buoy']);
+    await clear();
+
+    // Out of his depth, and out again.
+    await put(160, 25, -40, 0, 0.5);
+    await expect.poll(loops).toContain('current');
+    expect(await own()).toEqual([]);
+    await expect.poll(own, { timeout: 10_000 }).toEqual(['sink']);
+    expect(await page.evaluate(() => window.__vitals!.getState().v.health)).toBe(100);
+    await put(160, 20, 6, 0, 1.5);
+    await expect.poll(loops).not.toContain('current');
+    await clear();
+
+    // The wheel: let go, then held at high tide, then opened and shut again at low tide.
+    const hold = async () => {
+      await page.keyboard.down('KeyE');
+      const was = await page.evaluate(() => window.__harbour!.quest.getState().sluiceShut);
+      await expect.poll(() => page.evaluate(() => window.__harbour!.quest.getState().sluiceShut), { timeout: 12_000 }).toBe(!was);
+      await page.keyboard.up('KeyE');
+      await page.waitForTimeout(200);
+    };
+    await put(160, -25, -12.4, 0, 1.5);
+    await expect(page.locator('.prompt')).toContainText('Turn the wheel');
+    await page.keyboard.down('KeyE');
+    await expect.poll(() => page.evaluate(() => window.__audio!.stats().playing)).toContain('harbour.wheel');
+    await page.keyboard.up('KeyE');
+    await expect.poll(() => page.evaluate(() => window.__audio!.stats().playing)).not.toContain('harbour.wheel');
+    await hold();
+    expect(await own()).toEqual(['wheel', 'wheel', 'flood']);
+    expect(await loops()).not.toContain('drain');
+    await page.evaluate(() => void (window.__harbour!.clock.played = 20));
+    await clear();
+    await hold();
+    await hold();
+    expect(await own()).toEqual(['wheel', 'wheel']);
+    await expect.poll(loops).toContain('drain');
+    await clear();
+
+    // The lights, and the fire that stays.
+    await put(20, 6, -29, 0, 1.5);
+    expect(await loops()).not.toContain('burn');
+    for (const light of ['lantern', 'beacon', 'lamp']) {
+      await page.evaluate((light) => {
+        const { quest } = window.__harbour!;
+        quest.setState({ q: { ...quest.getState().q, [light]: true } });
+      }, light);
+      await page.waitForTimeout(150);
+    }
+    expect(await own()).toEqual(['lantern', 'beacon', 'lamp']);
+    await expect.poll(loops).toContain('burn');
+    expect(await page.evaluate(() => window.__audio!.stats().failed)).toEqual([]);
     expect(problems).toEqual([]);
   });
 });

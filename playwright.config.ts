@@ -11,6 +11,11 @@ export default defineConfig({
   expect: { timeout: 25_000 },
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
+    // New Game plays the opening film by default; the specs that are not about it go straight into the game.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: 'mehdi.opening', value: 'never' }] }],
+    },
     // Software by default so the tests run anywhere. PW_GPU=1 uses the graphics card.
     launchOptions: {
       args: process.env.PW_GPU

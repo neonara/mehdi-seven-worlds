@@ -3,11 +3,11 @@
  * and what using it does. Pure: no React, no three, tested in Node. Words are in text.ts, numbers and places here and in
  * ../harbour.config.ts.
  *
- * Step A has no enemies and no boss. Objective 8 (the Undertow) belongs to the final version: it is never a step here, and
- * it is never shown as done.
+ * Objective 8 (the Undertow) is done when all six stolen lamps have been taken back from it.
  */
 import { groundAt } from '../../../core/terrain';
 import { GUIDE, LAMP_OPENING, LEVEL, SHELVES, SURFACES, TOWER, type ShelfId } from '../harbour.config';
+import { UNDERTOW } from '../undertow/undertow.config';
 import { LINES, OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
 
 export type ValveId = 'air' | 'feed' | 'vaporiser';
@@ -24,6 +24,8 @@ export interface Quest {
   /** Valves opened so far in the lamp room, in order. */
   valves: ValveId[];
   lamp: boolean;
+  /** Lamps taken back from the Undertow. */
+  taken: number;
   fragment: boolean;
   /** Shelves searched (a bandage each), and how many bandages have been used. */
   shelves: ShelfId[];
@@ -41,6 +43,7 @@ export const newQuest = (): Quest => ({
   cottage: false,
   valves: [],
   lamp: false,
+  taken: 0,
   fragment: false,
   shelves: [],
   healsUsed: 0,
@@ -50,7 +53,10 @@ export const newQuest = (): Quest => ({
 /** Bandages in the bag. */
 export const bandages = (q: Quest) => q.shelves.length - q.healsUsed;
 
-/** Index into OBJECTIVES of what is asked of the player now, or null when nothing is. Step A skips number 8. */
+/** The Undertow has nothing left. */
+export const faced = (q: Quest) => q.taken >= UNDERTOW.lamps;
+
+/** Index into OBJECTIVES of what is asked of the player now, or null when nothing is. */
 export function objectiveIndex(q: Quest): number | null {
   if (!q.bottles.includes('b1')) return 0;
   if (!q.lantern) return 1;
@@ -59,15 +65,16 @@ export function objectiveIndex(q: Quest): number | null {
   if (!q.paraffin) return 4;
   if (!q.cottage) return 5;
   if (!q.lamp) return 6;
+  if (!faced(q)) return 7;
   if (!q.fragment) return 8;
   return null;
 }
 
-/** For the list of all nine: done, current, to do, or not part of this build. */
-export function objectiveStates(q: Quest): ('done' | 'now' | 'todo' | 'later')[] {
+/** For the list of all nine: done, current or to do. */
+export function objectiveStates(q: Quest): ('done' | 'now' | 'todo')[] {
   const now = objectiveIndex(q);
-  const done = [q.bottles.includes('b1'), q.lantern, q.office, q.beacon, q.paraffin, q.cottage, q.lamp, false, q.fragment];
-  return OBJECTIVES.map((_, i) => (i === 7 ? 'later' : done[i] ? 'done' : i === now ? 'now' : 'todo'));
+  const done = [q.bottles.includes('b1'), q.lantern, q.office, q.beacon, q.paraffin, q.cottage, q.lamp, faced(q), q.fragment];
+  return OBJECTIVES.map((_, i) => (done[i] ? 'done' : i === now ? 'now' : 'todo'));
 }
 
 export const objectiveLine = (q: Quest): string | null => {
@@ -78,7 +85,7 @@ export const objectiveLine = (q: Quest): string | null => {
 export type SpotId =
   | 'b1' | 'b2' | 'b3' | 'b4'
   | 'lantern' | 'page' | 'beacon' | 'wheel' | 'paraffin'
-  | 'air' | 'feed' | 'vaporiser' | 'plate' | 'match' | 'fragment'
+  | 'air' | 'feed' | 'vaporiser' | 'plate' | 'match' | 'fragment' | 'take' | 'set'
   | ShelfId;
 
 export interface Spot {
@@ -131,7 +138,13 @@ export const SPOTS: readonly Spot[] = [
   ...SHELVES.map((s) => at(s.id, s.x + 0.6 * Math.sin(s.yaw), s.z + 0.6 * Math.cos(s.yaw), PROMPTS.shelf, { reach: 1.5, level: s.level })),
 ];
 
-export const spotOf = (id: SpotId) => SPOTS.find((s) => s.id === id)!;
+/** A lamp in the Undertow's cage. It is wherever that is held (undertow/brain.ts says when), so it is not among the places above. */
+const TAKE = at('take', TOWER.x, TOWER.z, PROMPTS.take, { reach: 0, hold: UNDERTOW.take });
+
+/** And one set on a post in the yard, which is likewise the fight's own to say. */
+const SET = at('set', TOWER.x, TOWER.z, PROMPTS.set, { reach: 0, hold: UNDERTOW.post.set });
+
+export const spotOf = (id: SpotId) => (id === 'take' ? TAKE : id === 'set' ? SET : SPOTS.find((s) => s.id === id)!);
 
 const BOTTLE_OF: Partial<Record<SpotId, BottleId>> = { b1: 'b1', b2: 'b2', b3: 'b3', b4: 'b4' };
 export const isShelf = (id: SpotId): id is ShelfId => SHELVES.some((s) => s.id === id);
@@ -172,7 +185,10 @@ export function available(q: Quest, id: SpotId, g: Ground): boolean {
     case 'match':
       return q.paraffin && !q.lamp;
     case 'fragment':
-      return q.lamp && !q.fragment;
+      return q.lamp && faced(q) && !q.fragment;
+    case 'take':
+    case 'set':
+      return false;
   }
 }
 
@@ -260,12 +276,17 @@ export const inside = (b: { x0: number; x1: number; z0: number; z1: number }, x:
 /** The tower door, shut until there is fuel to carry up. */
 export const DOOR = { x: TOWER.x, z: TOWER.z + TOWER.radius - 0.15, width: 1.7, depth: 0.9 } as const;
 
+/** The keeper's cottage's doorway, on its west side. */
+export const COTTAGE_DOOR = { x: COTTAGE.x0, z: -84, width: 1.6 } as const;
+
 /** Where a retry puts the player, one for each checkpoint: a safe place, facing into the room. */
-export type CheckpointId = 'C1' | 'C2' | 'C3' | 'C4';
+export type CheckpointId = 'C1' | 'C2' | 'C3' | 'C4' | 'C5';
 export const CHECKPOINTS: Record<CheckpointId, { x: number; z: number; yaw: number; ground: number }> = {
   C1: { x: 0, z: 40, yaw: 0, ground: LEVEL.cliff },
   C2: { x: 12, z: -3.5, yaw: 0, ground: LEVEL.harbour },
   C3: { x: -16, z: 1, yaw: 0, ground: LEVEL.harbour },
   C4: { x: 16, z: -84, yaw: Math.PI / 2, ground: LEVEL.island },
+  // Inside the tower's door, with the Undertow outside it.
+  C5: { x: TOWER.x, z: TOWER.z + 1.75, yaw: Math.PI, ground: LEVEL.island },
 };
 

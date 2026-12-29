@@ -415,7 +415,7 @@ Atmosphere events, all non-damaging and limited per phase. Each needs your appro
 | Hauler anchor slam | 30 | 1.0 s raise and groan |
 | Siltgrasp grab | 12 + 12 if not freed in 2 s | Still water; 0.5 s bubbles |
 | Choir embrace | 20 | Hum direction and volume; it cannot move while lit |
-| Deep water (current) | 6 per second after 3 s | Water-depth vignette, current sound, "Get to higher ground" |
+| Deep water (current) | 6 per second after 6 s (3 s until 29 December 2026) | Water-depth vignette, current sound, "Mehdi can't swim. Let the current carry you." |
 | Undertow attacks | 15–30 (section 11) | Section 11 |
 
 ### 7.3 Lose conditions

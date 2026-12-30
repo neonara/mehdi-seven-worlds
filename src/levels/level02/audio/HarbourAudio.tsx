@@ -17,7 +17,7 @@ import { useVitals } from '../../../player/vitals';
 import { breathVolume, createExertion, createMoves, createOccasional } from '../../level01/audio/scene';
 import { SOUNDS } from '../../level01/audio/sounds';
 import { HUMS, humLoops } from '../choir/hum';
-import { liveChoir } from '../choir/live';
+import { liveChoir, useChoir } from '../choir/live';
 import { underRoof } from '../harbour.config';
 import { useQuest } from '../quest/store';
 import { useHarbour } from '../store';
@@ -69,6 +69,8 @@ export function createHarbourAudio(context: AudioContext) {
     useVolumes.subscribe((v) => engine.setVolumes(v)),
     useApp.subscribe((now, then) => now.phase !== then.phase && onPhase(now.phase, then.phase)),
     // Only what is done in play: a retry or a continued run also changes these, and is not heard.
+    // The flame catches again: the sound it made when it was first taken.
+    useChoir.subscribe((now, then) => void (playing() && then.dark && !now.dark && useQuest.getState().q.lantern && engine.play('harbour.lantern', { volume: 0.7 }))),
     useQuest.subscribe((now, then) => {
       if (!playing()) return;
       if (now.q !== then.q && pickedUp(now.q, then.q)) engine.play('item.pickup');

@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Quality } from '../../../core/quality';
 import { useSkyReflection } from '../look/Sky';
 import { isSeen, type Member } from './brain';
-import type { Outfit } from './choir.config';
+import { SINK, type Outfit } from './choir.config';
 import { drownedFigure, figureBodies, soaked, type Stance } from './figure';
 import { harbourWalls, liveChoir, senseNow } from './live';
 
@@ -17,6 +17,8 @@ const FILES = `${import.meta.env.BASE_URL}assets/characters/`;
 const OUTFITS: readonly Outfit[] = ['coat', 'dress', 'cap'];
 /** Seconds between two sights of one that walks in the dark. */
 const STRIDE = 0.42;
+/** How far down it goes when it is sent away: all of it. */
+const DEPTH = 2.1;
 
 interface Shown {
   x: number;
@@ -26,6 +28,9 @@ interface Shown {
   stance: Stance;
   since: number;
   still: number;
+  /** Seconds since it was sent away: it goes down into the ground it stood on. */
+  sunk: number;
+  run: number;
 }
 
 function Figures({ textures, shine }: { textures: Texture[] | null; shine: boolean }) {
@@ -62,13 +67,17 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
     const sense = senseNow();
     liveChoir.c.members.forEach((m: Member, i) => {
       const f = made.figures[i];
-      f.group.visible = m.state === 'here';
+      let s = shown.get(m.id);
+      if (s && (s.run !== liveChoir.run || (s.sunk > 0 && m.state === 'here'))) s = void shown.delete(m.id);
       if (m.state !== 'here') {
-        shown.delete(m.id);
+        if (s) s.sunk += Math.min(dt, 0.1);
+        f.group.visible = !!s && s.sunk < SINK;
+        if (s && f.group.visible) f.group.position.set(s.x, s.y - DEPTH * (s.sunk / SINK) ** 1.6, s.z);
+        else shown.delete(m.id);
         return;
       }
-      let s = shown.get(m.id);
-      if (!s) shown.set(m.id, (s = { x: m.x, y: m.y, z: m.z, yaw: m.yaw, stance: 'stand', since: 0, still: 0 }));
+      f.group.visible = true;
+      if (!s) shown.set(m.id, (s = { x: m.x, y: m.y, z: m.z, yaw: m.yaw, stance: 'stand', since: 0, still: 0, sunk: 0, run: liveChoir.run }));
       s.since += dt;
       s.still = m.walking ? 0 : s.still + dt;
       if (m.walking && !m.lit && isSeen(m, sense, harbourWalls)) {

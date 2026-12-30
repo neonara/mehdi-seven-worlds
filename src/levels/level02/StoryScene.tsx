@@ -29,6 +29,8 @@ import { levelAt } from './water';
 import { tideAt } from '../../core/tide';
 import { TIDE } from './harbour.config';
 import { body } from '../../player/body';
+import { burning } from './choir/flame';
+import { liveChoir } from './choir/live';
 
 const ease = (t: number) => 1 - (1 - t) * (1 - t);
 
@@ -105,15 +107,17 @@ function Lantern() {
   const camera = useThree((s) => s.camera);
   // Carried: a warm light that goes where the player goes, coming up with a brief flare as the lantern is taken. The
   // lantern itself is in Mehdi's hand (HarbourArms).
-  useFrame(({ clock }) => {
+  const flame = useRef(1);
+  useFrame(({ clock }, dt) => {
     const eye = camera.position;
     const t = clock.elapsedTime;
     const up = ease(lanternUp.current);
+    flame.current += (burning(liveChoir.flame) - flame.current) * Math.min(1, Math.min(dt, 0.1) * 5);
     if (light.current) {
       light.current.position.set(body.x, eye.y + 0.3, body.z);
       // A flame never burns quite steadily.
       const flicker = 1 + LIGHTING.lantern.flicker * (Math.sin(t * 9.1) * 0.6 + Math.sin(t * 15.7) * 0.4);
-      light.current.intensity = LIGHTING.lantern.intensity * flicker * up * (1 + 0.3 * (1 - lanternUp.current));
+      light.current.intensity = LIGHTING.lantern.intensity * flicker * up * flame.current * (1 + 0.3 * (1 - lanternUp.current));
     }
   });
   return (
@@ -137,7 +141,8 @@ function Beacon() {
   useEffect(() => () => fire.dispose(), [fire]);
   // The fire catches over a second or so. Its glow and its smoke are what is seen of it from across the harbour.
   useFrame(({ clock }) => {
-    const k = ease(up.current);
+    // The young fire, as it is being lit.
+    const k = Math.max(ease(up.current), useQuest.getState().kindled * 0.55);
     const t = clock.elapsedTime;
     if (light.current) light.current.intensity = k * (70 + Math.sin(t * 11) * 8 + Math.sin(t * 7.3) * 5);
     fire.burn(k, t);

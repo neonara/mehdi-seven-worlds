@@ -10,20 +10,27 @@ import { BEACON, BOUNDS, COLLIDERS, HELIX, SURFACES, TOWER, underRoof, WALLS, WA
 import { useQuest } from '../quest/store';
 import { harbourClock, useHarbour } from '../store';
 import { levelAt } from '../water';
-import { embraced, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type At, type Marks, type Sense, type Walls } from './brain';
-import { CHOIR } from './choir.config';
+import { embraced, isLit, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type At, type Marks, type Sense, type Walls } from './brain';
+import { CHOIR, KINDLE, POSTS, TOLD } from './choir.config';
+import { newFlame, snuffed, stepFlame } from './flame';
 
 /** They walk on the quay and the flats, never up onto a refuge post. */
 const ground = (p: At) => groundAt(SURFACES, p.x, p.z, 1.3) ?? 0;
 
-export const liveChoir = { c: newChoir(ground), /** Seconds left under water. */ under: 0 };
+export const liveChoir = { c: newChoir(ground), /** Seconds left under water. */ under: 0, flame: newFlame(), /** Counts new runs, so that nothing is seen leaving the last one. */ run: 0 };
+/** Seconds the line about them has been up. */
+let told = 0;
 
 interface ChoirView extends Marks {
   under: boolean;
   /** One stands on the stair above the player. */
   above: boolean;
+  /** They are coming for the first time: the line that says what they are. */
+  told: boolean;
+  /** The lantern has gone out. */
+  dark: boolean;
 }
-const NOTHING: ChoirView = { under: false, above: false, left: false, right: false, behind: false };
+const NOTHING: ChoirView = { under: false, above: false, told: false, dark: false, left: false, right: false, behind: false };
 export const useChoir = create<ChoirView>(() => NOTHING);
 
 /** Only walls taller than a chest stop light: a lantern shines over the parapets. */
@@ -64,6 +71,9 @@ function settle() {
 export function resetChoir() {
   liveChoir.c = newChoir(ground);
   liveChoir.under = 0;
+  liveChoir.flame = newFlame();
+  liveChoir.run++;
+  told = 0;
   useChoir.setState(NOTHING);
   settle();
 }
@@ -75,15 +85,15 @@ function playerTurn(): number | null {
 }
 
 export const senseNow = (): Sense => {
-  const { q, card } = useQuest.getState();
+  const { q, card, kindled } = useQuest.getState();
   return {
     x: body.x,
     z: body.z,
     yaw: body.yaw,
     y: body.ground + body.y,
     turn: playerTurn(),
-    lantern: q.lantern,
-    beacon: q.beacon ? BEACON : null,
+    lantern: q.lantern && liveChoir.flame.out === 0,
+    beacon: q.beacon ? BEACON : kindled >= KINDLE.helps ? { ...BEACON, reach: KINDLE.first + ((CHOIR.beacon - KINDLE.first) * (kindled - KINDLE.helps)) / (1 - KINDLE.helps) } : null,
     // The beacon makes the quay safe; the lighthouse frees them all. With the paraffin in hand, the way is over the causeway.
     active: {
       beach: !q.paraffin && !q.lamp,
@@ -102,12 +112,20 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
   const s = senseNow();
   const { choir, reached } = stepChoir(liveChoir.c, s, dt, harbourWalls);
   liveChoir.c = choir;
+  if (!s.busy) {
+    // Only what the lantern itself holds wears it down: not the beacon's, not the harmless one on the beach, not on the narrow stair.
+    const strained = s.lantern && choir.members.some((m) => m.group !== 'stair' && m.state === 'here' && m.awake && m.lit && isLit(m, { ...s, beacon: null }, harbourWalls));
+    liveChoir.flame = stepFlame(liveChoir.flame, strained, dt);
+    if (told < TOLD && choir.members.some((m) => m.group === 'quay' && m.awake)) told += dt;
+  }
   if (reached) {
     const blow = useVitals.getState().strike(CHOIR.embrace.damage);
     if (blow === 'dodged' || blow === 'ignored') liveChoir.c = slipped(choir);
     else {
-      liveChoir.c = embraced(choir, reached);
+      liveChoir.c = embraced(choir, reached, POSTS.find((p) => p.id === reached)!.group === 'quay' ? KINDLE.every : undefined);
+      useQuest.setState({ kindled: 0 });
       liveChoir.under = CHOIR.embrace.under;
+      liveChoir.flame = snuffed();
       settle();
       if (s.turn !== null) {
         // On the stair, back is down the steps.
@@ -126,7 +144,7 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
   }
   settle();
   const now = useChoir.getState();
-  const next = { under: liveChoir.under > 0, above: oneAbove(liveChoir.c, s), ...marks(liveChoir.c, s) };
+  const next = { under: liveChoir.under > 0, above: oneAbove(liveChoir.c, s), told: told > 0 && told < TOLD, dark: liveChoir.flame.out > 0, ...marks(liveChoir.c, s) };
   if ((Object.keys(next) as (keyof ChoirView)[]).some((k) => next[k] !== now[k])) useChoir.setState(next);
   return liveChoir.under > 0;
 }

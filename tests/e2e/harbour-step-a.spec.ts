@@ -110,8 +110,11 @@ test.describe('World 2 Step A, desktop playthrough', () => {
 
     // 4. The quay beacon.
     await standAt(page, 'beacon');
-    await page.keyboard.press('KeyE');
+    // Held for seven seconds. Nobody comes: how they press him here is tested in harbour-choir.spec.ts.
+    await page.evaluate(() => window.__harbour!.choir.c.members.forEach((m) => Object.assign(m, { state: 'gone', left: 99 })));
+    await page.keyboard.down('KeyE');
     await expect.poll(async () => (await quest(page)).beacon).toBe(true);
+    await page.keyboard.up('KeyE');
     await expect(page.locator('.objective')).toHaveText(OBJECTIVES[4]);
     await page.screenshot({ path: info.outputPath('02-beacon.png') });
     await step('beacon lit');

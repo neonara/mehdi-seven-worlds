@@ -126,6 +126,9 @@ export const HINTS: Record<Hint, string> = {
   held: 'It is held. Go to it and take a lamp.',
 };
 
+/** The first time figures come for him, on the quay. */
+export const CHOIR_HINT = 'Keep the lantern on them. Up close, the light drives them under.';
+
 /** On the lighthouse stair, while one of the Choir stands above. */
 export const STAIR_HINT = 'Light holds them still. Keep the lantern on the one above as you climb past.';
 

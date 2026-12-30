@@ -3,7 +3,7 @@
  * React, three or stores; walls, ground and movement are handed in. Numbers are in choir.config.ts.
  */
 import { HELIX } from '../harbour.config';
-import { BEACH_KEEPS, BEACH_ZONE, CHOIR, GROUND, PIER, POSTS, REACH_UP, STAIR, type Group, type Outfit, type Post } from './choir.config';
+import { BEACH_KEEPS, BEACH_ZONE, CHOIR, DRIVEN, GROUND, PIER, POSTS, REACH_UP, STAIR, type Group, type Outfit, type Post } from './choir.config';
 
 export interface At {
   x: number;
@@ -29,6 +29,8 @@ export interface Member extends At {
   lit: boolean;
   /** The player is where it may come for them. */
   awake: boolean;
+  /** Seconds the lantern has been on it, close by. */
+  held: number;
 }
 
 export interface Choir {
@@ -47,7 +49,7 @@ export interface Sense extends At {
   /** The lantern is in the player's hand. */
   lantern: boolean;
   /** The quay beacon burns. */
-  beacon: At | null;
+  beacon: (At & { reach?: number }) | null;
   /** Which of them belong to this part of the story. */
   active: Record<Group, boolean>;
   /** Reading, looking at the map, or carried by the current: nothing comes for the player. */
@@ -90,6 +92,7 @@ const stand = (p: Post, ground: Walls['ground']): Member => ({
   walking: false,
   lit: false,
   awake: false,
+  held: 0,
 });
 export const newChoir = (ground: Walls['ground'] = () => 0): Choir => ({ members: POSTS.map((p) => stand(p, ground)), calm: 0 });
 
@@ -115,7 +118,7 @@ export function hidden(p: Body, s: Sense, walls: Pick<Walls, 'between'>): boolea
 
 /** Whether light holds a body at `p`: the lantern, ahead of the player only, or the burning beacon, all round it. */
 export function isLit(p: Body, s: Sense, walls: Pick<Walls, 'between'>): boolean {
-  if (p.turn === undefined && s.beacon && dist(p, s.beacon) <= CHOIR.beacon + CHOIR.body && !walls.between(s.beacon, p)) return true;
+  if (p.turn === undefined && s.beacon && dist(p, s.beacon) <= (s.beacon.reach ?? CHOIR.beacon) + CHOIR.body && !walls.between(s.beacon, p)) return true;
   if (!s.lantern) return false;
   const d = dist(p, s);
   if (d > CHOIR.lantern.reach + CHOIR.body) return false;
@@ -177,6 +180,14 @@ export function stepChoir(was: Choir, s: Sense, dt: number, walls: Walls): Stepp
       continue;
     }
     m.lit = isLit(m, s, walls);
+    // Close by, and by the lantern alone: it is wearing down, and goes under.
+    if ((m.group === 'quay' || m.group === 'causeway') && !s.busy && m.lit && dist(m, s) <= DRIVEN.near && isLit(m, { ...s, beacon: null }, walls)) {
+      m.held += dt;
+      if (m.held >= DRIVEN.after) {
+        Object.assign(m, { state: 'gone', left: DRIVEN.gone, held: 0, lit: false });
+        continue;
+      }
+    } else m.held = Math.max(0, m.held - dt);
     if (m.group === 'beach') {
       if (!m.lit && !s.busy) beach(m, s, dt, walls);
       continue;
@@ -250,8 +261,8 @@ function climb(m: Member, all: Member[], s: Sense, dt: number, calm: number): bo
 }
 
 /** It took hold: it is gone for a while, and none of them may do so again for a time. */
-export const embraced = (c: Choir, id: string): Choir => ({
-  calm: CHOIR.every,
+export const embraced = (c: Choir, id: string, every: number = CHOIR.every): Choir => ({
+  calm: every,
   members: c.members.map((m) => (m.id === id ? { ...m, state: 'gone', left: CHOIR.gone, walking: false } : m)),
 });
 

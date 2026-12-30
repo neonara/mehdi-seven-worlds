@@ -94,12 +94,43 @@ test.describe('the Drowned Choir, desktop', () => {
     await expect(page.locator('.map')).toHaveCount(0);
     await onThePier(page, -30.4, 0);
     await expect(page.locator('.prompt')).toContainText('Light the beacon');
-    await page.keyboard.press('KeyE');
-    await expect.poll(async () => (await member(page, 'pier')).state).toBe('gone');
-    expect((await member(page, 'wall')).state).toBe('gone');
+    // Left alone for as long as it takes, to see what the lit beacon does.
+    await page.evaluate(() => window.__harbour!.choir.c.members.forEach((m) => m.group === 'quay' && Object.assign(m, { state: 'gone', left: 99 })));
+    await page.keyboard.down('KeyE');
+    await expect(page.getByRole('progressbar', { name: 'Lighting' })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.__harbour!.quest.getState().q.beacon)).toBe(true);
+    await page.keyboard.up('KeyE');
+    await page.evaluate(() => window.__harbour!.choir.c.members.forEach((m) => m.group === 'quay' && Object.assign(m, { left: 0 })));
     await page.waitForTimeout(3000);
     expect(await health(page)).toBe(100);
     await page.screenshot({ path: info.outputPath('04-beacon.png') });
+  });
+
+  test('close by, the lantern drives one under; an embrace puts out the lantern and the fire', async ({ page }, info) => {
+    const problems = watch(page);
+    await enter(page);
+    await onThePier(page, 4, Math.PI);
+    await expect.poll(async () => (await member(page, 'pier')).state).toBe('here');
+    // Only the one ahead.
+    await page.evaluate(() => Object.assign(window.__harbour!.choir.c.members.find((m) => m.id === 'wall')!, { state: 'gone', left: 99 }));
+    await onThePier(page, -20.5, 0);
+    await expect(page.locator('.notice.help')).toHaveText('Keep the lantern on them. Up close, the light drives them under.');
+    await expect.poll(async () => (await member(page, 'pier')).state).toBe('gone');
+    expect(await health(page)).toBe(100);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: info.outputPath('05-under.png') });
+    // At the fire, with one coming from behind.
+    await onThePier(page, -30.2, 0);
+    await page.keyboard.down('KeyE');
+    await expect.poll(() => page.evaluate(() => window.__harbour!.quest.getState().kindled)).toBeGreaterThan(0.1);
+    await page.evaluate(() => Object.assign(window.__harbour!.choir.c.members.find((m) => m.id === 'wall')!, { state: 'here', left: 0, x: 6, z: -27 }));
+    await expect(page.locator('.choir-under')).toBeVisible();
+    await page.keyboard.up('KeyE');
+    expect(await page.evaluate(() => window.__harbour!.choir.flame.out)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.__harbour!.quest.getState().kindled)).toBe(0);
+    expect(await health(page)).toBe(80);
+    await expect.poll(() => page.evaluate(() => window.__harbour!.choir.flame.out)).toBe(0);
+    expect(problems).toEqual([]);
   });
 
   test('five embraces end the run, and a retry starts clean', async ({ page }) => {

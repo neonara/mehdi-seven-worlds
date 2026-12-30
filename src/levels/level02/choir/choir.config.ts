@@ -34,6 +34,28 @@ export const CHOIR = {
   mark: 6,
 } as const;
 
+/**
+ * The lantern's flame (flame.ts). `lasts` seconds of holding one still, `recovers` seconds back to full; out for `dark` seconds, then
+ * it catches again at `again`. `low` is how much light is left just before it goes.
+ */
+export const FLAME = { lasts: 7, recovers: 6, dark: 3, again: 0.6, low: 0.3 } as const;
+
+/**
+ * Lighting the quay beacon: `seconds` of holding the key, kept when it is let go but lost at `dies` a second. From `helps` of the way
+ * the young fire holds the Choir off as a lit one does, from `first` metres. An embrace puts it out, and there `every` seconds pass before the next.
+ */
+export const KINDLE = { seconds: 7, dies: 0.03, helps: 0.6, first: 3.4, every: 4 } as const;
+
+/**
+ * Driven under: the lantern kept on one for `after` seconds, within `near` metres. It is gone for `gone` seconds. On the quay and the
+ * causeway only: on the stair one has to be passed.
+ */
+export const DRIVEN = { near: 5, after: 1.5, gone: 6 } as const;
+
+/** Seconds one takes to go down when it is sent away, and seconds the line about them stays the first time they come. */
+export const SINK = 2;
+export const TOLD = 7;
+
 /** Which part of the story one belongs to: each comes and goes with it (live.ts). */
 export type Group = 'beach' | 'quay' | 'causeway' | 'stair';
 

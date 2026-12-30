@@ -18,7 +18,7 @@ import { skipClosing } from './undertow/live';
 import { useUndertow } from './undertow/state';
 import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
-import { cardOf, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT } from './quest/text';
+import { cardOf, CHOIR_HINT, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT } from './quest/text';
 import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
@@ -137,7 +137,7 @@ function Pin({ x, y, label }: { x: number; y: number; label: string }) {
 /** What the use key would do here, with the hold bar for the wheel. */
 function UsePrompt({ isTouch }: { isTouch: boolean }) {
   const target = useQuest((s) => s.target);
-  const hold = useQuest((s) => s.hold);
+  const hold = useQuest((s) => (s.target === 'beacon' ? s.kindled : s.hold));
   const card = useQuest((s) => s.card);
   if (!target || card) return null;
   const spot = spotOf(target);
@@ -148,7 +148,7 @@ function UsePrompt({ isTouch }: { isTouch: boolean }) {
         {spot.hold > 0 && ' (hold)'}
       </p>
       {hold > 0 && (
-        <div className="bell-bar" role="progressbar" aria-label={target === 'take' ? 'Taking' : target === 'set' ? 'Setting' : 'Turning'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hold * 100)}>
+        <div className="bell-bar" role="progressbar" aria-label={target === 'take' ? 'Taking' : target === 'set' ? 'Setting' : target === 'beacon' ? 'Lighting' : 'Turning'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hold * 100)}>
           <i>
             <b style={{ width: `${hold * 100}%` }} />
           </i>
@@ -203,6 +203,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const flare = useQuest((s) => s.flare);
   const hint = useUndertow((s) => s.hint);
   const above = useChoir((s) => s.above);
+  const told = useChoir((s) => s.told);
   const scene = useUndertow((s) => s.scene);
   const skips = useUndertow((s) => s.skips);
   if (!playing) return null;
@@ -233,7 +234,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
       </div>
       <TideDial />
       <div className="crosshair" />
-      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : null}
+      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : told ? <p className="notice help">{CHOIR_HINT}</p> : null}
       {flare && <div className="lamp-flare" aria-hidden="true" />}
       <ChoirSigns />
       <UsePrompt isTouch={isTouch} />

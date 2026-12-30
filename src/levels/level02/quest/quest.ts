@@ -7,6 +7,7 @@
  */
 import { groundAt } from '../../../core/terrain';
 import { GUIDE, LAMP_OPENING, LEVEL, SHELVES, SURFACES, TOWER, type ShelfId } from '../harbour.config';
+import { KINDLE } from '../choir/choir.config';
 import { UNDERTOW } from '../undertow/undertow.config';
 import { LINES, OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
 
@@ -123,7 +124,7 @@ export const SPOTS: readonly Spot[] = [
   at('lantern', 27.2, -9, PROMPTS.lantern),
   at('b2', 27.4, -11.6, PROMPTS.bottle),
   at('page', 9.2, -6.5, PROMPTS.page),
-  at('beacon', 6, -32, PROMPTS.beacon, { reach: 2.6 }),
+  at('beacon', 6, -32, PROMPTS.beacon, { reach: 2.6, hold: KINDLE.seconds }),
   at('wheel', -25, -12.7, PROMPTS.wheel, { reach: 1.8, hold: 4 }),
   at('paraffin', -16, -11, PROMPTS.paraffin, { reach: 1.9, level: LEVEL.pool }),
   at('b3', 2.6, -91.8, PROMPTS.bottle, { reach: 2.4 }),

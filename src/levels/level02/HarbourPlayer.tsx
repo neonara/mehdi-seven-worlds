@@ -101,7 +101,7 @@ export function HarbourPlayer() {
         }
         const embraced = tickChoir(dt, colliders);
         const held = tickUndertow(dt) || embraced;
-        useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw);
+        useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw, held);
         const tide = tideAt(TIDE, harbourClock.played).phase;
         const shown = useHarbour.getState();
         if (shown.wet !== wet || shown.tide !== tide) shown.set({ wet, tide });

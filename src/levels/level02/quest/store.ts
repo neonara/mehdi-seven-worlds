@@ -18,6 +18,7 @@ import { levelAt } from '../water';
 import { livePool, newPool, poolDepth, resetPool, stepPool, trapped, turnSluice } from '../pool';
 import { canTake, lampSet, lampTaken, postFor } from '../undertow/brain';
 import { liveUndertow } from '../undertow/state';
+import { KINDLE } from '../choir/choir.config';
 import { UNDERTOW } from '../undertow/undertow.config';
 import { harbourClock, startHarbour, useHarbour } from '../store';
 
@@ -34,6 +35,8 @@ interface QuestStore {
   target: SpotId | null;
   /** 0..1 through a held use (the sluice wheel). */
   hold: number;
+  /** 0..1: how far the beacon's fire has caught. Kept when the key is let go, but it dies down. */
+  kindled: number;
   notice: string | null;
   /** The message open as a card, which holds the game still while it is read. */
   card: CardId | null;
@@ -56,7 +59,7 @@ interface QuestStore {
   faceIt: () => void;
   /** A blow landed: whatever was being held has to be started again. */
   jolt: () => void;
-  tick: (dt: number, x: number, z: number, ground: number, yaw?: number) => void;
+  tick: (dt: number, x: number, z: number, ground: number, yaw?: number, held?: boolean) => void;
   drown: () => void;
   retry: () => void;
 }
@@ -65,6 +68,7 @@ const initial = () => ({
   q: newQuest(),
   target: null as SpotId | null,
   hold: 0,
+  kindled: 0,
   notice: null as string | null,
   card: null as CardId | null,
   showObjective: true,
@@ -184,7 +188,7 @@ export const useQuest = create<QuestStore>((set, get) => {
       holdNow = 0;
     },
 
-    tick: (dt, x, z, ground, yaw) => {
+    tick: (dt, x, z, ground, yaw, held = false) => {
       const s = get();
       const played = harbourClock.played;
       // The cannery's water follows the sluice.
@@ -215,9 +219,11 @@ export const useQuest = create<QuestStore>((set, get) => {
       const still = Math.hypot(x - stood.x, z - stood.z) < 0.5 * dt;
       stood = { x, z };
       const target = canTake(liveUndertow.f, me) ? 'take' : post !== null ? 'set' : nearestSpot(q, { drained: poolDepth(livePool.p) <= 0.3 }, x, z, ground, yaw)?.id ?? null;
+      let kindled = q.beacon ? 0 : s.kindled;
       let hold = holdNow;
       if (target && target !== s.target) hold = 0;
       if (target === 'set' && !still) hold = 0;
+      else if (target === 'beacon' && input.use && !held) hold = kindled + dt / KINDLE.seconds;
       else if ((target === 'wheel' || target === 'take' || target === 'set') && input.use && !needRelease) {
         hold += dt / spotOf(target).hold;
         if (hold >= 1 && target === 'take') {
@@ -247,6 +253,18 @@ export const useQuest = create<QuestStore>((set, get) => {
         hold = 0;
         if (!input.use) needRelease = false;
       }
+
+      if (target === 'beacon' && hold > 0) {
+        kindled = Math.min(1, hold);
+        if (kindled === 1) {
+          q = useSpot(q, 'beacon').q;
+          set({ q });
+          hold = kindled = 0;
+        }
+      }
+      // Let go of, it dies down.
+      else kindled = Math.max(0, kindled - KINDLE.dies * dt);
+      if (kindled !== s.kindled) set({ kindled });
 
       holdNow = hold;
       const objective = objectiveIndex(q);

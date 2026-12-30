@@ -19,6 +19,8 @@ import { createSway } from '../../player/arms/sway';
 import { body } from '../../player/body';
 import { createGait } from '../../player/gait';
 import { useVitals } from '../../player/vitals';
+import { burning } from './choir/flame';
+import { liveChoir } from './choir/live';
 import { FRAGMENT_URL, keyFragment } from './look/keyFragment';
 import { paraffinCan } from './look/paraffin';
 import { LANTERN_HOLD, stormLantern } from './look/stormLantern';
@@ -179,7 +181,7 @@ export function HarbourArms() {
   const give = useRef<Group>(null);
   const lens = useRef<Group>(null);
   const shown = useRef<ArmsFrame | null>(null);
-  const now = useMemo(() => ({ space: new Matrix4(), up: new Vector3(), swing: 0, speed: 0, yaw: body.yaw, flame: new Vector3() }), []);
+  const now = useMemo(() => ({ space: new Matrix4(), up: new Vector3(), swing: 0, speed: 0, burn: 1, yaw: body.yaw, flame: new Vector3() }), []);
 
   useEffect(
     () =>
@@ -267,14 +269,15 @@ export function HarbourArms() {
     things.held.visible = shown.current.carry.left && q.fragment;
     things.hung.right.hang(now.space, now.up, 0.2);
     things.hung.left.hang(now.space, now.up, Math.PI / 2);
-    things.lantern.burn(t, shown.current.carry.right ? 1 : 0);
+    now.burn += (burning(liveChoir.flame) - now.burn) * Math.min(1, dt * 5);
+    things.lantern.burn(t, shown.current.carry.right ? now.burn : 0);
 
     // The flame, where the arms' shader looks for it: in the view.
     const { room, flame, glow } = arms.lit;
     room.value = q.lantern ? ROOM_LIGHT : 1;
     now.flame.set(0, FLAME * LANTERN_SCALE, 0).applyQuaternion(things.hung.right.group.quaternion).add(things.hung.right.group.position);
     flame.value.copy(now.flame).applyMatrix4(lens.current!.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-    glow.value.setRGB(1, 0.52, 0.2).multiplyScalar(shown.current.carry.right ? GLOW * (1 + 0.06 * Math.sin(t * 9.1)) : 0);
+    glow.value.setRGB(1, 0.52, 0.2).multiplyScalar(shown.current.carry.right ? GLOW * now.burn * (1 + 0.06 * Math.sin(t * 9.1)) : 0);
   }, -1);
 
   return (

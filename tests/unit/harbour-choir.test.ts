@@ -4,7 +4,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { moveWithCollision } from '../../src/core/collision';
 import { embraced, heading, isLit, isSeen, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type Choir, type Sense, type Walls } from '../../src/levels/level02/choir/brain';
-import { BEACH, BEACH_KEEPS, BEACH_ZONE, CHOIR, GROUND, POSTS, STAIR } from '../../src/levels/level02/choir/choir.config';
+import { BEACH, BEACH_KEEPS, BEACH_ZONE, CHOIR, DRIVEN, GROUND, POSTS, STAIR } from '../../src/levels/level02/choir/choir.config';
 import { HUM, humLoops, HUMS } from '../../src/levels/level02/choir/hum';
 import { harbourWalls } from '../../src/levels/level02/choir/live';
 import { BEACON, BOUNDS, COLLIDERS, HELIX, REFUGES, TOWER } from '../../src/levels/level02/harbour.config';
@@ -46,8 +46,16 @@ describe('the lantern', () => {
 
 describe('light holds them', () => {
   it('one in the light does not move at all, however long', () => {
-    const c = put('pier', 6, -25);
-    expect(get(play(c, () => sense(), 20).c, 'pier')).toMatchObject({ x: 6, z: -25, walking: false, lit: true });
+    const c = put('pier', 6, -26);
+    expect(get(play(c, () => sense(), 20).c, 'pier')).toMatchObject({ x: 6, z: -26, walking: false, lit: true });
+  });
+  it('close by, the lantern drives one under after a moment, and not before', () => {
+    const c = put('pier', 6, -24);
+    expect(get(play(c, () => sense(), DRIVEN.after - 0.1).c, 'pier')).toMatchObject({ state: 'here', x: 6, z: -24 });
+    expect(get(play(c, () => sense(), DRIVEN.after + 0.1).c, 'pier').state).toBe('gone');
+    // Not while something is being read, and not by the beacon's light alone.
+    expect(get(play(c, () => sense({ busy: true }), 5).c, 'pier').state).toBe('here');
+    expect(get(play(c, () => sense({ lantern: false, beacon: { x: 6, z: -23 } }), 5).c, 'pier').state).toBe('here');
   });
   it('one behind comes at 3.8 m/s and reaches a player who stands still', () => {
     const { reached, t } = play(put('pier', 6, -14.5), () => sense(), 5);

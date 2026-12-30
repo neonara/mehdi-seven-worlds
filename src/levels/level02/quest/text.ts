@@ -126,6 +126,9 @@ export const HINTS: Record<Hint, string> = {
   held: 'It is held. Go to it and take a lamp.',
 };
 
+/** On the lighthouse stair, while one of the Choir stands above. */
+export const STAIR_HINT = 'Light holds them still. Keep the lantern on the one above as you climb past.';
+
 /** Names on the map, for what the player has found or can find. */
 export const PINS = { bottle: 'Message in a bottle', lantern: 'Storm lantern', wheel: 'Sluice wheel', paraffin: 'Paraffin', lamp: 'Lamp', fragment: 'Key fragment' };
 

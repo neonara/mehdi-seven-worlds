@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { moveWithCollision } from '../../src/core/collision';
-import { embraced, heading, isLit, isSeen, marks, newChoir, onStair, slipped, stepChoir, wayBack, type Choir, type Sense, type Walls } from '../../src/levels/level02/choir/brain';
+import { embraced, heading, isLit, isSeen, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type Choir, type Sense, type Walls } from '../../src/levels/level02/choir/brain';
 import { BEACH, BEACH_KEEPS, BEACH_ZONE, CHOIR, GROUND, POSTS, STAIR } from '../../src/levels/level02/choir/choir.config';
 import { HUM, humLoops, HUMS } from '../../src/levels/level02/choir/hum';
 import { harbourWalls } from '../../src/levels/level02/choir/live';
@@ -293,6 +293,21 @@ describe('the lighthouse stair', () => {
     for (const v of [PLAYER.crouchSpeed, PLAYER.walkSpeed, PLAYER.sprintSpeed]) expect(climbUp(v, true).hits).toBe(0);
   });
   it('someone who dawdles is caught from below', () => expect(climbUp(PLAYER.crouchSpeed).by).toContain('below'));
+  it('the help line shows once the climb has begun, until the one above is passed or gone', () => {
+    const on = (turn: number | null) => sense({ active, turn });
+    const c = newChoir();
+    const above = get(c, 'above').turn!;
+    expect(oneAbove(c, on(null))).toBe(false);
+    expect(oneAbove(c, on(0))).toBe(false);
+    // Well before it can stir, so there is time to read it.
+    expect(oneAbove(c, on(STAIR.told + 0.01))).toBe(true);
+    expect((above - STAIR.told) * STAIR.middle).toBeGreaterThan(STAIR.near + 3.2 * 3);
+    expect(oneAbove(c, on(above - 0.1))).toBe(true);
+    expect(oneAbove(c, on(above + 0.1))).toBe(false);
+    get(c, 'above').state = 'gone';
+    expect(oneAbove(c, on(above - 0.1))).toBe(false);
+  });
+
   it('nothing comes into the lamp room, or to someone at the foot of the stair', () => {
     const { c, reached } = play(newChoir(harbour.ground), () => sense({ x: 1.5, z: -95, y: 12, roof: true, active }), 20, harbour);
     expect(reached).toBeNull();

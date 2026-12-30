@@ -5,7 +5,7 @@ import { BUGS, FIREARMS, MELEE, PIPE_DAMAGE } from '../../core/combat/config';
 import { segmentHitsBox, type Vec2 } from '../../core/collision';
 import { stepGun } from '../../core/combat/firearm';
 import { aim, shoot, type Target } from '../../core/combat/hitscan';
-import { ready } from '../../core/combat/loadout';
+import { ready, waiting } from '../../core/combat/loadout';
 import { inSwing, landBlow, newMelee, stepMelee } from '../../core/combat/melee';
 import { input } from '../../core/input';
 import { body } from '../../player/body';
@@ -41,7 +41,7 @@ export function stepFight(dt: number, eyeY: number, random: () => number = Math.
   if (useApp.getState().phase !== 'playing' || ward.card || ward.keypad !== null) return;
   useLoadout.getState().tick(dt);
   const l = useLoadout.getState().l;
-  swing(dt, ward.q.pipe && ready(l) && l.active === 0 ? asked : null);
+  swing(dt, ward.q.pipe && ready(l) && !waiting(l) && l.active === 0 ? asked : null);
 
   const id = l.active > 0 ? (WEAPON_ORDER[l.active] as 'handgun' | 'rifle') : null;
   if (gunLive.id !== id) {

@@ -12,6 +12,7 @@ import { completedWorlds, isUnlocked } from '../../src/core/worlds';
 import { carryInto, recordCarry } from '../../src/core/campaign';
 import { useArsenal } from '../../src/levels/level01/arsenal';
 import { useLoadout } from '../../src/levels/level01/loadout';
+import { useSwing } from '../../src/levels/level01/melee';
 import { useScore } from '../../src/levels/level01/score';
 import { useVitals } from '../../src/player/vitals';
 import { body } from '../../src/player/body';
@@ -210,6 +211,25 @@ describe('World 3 from end to end', () => {
     input.pulled = true;
     frame();
     expect(useArsenal.getState().a.handgun.mag).toBe(11);
+  });
+
+  it('changes weapon when the swing ends if asked as it starts, however often the player clicks on', () => {
+    begin();
+    useArsenal.getState().collect('handgun');
+    useWard.setState((w) => ({ q: { ...w.q, pipe: true } }));
+    useLoadout.getState().reset();
+    const swings = useSwing.getState().count;
+    input.attack = 'light';
+    frame();
+    useLoadout.getState().choose(1);
+    const kept = useVitals.getState().v.stamina;
+    for (let i = 0; i < 90; i++) {
+      input.attack = 'light';
+      frame();
+    }
+    expect(useLoadout.getState().l).toEqual({ active: 1, to: null, left: 0, queued: null });
+    expect(useSwing.getState().count).toBe(swings + 1);
+    expect(useVitals.getState().v.stamina).toBeGreaterThanOrEqual(kept);
   });
 
   it('fells an orderly with the pipe, once, and it stays down after a save', () => {

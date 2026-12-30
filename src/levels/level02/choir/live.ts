@@ -10,7 +10,7 @@ import { BEACON, BOUNDS, COLLIDERS, HELIX, SURFACES, TOWER, underRoof, WALLS, WA
 import { useQuest } from '../quest/store';
 import { harbourClock, useHarbour } from '../store';
 import { levelAt } from '../water';
-import { embraced, marks, newChoir, onStair, slipped, stepChoir, wayBack, type At, type Marks, type Sense, type Walls } from './brain';
+import { embraced, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type At, type Marks, type Sense, type Walls } from './brain';
 import { CHOIR } from './choir.config';
 
 /** They walk on the quay and the flats, never up onto a refuge post. */
@@ -20,8 +20,10 @@ export const liveChoir = { c: newChoir(ground), /** Seconds left under water. */
 
 interface ChoirView extends Marks {
   under: boolean;
+  /** One stands on the stair above the player. */
+  above: boolean;
 }
-const NOTHING: ChoirView = { under: false, left: false, right: false, behind: false };
+const NOTHING: ChoirView = { under: false, above: false, left: false, right: false, behind: false };
 export const useChoir = create<ChoirView>(() => NOTHING);
 
 /** Only walls taller than a chest stop light: a lantern shines over the parapets. */
@@ -124,7 +126,7 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
   }
   settle();
   const now = useChoir.getState();
-  const next = { under: liveChoir.under > 0, ...marks(liveChoir.c, s) };
+  const next = { under: liveChoir.under > 0, above: oneAbove(liveChoir.c, s), ...marks(liveChoir.c, s) };
   if ((Object.keys(next) as (keyof ChoirView)[]).some((k) => next[k] !== now[k])) useChoir.setState(next);
   return liveChoir.under > 0;
 }

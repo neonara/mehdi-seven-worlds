@@ -1,7 +1,8 @@
 /** The harbour's materials: baked surfaces, and what the sea does to anything that is under it. */
-import { Color, DoubleSide, MeshStandardMaterial, ShaderChunk, Vector3, type Texture } from 'three';
+import { Color, DoubleSide, MeshStandardMaterial, Vector3, type Texture } from 'three';
 import { BUILDINGS, LIGHTING, POOL, TOWER } from '../harbour.config';
 import { NIGHT_SKY, SEA, type Look } from './look.config';
+import { softNear } from './nearLight';
 import { COLOUR_RANGE, type Surface, type Surfaces } from './surfaces';
 
 /** Shared by every material and the water. `uSea` and `uPool` follow the tide and the cannery's own level. */
@@ -49,17 +50,16 @@ function patch(m: MeshStandardMaterial, kind: Kind, look: Look, surfaces: Surfac
       .replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}\n${OPEN_AIR}\nuniform sampler2D tMoss, tWet;`);
+    let lights = softNear();
     if (look.caustics)
       // On the moon's own light, along its own direction, so patterns bend over steps and stop in shadow.
-      f = f.replace(
-        '#include <lights_fragment_begin>',
-        ShaderChunk.lights_fragment_begin.replace(
-          'getDirectionalLightInfo( directionalLight, directLight );',
-          `getDirectionalLightInfo( directionalLight, directLight );
+      lights = lights.replace(
+        'getDirectionalLightInfo( directionalLight, directLight );',
+        `getDirectionalLightInfo( directionalLight, directLight );
           float under = seaOver(vWp);
           if (under > 0.) directLight.color *= mix(1., .5 + caustic(vWp.xz + uMoon.xz / uMoon.y * under * .55) * 7., smoothstep(0., .12, under));`,
-        ),
       );
+    f = f.replace('#include <lights_fragment_begin>', lights);
     if (kind === 'rock')
       f = f.replace(
         '#include <normal_fragment_maps>',

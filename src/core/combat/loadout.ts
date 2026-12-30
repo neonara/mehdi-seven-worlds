@@ -3,8 +3,9 @@
  *
  * Switching holsters what is in the hand, then draws the next: nothing can be swung or fired in between.
  * A slot whose weapon has not been collected cannot be chosen. A change asked for while the hand is busy
- * (a swing, a reload) is held for a moment and made when the hand is free, then dropped; one asked for during
- * another change waits for it.
+ * (a swing, a reload) is kept, however long that takes, and made when the hand is free; one asked for during
+ * another change waits for it. While one is kept no new swing may start (`waiting`), so clicking on does not
+ * put it off.
  */
 export interface Weapon {
   id: string;
@@ -16,9 +17,6 @@ export interface Weapon {
 /** Seconds to put the weapon away, and to bring the next one up. */
 export const SWITCH = { holster: 0.25, draw: 0.45 } as const;
 
-/** How long a change asked for while the hand is busy is kept before it is dropped. */
-export const QUEUE_SECONDS = 0.4;
-
 export interface Loadout {
   /** The slot in hand (or being put away). */
   active: number;
@@ -26,14 +24,16 @@ export interface Loadout {
   to: number | null;
   /** Seconds left of the holstering, or after it of the drawing. */
   left: number;
-  /** A change asked for while busy, and how long it is kept. */
-  queued: { slot: number; left: number } | null;
+  /** The slot asked for while the hand was busy, kept until it is free. */
+  queued: number | null;
 }
 
 export const newLoadout = (active = 0): Loadout => ({ active, to: null, left: 0, queued: null });
 
 /** In hand and ready: a swing or a shot may start. */
 export const ready = (l: Loadout) => l.to === null && l.left <= 0;
+/** A change is waiting for the hand to be free: nothing new may start in it. */
+export const waiting = (l: Loadout) => l.queued !== null;
 /** Put away, or being put away: the hand is empty. */
 export const holstered = (l: Loadout) => l.to !== null;
 
@@ -54,16 +54,16 @@ function start(l: Loadout, slot: number, busy: boolean): Loadout | null {
 
 /**
  * Asks for `slot`. Refused (`refused`) when it is not collected or already in hand. Asked during a swing, a reload
- * or a change, it is kept for `QUEUE_SECONDS` and made when the hand is free.
+ * or a change, it is kept and made when the hand is free.
  */
 export function ask(l: Loadout, slot: number, slots: readonly Weapon[], busy: boolean): { loadout: Loadout; refused: boolean } {
   if (!slots[slot]?.enabled) return { loadout: l, refused: true };
   // Already coming up: nothing to do. In hand: nothing to change to (and a held request is taken back).
   if (slot === l.to) return { loadout: l, refused: false };
-  if (slot === l.active && l.to === null) return l.queued ? { loadout: { ...l, queued: null }, refused: false } : { loadout: l, refused: true };
+  if (slot === l.active && l.to === null) return waiting(l) ? { loadout: { ...l, queued: null }, refused: false } : { loadout: l, refused: true };
   const started = start(l, slot, busy);
   if (started) return { loadout: started, refused: false };
-  return { loadout: { ...l, queued: { slot, left: QUEUE_SECONDS } }, refused: false };
+  return { loadout: { ...l, queued: slot }, refused: false };
 }
 
 export interface LoadoutStep {
@@ -86,15 +86,10 @@ export function stepLoadout(l: Loadout, dt: number, slots: readonly Weapon[], bu
   } else if (next.left > 0) {
     next = { ...next, left: Math.max(0, next.left - dt) };
   }
-  if (next.queued) {
-    // The time a request is kept runs only while the hand is held by a swing or a reload: a change in progress
-    // is not a reason to forget it.
-    const left = next.queued.left - (ready(next) ? dt : 0);
-    if (left <= 0 || !slots[next.queued.slot]?.enabled || next.queued.slot === next.active) next = { ...next, queued: null };
-    else {
-      const started = start({ ...next, queued: { ...next.queued, left } }, next.queued.slot, busy);
-      next = started ?? { ...next, queued: { ...next.queued, left } };
-    }
+  if (next.queued !== null) {
+    // Nothing to change to any more: the weapon is gone, or already in hand.
+    if (!slots[next.queued]?.enabled || next.queued === next.active) next = { ...next, queued: null };
+    else next = start(next, next.queued, busy) ?? next;
   }
   return { loadout: next, drew };
 }

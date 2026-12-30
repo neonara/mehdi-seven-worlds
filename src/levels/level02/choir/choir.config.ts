@@ -75,8 +75,8 @@ export const GROUND: Record<'quay' | 'causeway', { zone: Rect; stir: Rect; near:
 export const REACH_UP = 1.2;
 
 const TURN = Math.PI * 2;
-/** On the stair. `near` is along the steps, in metres; the lower one rises once the player has climbed past `passed`. */
-export const STAIR = { from: 0.3 * TURN, to: 3.05 * TURN, near: 9, middle: 1.6, wall: 2.15, passed: 1.35 * TURN } as const;
+/** On the stair. `near` is along the steps, in metres; the lower one rises once the player has climbed past `passed`, and is told how to pass one from `told`. */
+export const STAIR = { from: 0.3 * TURN, to: 3.05 * TURN, near: 9, middle: 1.6, wall: 2.15, passed: 1.35 * TURN, told: 0.15 * TURN } as const;
 
 export const POSTS: readonly Post[] = [
   BEACH,

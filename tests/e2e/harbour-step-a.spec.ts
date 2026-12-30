@@ -482,12 +482,16 @@ test.describe('World 2 Step A, the night', () => {
     // The quay facing the beacon, lantern in hand, unlit and then lit.
     const unlit = await look(6, -26, 0, 1.5, { ...base, lantern: true });
     const lit = await look(6, -26, 0, 1.5, { ...base, lantern: true, beacon: true });
-    test.info().annotations.push({ type: 'brightness', description: JSON.stringify({ dark, lantern, unlit, lit }) });
+    // An arm's length from the office's plaster, lantern in hand: lit, and not washed out.
+    const wall = await look(15, -4, -Math.PI / 2, 1.3, { ...base, lantern: true });
+    test.info().annotations.push({ type: 'brightness', description: JSON.stringify({ dark, lantern, unlit, lit, wall }) });
     // Night, not black and not day.
     expect(dark).toBeGreaterThan(4);
     expect(dark).toBeLessThan(70);
     expect(lantern).toBeGreaterThan(dark + 3);
     expect(lit).toBeGreaterThan(unlit + 10);
+    expect(wall).toBeGreaterThan(60);
+    expect(wall).toBeLessThan(140);
     expect(problems).toEqual([]);
   });
 });

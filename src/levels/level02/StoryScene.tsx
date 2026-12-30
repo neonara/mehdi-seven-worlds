@@ -2,7 +2,8 @@
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { LANTERN_HOLD, stormLantern } from './look/stormLantern';
-import { type Group, type PointLight } from 'three';
+import { Mesh, type Group, type Material, type PointLight } from 'three';
+import { heldBack } from './look/nearLight';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ShelfBandages, useShelfModel } from '../ShelfBandages';
 import { BEACON, LEVEL, LIGHTING, OFFICE_DESK, PARAFFIN_DRUM, SHELVES, TOWER } from './harbour.config';
@@ -316,7 +317,20 @@ const ON_SHELVES = SHELVES.map((s) => ({ id: s.id, x: s.x, y: s.level, z: s.z, y
 function Shelves() {
   const taken = useQuest((s) => s.q.shelves);
   const shelf = useShelfModel();
-  const copies = useMemo(() => SHELVES.map(() => shelf.clone()), [shelf]);
+  // Their own materials: World 1 and World 3 use the same model, under other lights.
+  const { copies, made } = useMemo(() => {
+    const made = new Map<Material, Material>();
+    const own = (m: Material) => made.get(m) ?? made.set(m, heldBack(m)).get(m)!;
+    const copies = SHELVES.map(() => {
+      const copy = shelf.clone();
+      copy.traverse((o) => {
+        if (o instanceof Mesh) o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+      });
+      return copy;
+    });
+    return { copies, made };
+  }, [shelf]);
+  useEffect(() => () => made.forEach((m) => m.dispose()), [made]);
   return (
     <>
       {SHELVES.map((s, i) => (

@@ -264,6 +264,10 @@ export interface Marks {
   behind: boolean;
 }
 
+/** Whether one waits higher on the lighthouse stair than the player, who has begun to climb. For the help line: it has to be read before they meet. */
+export const oneAbove = (c: Choir, s: Sense) =>
+  s.turn !== null && s.turn > STAIR.told && c.members.some((m) => m.group === 'stair' && m.state === 'here' && m.turn! > s.turn!);
+
 /** Which edges of the screen warn of one that is near, in the dark and able to come for the player. */
 export function marks(c: Choir, s: Sense): Marks {
   const out = { left: false, right: false, behind: false };

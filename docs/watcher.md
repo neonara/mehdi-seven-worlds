@@ -107,7 +107,7 @@ All of this is presentation or opt-in; none of it changes the Resolve rules abov
   flashes when asked for. Touch has a Switch button, shown only when two weapons are owned; the Strike and Heavy buttons
   are for the pipe and go while another weapon is in hand. Switching puts the weapon away (0.25 s, arms empty), then
   raises the next (0.45 s); it works while walking. Nothing can be swung in between. A change asked for during a swing is
-  held for 0.4 s and made when the swing ends (a swing is never interrupted); one asked for during another change waits
+  kept and made when the swing ends (a swing is never interrupted, and no new one starts meanwhile); one asked for during another change waits
   for it. **No firearm can be found in play yet** (no approved model, no pickup): tests find one through `?debug`'s
   `__arsenal`, and a firearm slot shows empty hands and fires nothing. The arsenal (found guns, ammunition, the weapon in
   hand) is saved with the checkpoint and validated on load; see docs/combat-expansion-audit.md section 1b.

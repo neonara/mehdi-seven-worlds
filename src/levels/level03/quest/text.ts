@@ -1,6 +1,6 @@
 /**
- * Every string the player reads in World 3, in one file. All of it was written on 28 Dec 2026 for this build and has not
- * been read by the user yet: treat it as a draft for approval. Names and facts come from design/story-bible-proposal.md.
+ * Every string the player reads in World 3, in one file. Approved by the user on
+ * 30 December 2026: do not reword it without asking. Names and facts come from design/story-bible-proposal.md.
  */
 export const OBJECTIVES = [
   'Go into the hospital.',

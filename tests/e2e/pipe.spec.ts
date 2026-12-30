@@ -491,15 +491,20 @@ test('switching works while walking, and a change asked for during a swing is ma
   // A swing needs the pipe, so go back to it; then ask for slot 2 in the middle of a swing.
   await page.keyboard.press('Digit1');
   await expect.poll(() => page.evaluate(() => window.__loadout!.getState().l), { timeout: 3000 }).toMatchObject({ active: 0, to: null, left: 0 });
-  // A change is kept for 0.4 s and a light swing lasts 0.57 s: asked too early it would be dropped, so the game's
-  // time is stopped, and the swing taken to 0.3 s, before the key.
+  // The game's time is stopped so that the key comes as the swing starts: the change is kept to the end of it.
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await click(page);
-  for (let frame = 0; frame < 19; frame++) await page.clock.runFor(1000 / 60);
+  for (let frame = 0; frame < 10 && (await arms(page)).left !== 'pipe_light'; frame++) await page.clock.runFor(1000 / 60);
   expect((await arms(page)).left).toBe('pipe_light');
   await page.keyboard.press('Digit2');
   // The swing is not interrupted: slot 1 is still the one in hand at once; then the change is made.
   expect(await page.evaluate(() => window.__loadout!.getState().l.active)).toBe(0);
+  // A click near the end of the swing would start the next one: with a change waiting it does not put it off.
+  for (let frame = 0; frame < 26; frame++) await page.clock.runFor(1000 / 60);
+  expect(await page.evaluate(() => window.__loadout!.getState().l)).toMatchObject({ active: 0, to: null, queued: 1 });
+  await click(page);
+  for (let frame = 0; frame < 10; frame++) await page.clock.runFor(1000 / 60);
+  expect(await page.evaluate(() => window.__loadout!.getState().l.to)).toBe(1);
   await page.clock.resume();
   await expect(slots.locator('.slot[data-slot="2"]')).toHaveClass(/on/, { timeout: 3000 });
   expect(problems).toEqual([]);

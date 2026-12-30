@@ -175,6 +175,14 @@ test.describe('the Drowned Choir, desktop', () => {
 
     // The stair: a little under two turns up, looking up the steps at the one above.
     const step = (turn: number, r: number) => ({ x: r * Math.sin(0.6 + turn), z: -96 + r * Math.cos(0.6 + turn), y: 1.5 + (3 * turn) / (Math.PI * 2) });
+    const help = page.locator('.notice.help');
+    const foot = step(0.05 * Math.PI * 2, 1.5);
+    await stand(foot.x, foot.z, 0, foot.y + 0.2);
+    await page.waitForTimeout(400);
+    await expect(help).toHaveCount(0);
+    const begun = step(0.4 * Math.PI * 2, 1.5);
+    await stand(begun.x, begun.z, 0, begun.y + 0.2);
+    await expect(help).toHaveText('Light holds them still. Keep the lantern on the one above as you climb past.');
     const p = step(2.12 * Math.PI * 2, 1.2);
     const up = await member(page, 'above');
     await page.evaluate(() => (window.__harbour!.choir.c.calm = 0));
@@ -193,6 +201,7 @@ test.describe('the Drowned Choir, desktop', () => {
 
     await set({ lamp: true });
     await expect.poll(here).toEqual([]);
+    await expect(help).toHaveCount(0);
     expect(problems).toEqual([]);
   });
 

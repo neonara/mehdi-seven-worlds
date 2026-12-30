@@ -53,7 +53,7 @@ Checked against `story/save.ts`, `story/store.ts` (`newGame`, `resume`, `writeSa
   reached in play. For tests only, `?debug` exposes `__arsenal.collect(id)`. Nothing is drawn in the hands for a
   firearm slot (no model), and nothing can fire: Stage B stops at ownership, switching, controls and HUD.
 - **Switching rules** (pure, `core/combat/loadout.ts`): refused when the slot is not owned or already in hand; asked for
-  during a swing, reload or change it is held for 0.4 s and done when the hand is free, then dropped; while moving it
+  during a swing, reload or change it is kept and done when the hand is free (no new swing starts meanwhile); while moving it
   is allowed; the pipe cannot be swung while another weapon is in hand or while changing. `busy` is one input, so
   reload and firing (stage C) plug in without changing the machine.
 - `?slots` is retired: three slots are on by default. `?slots=test` (a fake second pipe) is removed, because a

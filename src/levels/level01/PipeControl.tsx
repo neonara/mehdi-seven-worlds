@@ -18,7 +18,7 @@ import { combatEvents } from './combatEvents';
 import { AIM, REACH } from './interactables';
 import { wallsFor } from './level01.colliders';
 import { useLoadout } from './loadout';
-import { ready } from '../../core/combat/loadout';
+import { ready, waiting } from '../../core/combat/loadout';
 import { pipe, resetPipe, usePipeItem, useSwing } from './melee';
 import { PIPE_SPOT } from './pipeSpot';
 import { inIntro, useGame } from './story/store';
@@ -81,11 +81,11 @@ export default function PipeControl() {
     }
     pipe.hitStop = Math.max(0, pipe.hitStop - dt);
     // The pipe is swung only with the pipe in hand: not while another weapon is, and not while one is put away
-    // and the next brought up.
+    // and the next brought up. Nor does a new swing start while a change waits for this one to end.
     let allowed = asked;
     if (SLOTS_ENABLED) {
       const l = useLoadout.getState().l;
-      if (!ready(l) || l.active !== 0) allowed = null;
+      if (!ready(l) || waiting(l) || l.active !== 0) allowed = null;
     }
     const step = stepMelee(pipe.melee, dt, allowed, (cost) => useVitals.getState().spend(cost));
     pipe.melee = step.melee;

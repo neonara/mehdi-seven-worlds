@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ask, holstered, newLoadout, nextSlot, QUEUE_SECONDS, ready, stepLoadout, SWITCH, type Loadout, type Weapon } from '../../src/core/combat/loadout';
+import { MELEE } from '../../src/core/combat/config';
+import { ask, holstered, newLoadout, nextSlot, ready, stepLoadout, SWITCH, waiting, type Loadout, type Weapon } from '../../src/core/combat/loadout';
 
 const slot = (enabled: boolean): Weapon => ({ id: 'x', name: 'X', enabled });
 const three = [slot(true), slot(true), slot(true)];
@@ -70,27 +71,31 @@ describe('weapon slots', () => {
     const asked = ask(newLoadout(), 1, three, true);
     expect(asked.refused).toBe(false);
     expect(asked.loadout.to).toBeNull();
-    expect(asked.loadout.queued).toEqual({ slot: 1, left: QUEUE_SECONDS });
-    // Busy for 0.2 s of the 0.4 it is kept: then the hand is free and the change starts.
+    expect(asked.loadout.queued).toBe(1);
+    expect(waiting(asked.loadout)).toBe(true);
+    // Busy for 0.2 s: then the hand is free and the change starts.
     const after = run(asked.loadout, 0.5, three, (t) => t < 0.2);
     expect(after.drew).toBe(1);
     expect(after.l.active).toBe(1);
     expect(after.l.queued).toBeNull();
   });
 
-  it('drop a held request that waits too long, so a late swing is never followed by a surprise change', () => {
+  it.each(['light', 'heavy'] as const)('keep a request made as a %s swing starts until the swing ends', (kind) => {
+    const { seconds } = MELEE[kind];
     const asked = ask(newLoadout(), 1, three, true).loadout;
-    const after = run(asked, 1.5, three, () => true);
-    expect(after.l.queued).toBeNull();
-    expect(after.l.active).toBe(0);
-    expect(after.drew).toBe(0);
+    const during = run(asked, seconds, three, () => true);
+    expect(during.l).toEqual(asked);
+    expect(during.drew).toBe(0);
+    const after = run(during.l, SWITCH.holster + SWITCH.draw + 0.1);
+    expect(after.l).toEqual(newLoadout(1));
+    expect(after.drew).toBe(1);
   });
 
   it('hold a second request made during a change, and do it after the draw', () => {
     const first = ask(newLoadout(), 1, three, false).loadout;
     const second = ask(first, 2, three, false);
     expect(second.loadout.to).toBe(1);
-    expect(second.loadout.queued?.slot).toBe(2);
+    expect(second.loadout.queued).toBe(2);
     // The same slot again is no new request.
     expect(ask(first, 1, three, false)).toEqual({ loadout: first, refused: false });
     // The first change takes 0.7 s, then the held request starts the second: 1.5 s later slot 3 is in hand, drawn twice in all.

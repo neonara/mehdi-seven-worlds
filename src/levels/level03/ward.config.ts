@@ -142,12 +142,22 @@ export const LAMPS = [
 ] as const;
 export const LAMP = { radius: 3.2, burn: 1.6, recharge: 9 } as const;
 
+/**
+ * The lamp's lesson, once, from a distance: the power brings the Matron to the plant room, and the lamp inside its door
+ * comes on over her. He sees what light does to her before he has to use it. `wait` is how long she stands there at most
+ * for him to look round; `from` is where she comes from if she was far away and out of sight.
+ */
+export const LESSON = { id: 'lamp-plant', x: 6, z: 0, near: 1.2, wait: 3, looking: 0.75, giveUp: 25, flinch: 3.2, from: { x: 0, z: 9 }, away: { x: -12, z: 9 } } as const;
+
 /** Trays of instruments. Set one and it falls after `fuse` seconds, somewhere the player no longer is. */
 export const TRAYS = [
   { id: 'tray-corridor', x: 1.9, z: 7 }, { id: 'tray-ward', x: -11.5, z: 9 }, { id: 'tray-plant', x: 6, z: -4.8 }, { id: 'tray-north', x: 1.9, z: -13 },
   { id: 'tray-w', x: -9, z: -41.2 }, { id: 'tray-e', x: 9, z: -41.2 }, { id: 'tray-n', x: 1.2, z: -47 },
 ] as const;
 export const TRAY = { fuse: 4, loud: 24, reset: 10 } as const;
+
+/** How long the noise mark stays up after a sound, and after somebody has turned to it. */
+export const EAR = { shown: 0.7, heard: 1.4 } as const;
 
 /** How far each sound carries, in metres, in the open. A wall between cuts it to `muffle`. */
 export const NOISE = { crouch: 1.5, walk: 6, sprint: 14, landing: 9, impact: 9, shot: 40, generator: 60, muffle: 0.6 } as const;

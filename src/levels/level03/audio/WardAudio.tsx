@@ -1,6 +1,5 @@
 /**
- * World 3's sound. It plays only what level01/audio/approved.ts already allows; nothing was added to that list. Doors,
- * switches, pickups, the generator and music have no approval outside the worlds that asked for them, so they are silent.
+ * World 3's sound. It plays only what ./approved.ts allows.
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
@@ -13,15 +12,16 @@ import { useVolumes } from '../../../core/audio/settings';
 import { body } from '../../../player/body';
 import { RUNNING, STRIDE } from '../../../player/gait';
 import { useVitals } from '../../../player/vitals';
-import { APPROVED_SOUNDS } from '../../level01/audio/approved';
 import { breathVolume, createExertion, createMoves } from '../../level01/audio/scene';
 import { behindOf, SOUNDS } from '../../level01/audio/sounds';
 import { combatEvents, type CombatEvent } from '../../level01/combatEvents';
 import { live, wardEvents, type WardEvent } from '../live';
 import { useWard } from '../store';
 import { ROOMS, roomAt } from '../ward.config';
+import { WARD_SOUNDS } from './approved';
+import { CHASE_HOLD, musicFor } from './score';
 
-const allowed = (id: string) => APPROVED_SOUNDS.has(behindOf(id) ?? id);
+const allowed = (id: string) => WARD_SOUNDS.has(behindOf(id) ?? id);
 const floorAt = (at: { x: number; z: number }) => {
   const room = roomAt(at);
   return room === 'yard' ? 'cobble' : ROOMS.find((r) => r.id === room)?.floor === 'wood' ? 'wood' : 'stone';
@@ -32,8 +32,10 @@ const VOICES: Record<string, Voice> = {
   'matron:heard': ['watcher.investigate', 0.82], 'matron:windup': ['watcher.attack', 0.85], 'matron:scream': ['watcher.chase', 1.25], 'matron:aim': ['watcher.growl', 0.75],
   'matron:charge': ['watcher.chase', 0.8], 'matron:crash': ['prop.crate.break', 0.7], 'matron:open': ['watcher.stunned', 0.85], 'matron:hurt': ['watcher.hit', 0.85], 'matron:glance': ['prop.metal.hit', 0.8], 'matron:died': ['watcher.retreat', 0.7],
   'orderly:noticed': ['watcher.growl', 1.35, 0.7], 'orderly:windup': ['bug.large.windup', 1.2, 0.8], 'orderly:hurt': ['action.impact', 0.9], 'orderly:died': ['bug.large.death', 1.15, 0.8],
-  'ward:tray': ['prop.metal.hit', 1.15], 'ward:lamp': ['gun.dry', 0.6], 'ward:glimpse': ['watcher.step', 0.8], 'ward:door': ['prop.crate.break', 0.55, 0.6], 'ward:traySet': ['gun.dry', 1.3, 0.5],
+  'ward:tray': ['prop.metal.hit', 1.15], 'ward:lamp': ['gun.dry', 0.6], 'ward:glimpse': ['watcher.step', 0.8], 'ward:door': ['door.close', 0.6], 'ward:opened': ['door.open', 0.8], 'ward:locked': ['door.locked', 1], 'ward:key': ['item.key', 1], 'ward:item': ['item.pickup', 1], 'ward:power': ['part.install', 1], 'matron:flinch': ['watcher.stunned', 0.85], 'ward:traySet': ['gun.dry', 1.3, 0.5],
 };
+
+const ENDING = musicFor({ ended: true, fighting: false, hunted: false, prowling: false })!;
 
 function createWardAudio(context: AudioContext) {
   const engine = createEngine({ context, sounds: SOUNDS, allows: allowed });
@@ -43,12 +45,16 @@ function createWardAudio(context: AudioContext) {
   let hits = useVitals.getState().hits;
   const steps = new Map<string, { x: number; z: number; far: number }>();
   engine.setVolumes(useVolumes.getState());
-  void engine.preload([...APPROVED_SOUNDS]);
+  // The music is long: it is fetched when it is first wanted.
+  void engine.preload([...WARD_SOUNDS].filter((id) => !id.startsWith('music.')));
+  let chase = 0;
+  let creak = 12;
   const playing = () => useApp.getState().phase === 'playing';
 
   const onPhase = (phase: string, before: string | null) => {
     if (phase === 'playing') engine.resume();
     else if (phase === 'paused') engine.pause();
+    else if (phase === 'complete') engine.setLoops({ music: ENDING });
     else {
       engine.stopAll(0.4);
       if (phase === 'over' && before === 'playing') engine.play('player.death');
@@ -62,6 +68,7 @@ function createWardAudio(context: AudioContext) {
   const onWard = (e: WardEvent) => {
     const voice = VOICES[`${e.who}:${e.what}`];
     if (voice) engine.play(voice[0], { position: { x: e.x, y: 1.5, z: e.z }, rate: voice[1], volume: voice[2] ?? 1 });
+    if (e.what === 'power') for (const delay of [0.5, 0.8, 1.3]) engine.play('generator.spark', { position: { x: e.x, y: 1, z: e.z }, delay });
     // Instruments scatter after the tray.
     if (e.what === 'tray') for (const delay of [0.12, 0.3]) engine.play('prop.glass.break', { position: { x: e.x, y: 0.1, z: e.z }, delay, volume: 0.5 });
   };
@@ -128,6 +135,22 @@ function createWardAudio(context: AudioContext) {
         rain: { id: 'amb.rain', volume: outside ? 1 : room === 'lobby' || room === 'theatre' ? 0.35 : 0.16, lowpass: outside ? 20_000 : 520, fade: 2 },
       };
       if (m && m.state !== 'dead') loops.matron = { id: 'watcher.breath', position: { x: m.x, y: 2.1, z: m.z }, volume: 1, rate: 0.8, fade: 0.6 };
+      if (useWard.getState().q.power) {
+        // Heard through the whole building, as the screen says: a hum through walls, the engine itself beside it.
+        const near = room === 'plant';
+        loops.generator = { id: 'generator.run', position: { x: 14, y: 1, z: 0 }, volume: near ? 1 : 0.7, lowpass: near ? 20_000 : 700, fade: 1.5 };
+      }
+      if (!outside) loops.drip = { id: 'amb.drip', position: room === 'theatre' ? { x: 6, y: 1, z: -46 } : { x: -1.5, y: 1, z: -3 }, fade: 1.5 };
+      const { alarm, q, boss } = useWard.getState();
+      chase = alarm === 'hunted' ? CHASE_HOLD : Math.max(0, chase - dt);
+      const tune = musicFor({ ended: q.ended, fighting: boss !== null, hunted: chase > 0, prowling: !!m && m.state !== 'dead' });
+      if (tune) loops.music = tune;
+      if (free && !outside && (creak -= dt) <= 0) {
+        // Somewhere in the building, never beside him.
+        creak = 14 + Math.random() * 20;
+        const turn = Math.random() * Math.PI * 2;
+        engine.play('amb.creak', { position: { x: body.x + Math.cos(turn) * 9, y: 2.5, z: body.z + Math.sin(turn) * 9 }, rate: 0.9 });
+      }
       const breath = breathVolume(exertion.update(free && running, dt));
       if (breath > 0) loops.breath = { id: 'player.breath', volume: breath, fade: 0.8 };
       engine.setLoops(loops);

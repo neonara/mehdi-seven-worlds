@@ -6,10 +6,10 @@ import type { Vec2 } from '../../core/collision';
 import { yawTo } from '../../core/combat/bug';
 import type { Noise } from './noise';
 import type { Blow } from './orderly';
-import { MATRON } from './ward.config';
+import { LESSON, MATRON } from './ward.config';
 import { ahead, dist, follow, turnTo, wrap, type Ground, type Walker } from './walker';
 
-export type MatronState = 'patrol' | 'hunt' | 'listen' | 'windup' | 'strike' | 'recover' | 'stagger' | 'scream' | 'aim' | 'charge' | 'open' | 'break' | 'dead';
+export type MatronState = 'patrol' | 'hunt' | 'listen' | 'windup' | 'strike' | 'recover' | 'stagger' | 'scream' | 'aim' | 'charge' | 'open' | 'break' | 'flinch' | 'flee' | 'dead';
 export interface Matron extends Walker {
   boss: boolean;
   phase: 1 | 2 | 3;
@@ -30,7 +30,7 @@ export interface Matron extends Walker {
   /** The ring crossing the floor, by its radius, from where she stood. */
   ring: (Vec2 & { r: number; hit: boolean }) | null;
 }
-export type MatronEvent = 'heard' | 'windup' | 'strike' | 'scream' | 'aim' | 'charge' | 'crash' | 'open' | 'hurt' | 'glance' | 'phase' | 'died';
+export type MatronEvent = 'heard' | 'windup' | 'strike' | 'scream' | 'aim' | 'charge' | 'crash' | 'open' | 'flinch' | 'hurt' | 'glance' | 'phase' | 'died';
 export interface MatronSenses { player: Vec2; clear: boolean; noise: Noise | null }
 
 export const newMatron = (at: Vec2, route: readonly Vec2[], boss: boolean): Matron => ({
@@ -166,6 +166,12 @@ export function stepMatron(from: Matron, s: MatronSenses, dt: number, ground: Gr
     case 'break':
       if (m.t >= MATRON.phaseBreak) enter('listen');
       break;
+    case 'flinch':
+      if (m.t >= LESSON.flinch) enter('flee');
+      break;
+    case 'flee':
+      if (go(LESSON.away, MATRON.hunt) || m.t > 12) enter('listen');
+      break;
   }
   return { matron: m, events, blow };
 }
@@ -176,9 +182,14 @@ export function lightMatron(m: Matron): { matron: Matron; events: MatronEvent[] 
   return { matron: { ...m, state: 'open', t: 0, openFor: MATRON.stunned, path: [], goal: null }, events: ['open'] };
 }
 
+/** The same light in the wards: it cannot kill her there, but she cowers from it and then goes, whatever she hears. */
+export const scareMatron = (m: Matron): Matron => ({ ...m, state: 'flinch', t: 0, openFor: LESSON.flinch, heardAt: null, path: [], goal: null });
+
 /** A blow or a bullet. One phase's health cannot spill into the next, so no weapon skips a phase. */
 export function hurtMatron(m: Matron, damage: number, heavy: boolean, from: Vec2): { matron: Matron; events: MatronEvent[] } {
   if (m.state === 'dead' || m.state === 'break' || damage <= 0) return { matron: m, events: [] };
+  // Cowering from the lamp in the wards she feels a blow, as she will in the theatre; it takes nothing from her yet.
+  if (m.state === 'flinch') return { matron: m, events: ['hurt'] };
   if (!m.boss || m.state !== 'open') {
     const told = { ...m, heardAt: { x: from.x, z: from.z }, quiet: 0 };
     const stops = heavy && !m.boss && (m.state === 'patrol' || m.state === 'hunt' || m.state === 'listen');

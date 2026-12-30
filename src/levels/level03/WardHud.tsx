@@ -96,6 +96,17 @@ function Boss() {
     </div>
   );
 }
+/** How loud he is, as waves from an ear: one crouching, two walking, three running, four for a shot. Lit when somebody turns to it. */
+function Ear() {
+  const loud = useWard((s) => s.loud);
+  const overheard = useWard((s) => s.overheard);
+  return (
+    <svg className={`ward-ear${overheard ? ' heard' : ''}`} data-loud={loud} viewBox="0 0 46 24" aria-hidden="true">
+      <path className="lobe" d="M4 9a5 5 0 0 1 10 0c0 4-4 4-4 8a3 3 0 0 1-5 2" />
+      {[1, 2, 3, 4].map((n) => <path key={n} className={n <= loud ? 'on' : ''} d={`M${15 + n * 6} ${12 - 2 - n * 2}q${2 + n} ${2 + n * 2} 0 ${4 + n * 4}`} />)}
+    </svg>
+  );
+}
 function Weapons() {
   const slots = useSlots();
   const active = useLoadout((s) => s.l.to ?? s.l.active);
@@ -130,6 +141,7 @@ export default function WardHud({ isTouch }: { isTouch: boolean }) {
           <Bar name="stamina" label="Stamina" value={stamina} max={COMBAT.maxStamina} state={spent ? 'spent' : ''} />
           <p className="tally"><span className="kits">Bandages {kits}{!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}</span> <span>Score {score}</span></p>
           <p className="tally ward-weapons"><Weapons /></p>
+          <Ear />
         </div>
         {now !== null && <p className="objective" key={now}>{OBJECTIVES[now]}</p>}
         {hint && <p className="ward-hint">{hint}</p>}

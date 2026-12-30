@@ -5,7 +5,13 @@ import { NOISE, type Box } from './ward.config';
 export interface Noise extends Vec2 {
   /** Metres it carries in the open. */
   loud: number;
+  /** Made by the player himself, not by a tray he set. */
+  own?: true;
 }
+
+/** The player's noise as the HUD shows it: 0 none, 1 crouching, 2 walking, 3 running or a blow, 4 a shot or the generator. */
+export type Loudness = 0 | 1 | 2 | 3 | 4;
+export const loudness = (loud: number): Loudness => (loud <= 0 ? 0 : loud <= NOISE.crouch ? 1 : loud <= NOISE.walk ? 2 : loud < NOISE.shot ? 3 : 4);
 
 /** How far a sound carries to `at`: walls between muffle it once, however many there are. */
 export function carries(n: Noise, at: Vec2, walls: readonly Box[]): boolean {

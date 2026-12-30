@@ -15,11 +15,15 @@ import { resetGun } from '../level01/firearm';
 import { bandages, CHECKPOINTS, newQuest, objectiveIndex, spotOf, tryCode, useSpot, type CheckpointId, type Quest } from './quest/quest';
 import { clearSave, readSave, writeSave, type Checkpoint, type Save } from './quest/save';
 import { BANDS, HINTS, LINES, type CardId } from './quest/text';
-import { deadStaff, noise, resetLive, setTray, throwLamp } from './live';
+import { deadStaff, noise, resetLive, setTray, throwLamp, wardEvents } from './live';
+import type { Loudness } from './noise';
 import { NOISE } from './ward.config';
 
 const NOTICE = 4.5;
 const HINT_AFTER = 75;
+/** In the theatre there is no time to be lost for so long. */
+const BOSS_HINT_AFTER = 40;
+const BOSS_OBJECTIVE = 8;
 const MIN_HEALTH = 60;
 
 export interface BossHud { health: number; phase: 1 | 2 | 3; open: boolean }
@@ -40,6 +44,9 @@ interface WardStore {
   boss: BossHud | null;
   /** How near the staff are to having him: for the edge of the screen and the word under the objective. */
   alarm: 'calm' | 'listening' | 'hunted';
+  /** His own noise, and whether somebody has just turned to it. */
+  loud: Loudness;
+  overheard: boolean;
   act: () => void;
   dismiss: () => void;
   digit: (d: string) => void;
@@ -55,7 +62,7 @@ interface WardStore {
 
 const fresh = (q: Quest) => ({
   q, target: null, notice: null as string | null, card: null as CardId | null, keypad: null as string | null, torch: true, hint: null as string | null,
-  boss: null as BossHud | null, alarm: 'calm' as const,
+  boss: null as BossHud | null, alarm: 'calm' as const, loud: 0 as Loudness, overheard: false,
 });
 let noticeLeft = 0;
 let stuck = 0;
@@ -87,6 +94,7 @@ export const useWard = create<WardStore>((set, get) => {
       if (s.keypad !== null || !s.target) return;
       const spot = spotOf(s.target);
       set({ acted: s.acted + 1 });
+      const got = (what: 'key' | 'item' | 'power') => wardEvents.emit({ who: 'ward', what, x: spot.x, z: spot.z });
       if (spot.kind === 'tray') return void (setTray(spot.id) && s.say(LINES.tray));
       if (spot.kind === 'lamp') {
         const out = throwLamp(spot.id);
@@ -94,13 +102,17 @@ export const useWard = create<WardStore>((set, get) => {
       }
       if (spot.id === 'handgun') {
         useArsenal.getState().take({ id: spot.id, gun: 'handgun', kind: 'gun' });
+        got('item');
         return s.say(LINES.handgun);
       }
       if (spot.id.startsWith('ammo-')) {
         const out = useArsenal.getState().take({ id: spot.id, gun: 'handgun', kind: 'ammo' });
+        if (out.took) got('item');
         return s.say(out.took ? `${LINES.ammo} ${FIREARMS.handgun.ammoFind} rounds.` : out.why === 'no-gun' ? LINES.noGun : LINES.full);
       }
       const used = useSpot(s.q, spot.id);
+      if (used.q !== s.q && spot.kind === 'take') got(spot.id === 'keys' ? 'key' : 'item');
+      if (used.checkpoint === 'C3') got('power');
       change(used.q);
       if (used.card) set({ card: used.card });
       if (used.keypad) set({ keypad: '' });
@@ -131,6 +143,8 @@ export const useWard = create<WardStore>((set, get) => {
       set({ keypad: null });
       if (out.ok) {
         change(out.q);
+        const at = spotOf('cabinet');
+        wardEvents.emit({ who: 'ward', what: 'item', x: at.x, z: at.z });
         get().say(LINES.fuse);
       } else {
         const at = spotOf('cabinet');
@@ -190,7 +204,7 @@ export const useWard = create<WardStore>((set, get) => {
       const now = objectiveIndex(s.q);
       stuck = now === objective ? stuck + dt : 0;
       objective = now;
-      const hint = now !== null && stuck > HINT_AFTER ? (HINTS[now] ?? null) : null;
+      const hint = now !== null && stuck > (now === BOSS_OBJECTIVE ? BOSS_HINT_AFTER : HINT_AFTER) ? (HINTS[now] ?? null) : null;
       if (hint !== s.hint) set({ hint });
     },
   };

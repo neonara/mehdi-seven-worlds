@@ -17,11 +17,12 @@ import { useScore } from '../../src/levels/level01/score';
 import { useVitals } from '../../src/player/vitals';
 import { body } from '../../src/player/body';
 import { stepFight, watchSwing } from '../../src/levels/level03/fight';
-import { live, playerColliders, shutDoors, stepWard } from '../../src/levels/level03/live';
+import { hitMatron, live, noise, playerColliders, setTray, shutDoors, stepWard, wardEvents } from '../../src/levels/level03/live';
 import { spotOf } from '../../src/levels/level03/quest/quest';
+import { LINES } from '../../src/levels/level03/quest/text';
 import { readSave, SAVE_KEY } from '../../src/levels/level03/quest/save';
 import { resumeWard, startWard, useWard } from '../../src/levels/level03/store';
-import { BOUNDS, LAMP, LAMPS, MATRON, WAYPOINTS } from '../../src/levels/level03/ward.config';
+import { BOUNDS, LAMP, LAMPS, LESSON, MATRON, NOISE, WAYPOINTS } from '../../src/levels/level03/ward.config';
 
 const DT = 1 / 60;
 const store = new Map<string, string>();
@@ -211,6 +212,90 @@ describe('World 3 from end to end', () => {
     input.pulled = true;
     frame();
     expect(useArsenal.getState().a.handgun.mag).toBe(11);
+  });
+
+  it('shows once, from a distance, what a lamp does to the Matron, as the power comes back', () => {
+    const seen: string[] = [];
+    const off = wardEvents.on((e) => seen.push(`${e.who}:${e.what}`));
+    god = true;
+    begin();
+    toCharts();
+    use('cabinet');
+    for (const d of '417') W().digit(d);
+    live.orderlies = live.orderlies.map((o) => ({ ...o, state: 'dead' as const }));
+    use('generator');
+    expect(live.orderlies.some((o) => o.id === 'o-north')).toBe(false);
+    god = false;
+    useVitals.getState().reset(100);
+    seen.length = 0;
+    for (let i = 0; i < 12 * 60 && live.matron!.state !== 'flinch'; i++) frame(null, 0, true);
+    expect(live.matron).toMatchObject({ state: 'flinch', boss: false });
+    expect(Math.hypot(live.matron!.x - LESSON.x, live.matron!.z - LESSON.z)).toBeLessThan(LAMP.radius);
+    expect(Math.hypot(live.matron!.x - body.x, live.matron!.z - body.z)).toBeGreaterThan(4);
+    expect(live.lamps[LESSON.id].burn).toBeGreaterThan(0);
+    expect(seen.filter((x) => x === 'ward:lamp' || x === 'matron:flinch')).toEqual(['ward:lamp', 'matron:flinch']);
+    // A blow is felt then, and takes nothing.
+    const { health: her } = live.matron!;
+    expect(hitMatron(30, false)).toBe(true);
+    expect(live.matron).toMatchObject({ state: 'flinch', health: her });
+    wait(LESSON.flinch);
+    expect(health()).toBe(100);
+    // Only then does the engine bring the others.
+    expect(live.orderlies.find((o) => o.id === 'o-north')?.state).toBe('investigate');
+    god = true;
+    wait(5);
+    expect(['flee', 'listen', 'patrol']).toContain(live.matron!.state);
+    expect(Math.hypot(live.matron!.x - body.x, live.matron!.z - body.z)).toBeGreaterThan(10);
+    wait(20);
+    expect(seen.filter((x) => x === 'matron:flinch')).toHaveLength(1);
+    // Continued from the save the generator made, it is shown again: he is standing there again.
+    W().retry();
+    useApp.getState().setPhase('playing');
+    wait(12);
+    expect(seen.filter((x) => x === 'matron:flinch')).toHaveLength(2);
+    off();
+  }, 60_000);
+
+  it('shows how loud he is, and when somebody turns to it; a safe room and a tray show nothing', () => {
+    begin();
+    const loudest = (speed: number, crouch: boolean, seconds = 1.5) => {
+      let most = 0;
+      for (let i = 0; i < seconds * 60; i++) { frame({ x: body.x, z: body.z + (i % 60 < 30 ? -1 : 1) }, speed, crouch); most = Math.max(most, W().loud); }
+      return most;
+    };
+    expect(loudest(0, false)).toBe(0);
+    expect(loudest(1.6, true)).toBe(1);
+    wait(1); expect(loudest(3.2, false)).toBe(2);
+    wait(1); expect(loudest(5.5, false)).toBe(3);
+    noise({ x: body.x, z: body.z, loud: NOISE.shot }); frame();
+    expect(W().loud).toBe(4);
+    wait(1); expect(W().loud).toBe(0);
+    walk({ x: 0, z: 25 });
+    // The day room's orderly, with its back to him.
+    Object.assign(body, { x: 8, z: 24 });
+    live.orderlies = [{ ...live.orderlies[0], x: 16, z: 24, yaw: -Math.PI / 2, state: 'patrol' }];
+    wait(2);
+    noise({ x: body.x, z: body.z, loud: NOISE.sprint }); frame();
+    expect(W().overheard).toBe(true);
+    walk({ x: -15, z: 25 });
+    wait(2); expect(loudest(3.2, false)).toBe(0);
+    setTray('tray-corridor'); wait(5);
+    expect(W()).toMatchObject({ loud: 0, overheard: false });
+  }, 60_000);
+
+  it('says why a door will not open, once for each time he walks up to it', () => {
+    const seen: string[] = [];
+    const off = wardEvents.on((e) => e.who === 'ward' && seen.push(e.what));
+    begin();
+    walk({ x: 0, z: 18.8 });
+    expect(W().notice).toBe(LINES.wardLocked);
+    wait(2);
+    expect(seen).toEqual(['locked']);
+    walk({ x: 0, z: 25 }); walk({ x: 0, z: 18.8 });
+    expect(seen).toEqual(['locked', 'locked']);
+    use('keys');
+    expect(seen.slice(2)).toEqual(['key', 'opened']);
+    off();
   });
 
   it('changes weapon when the swing ends if asked as it starts, however often the player clicks on', () => {

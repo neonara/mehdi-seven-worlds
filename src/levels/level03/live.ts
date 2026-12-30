@@ -12,17 +12,17 @@ import { useVitals } from '../../player/vitals';
 import { combatEvents } from '../level01/combatEvents';
 import { useArsenal } from '../level01/arsenal';
 import { useScore } from '../level01/score';
-import { hurtMatron, lightMatron, newMatron, stepMatron, type Matron, type MatronEvent } from './matron';
-import { heard, stepNoise, type Noise } from './noise';
+import { hurtMatron, lightMatron, newMatron, scareMatron, stepMatron, type Matron, type MatronEvent } from './matron';
+import { heard, loudness, stepNoise, type Loudness, type Noise } from './noise';
 import { hurtOrderly, newOrderly, stepOrderly, type Blow, type Orderly, type StaffEvent } from './orderly';
-import { nearestSpot, type Quest, isOpen } from './quest/quest';
+import { nearestSpot, type Quest, isOpen, spotOf } from './quest/quest';
 import { LINES } from './quest/text';
 import { newSuture, stepSuture, type Suture } from './suture';
 import { damageBug } from '../../core/combat/bug';
 import type { Ground } from './walker';
 import { dist } from './walker';
 import {
-  BOUNDS, DOORS, doorBox, FURNITURE_BOXES, isSafe, LAMP, LAMPS, MATRON, MATRON_ROUTE, MATRON_START, NOISE, ORDERLIES, ORDERLY, roomAt, SAFE_DOORS, SUTURES, TALL_BOXES,
+  BOUNDS, DOORS, doorBox, EAR, FURNITURE_BOXES, isSafe, LAMP, LAMPS, LESSON, MATRON, MATRON_ROUTE, MATRON_START, NOISE, ORDERLIES, ORDERLY, roomAt, SAFE_DOORS, SUTURES, TALL_BOXES,
   THEATRE_ROUTE, TRAY, TRAYS, WALL_BOXES, WAYPOINTS, type Box, type DoorId,
 } from './ward.config';
 import { useWard } from './store';
@@ -30,7 +30,7 @@ import { useWard } from './store';
 /** What the staff do, said once for the sound and the view. */
 export type WardEvent =
   | { who: 'orderly' | 'matron' | 'suture'; what: StaffEvent | MatronEvent; x: number; z: number }
-  | { who: 'ward'; what: 'tray' | 'traySet' | 'lamp' | 'power' | 'glimpse' | 'door'; x: number; z: number };
+  | { who: 'ward'; what: 'tray' | 'traySet' | 'lamp' | 'power' | 'glimpse' | 'door' | 'opened' | 'locked' | 'key' | 'item'; x: number; z: number };
 const listeners = new Set<(e: WardEvent) => void>();
 export const wardEvents = {
   on(f: (e: WardEvent) => void) { listeners.add(f); return () => void listeners.delete(f); },
@@ -51,11 +51,17 @@ export const live = {
   /** Seconds left of the figure at the end of the corridor, and whether it has been seen. */
   glimpse: 0,
   glimpsed: false,
+  /** The lamp's lesson: seconds since it began, how long she has stood there, and whether it is over. */
+  lesson: { t: -1, stood: 0, done: false },
   /** 0 to 1: how badly the lights are failing. */
   flicker: 0,
 };
 let stride = 0;
 let airborne = false;
+/** The player's loudest sound of the last moment, and how long each of the two marks has left. */
+const ear = { level: 0 as Loudness, left: 0, heard: 0 };
+/** The shut door he is standing at, told once until he steps back. */
+let tried: DoorId | null = null;
 let lastSafe: { q: Quest; room: string } | null = null;
 
 let shut: DoorId[] = [];
@@ -68,11 +74,14 @@ let nav: { orderly: Navigator; matron: Navigator } | null = null;
 let shutKey = '?';
 
 /** The doors as the story has them; the theatre's also shut for the fight. */
-function doors(q: Quest) {
+function doors(q: Quest, quietly = false) {
+  const before = shut;
   shut = (Object.keys(DOORS) as DoorId[]).filter((d) => !isOpen(q, d) || (d === 'theatre' && live.fighting));
   const key = shut.join();
   if (key === shutKey) return;
   shutKey = key;
+  // The linen store is broken into, and has its own sound.
+  if (!quietly) for (const d of before) if (!shut.includes(d) && d !== 'linen') wardEvents.emit({ who: 'ward', what: 'opened', x: DOORS[d].x, z: DOORS[d].z });
   const boxes = shut.map(doorBox);
   walls = [...WALL_BOXES, ...boxes];
   sight = [...walls, ...TALL_BOXES];
@@ -96,7 +105,54 @@ const mover = (colliders: readonly Collider[]) => (p: Vec2, d: Vec2, r: number) 
 
 export function noise(n: Noise) {
   // A safe room keeps its sounds in.
-  if (!isSafe(n)) live.noises.push(n);
+  if (isSafe(n)) return;
+  live.noises.push({ ...n, own: true });
+  const level = loudness(n.loud);
+  if (level >= ear.level || ear.left <= 0) Object.assign(ear, { level, left: EAR.shown });
+}
+const SHUT_LINES = { ward: LINES.wardLocked, shutter: LINES.sealed, theatre: LINES.theatreShut } as const;
+/** Walking up to a door that will not open says why, once. */
+function tryDoors() {
+  const at = (['ward', 'shutter', 'theatre'] as const).find((d) => shut.includes(d) && !live.fighting && Math.abs(body.x - DOORS[d].x) < DOORS[d].width / 2 && Math.abs(body.z - DOORS[d].z) < 1.2);
+  if (at && at !== tried) {
+    tried = at;
+    wardEvents.emit({ who: 'ward', what: 'locked', x: DOORS[at].x, z: DOORS[at].z });
+    useWard.getState().say(SHUT_LINES[at]);
+  } else if (!at && tried && Math.hypot(body.x - DOORS[tried].x, body.z - DOORS[tried].z) > 3) tried = null;
+}
+/** Runs the lamp's lesson. While it does, she comes to the lamp whatever else she hears. Returns whether it is running. */
+function teach(q: Quest, dt: number): boolean {
+  const s = live.lesson;
+  const m = live.matron;
+  if (s.done || !m || m.boss || !q.power || q.room7) return false;
+  if (s.t < 0) {
+    if (roomAt(body) !== 'plant') return false;
+    s.t = 0;
+    const far = !clear(m, body) && dist(m, LESSON) > dist(LESSON.from, LESSON);
+    live.matron = { ...m, ...(far ? LESSON.from : {}), state: 'hunt', t: 0, path: [], goal: null };
+  }
+  s.t += dt;
+  // However it ends, the rest of them hear the engine then.
+  const end = () => { s.done = true; live.noises.push({ ...spotOf('generator'), loud: NOISE.generator }); return false; };
+  if (s.t > LESSON.giveUp) return end();
+  const now = live.matron!;
+  now.heardAt = { x: LESSON.x, z: LESSON.z };
+  now.quiet = 0;
+  if (dist(now, LESSON) > LESSON.near) {
+    if (now.state === 'listen' || now.state === 'patrol') Object.assign(now, { state: 'hunt', t: 0 });
+    return true;
+  }
+  s.stood += dt;
+  const d = dist(body, now);
+  const looking = d < 0.1 || (-Math.sin(body.yaw) * (now.x - body.x) - Math.cos(body.yaw) * (now.z - body.z)) / d > LESSON.looking;
+  if ((looking && clear(body, now)) || s.stood >= LESSON.wait || d < MATRON.reach + 0.6) {
+    live.lamps[LESSON.id] = { burn: LAMP.burn, cool: 0 };
+    live.matron = scareMatron(now);
+    wardEvents.emit({ who: 'ward', what: 'lamp', x: LESSON.x, z: LESSON.z });
+    told('matron', ['flinch'], now);
+    return end();
+  }
+  return true;
 }
 const wants = (after: string, q: Quest) => after === 'start' || (after === 'keys' && q.keys) || (after === 'power' && q.power);
 const buried = new Set<string>();
@@ -112,10 +168,14 @@ export function resetLive(q: Quest, dead: readonly string[]) {
     trays: Object.fromEntries(TRAYS.map((t) => [t.id, { fuse: 0, reset: 0 }])),
     barricade: q.linen ? 0 : BREAKABLES.barricade.health,
   });
+  live.lesson = { t: -1, stood: 0, done: false };
+  live.lamps[LESSON.id] = { burn: 0, cool: 0 };
+  Object.assign(ear, { level: 0, left: 0, heard: 0 });
   stride = 0;
   airborne = false;
   lastSafe = null;
-  doors(q);
+  tried = null;
+  doors(q, true);
 }
 
 export function setTray(id: string): boolean {
@@ -236,15 +296,19 @@ export function stepWard(dt: number) {
     wardEvents.emit({ who: 'ward', what: 'door', x: 0, z: -26 });
   }
   doors(q);
+  tryDoors();
   if (!nav) return;
 
   // Who is on duty. The Matron walks the wards from the third chart until he is behind the scrub room's door.
-  for (const p of ORDERLIES) if (!live.fighting && wants(p.after, q) && !buried.has(p.id) && !live.orderlies.some((o) => o.id === p.id)) live.orderlies.push(newOrderly(p.id, p.route));
+  const spawn = () => { for (const p of ORDERLIES) if (!live.fighting && wants(p.after, q) && !buried.has(p.id) && !live.orderlies.some((o) => o.id === p.id)) live.orderlies.push(newOrderly(p.id, p.route)); };
   if (!live.matron && q.charts.length === 3 && !q.scrub) {
     live.matron = newMatron(MATRON_START.ward, MATRON_ROUTE, false);
     live.flicker = 1;
   }
   if (live.matron && !live.matron.boss && q.scrub) live.matron = null;
+  // The generator brings the others as well, but only once he has seen what the lamp does.
+  const taught = teach(q, dt);
+  if (!taught) spawn();
 
   // The figure at the end of the corridor, once, before anything there can hurt him.
   if (!live.glimpsed && q.keys && room === 'corridor' && body.z < 16) {
@@ -273,7 +337,7 @@ export function stepWard(dt: number) {
     s.reset = Math.max(0, s.reset - dt);
     if (s.fuse > 0 && (s.fuse -= dt) <= 0) {
       Object.assign(s, { fuse: 0, reset: TRAY.reset });
-      noise({ x: t.x, z: t.z, loud: TRAY.loud });
+      live.noises.push({ x: t.x, z: t.z, loud: TRAY.loud });
       wardEvents.emit({ who: 'ward', what: 'tray', x: t.x, z: t.z });
     }
   }
@@ -285,8 +349,13 @@ export function stepWard(dt: number) {
   let alarm: 'calm' | 'listening' | 'hunted' = 'calm';
 
   const ground = staffGround(nav.orderly);
+  const hears = (at: Vec2, deaf = false) => {
+    const n = heard(noises, at, walls);
+    if (n?.own && !deaf) ear.heard = EAR.heard;
+    return n;
+  };
   live.orderlies = live.orderlies.map((o) => {
-    const out = stepOrderly(o, { player: body, clear: !hidden && clear(o, body), torch: ward.torch, crouched: body.crouch > 0.5, noise: heard(noises, o, walls) }, dt, ground);
+    const out = stepOrderly(o, { player: body, clear: !hidden && clear(o, body), torch: ward.torch, crouched: body.crouch > 0.5, noise: taught ? null : hears(o, o.state === 'dead') }, dt, ground);
     told('orderly', out.events, o);
     if (out.blow) strike(out.blow);
     const { state } = out.orderly;
@@ -314,9 +383,12 @@ export function stepWard(dt: number) {
       told('matron', lit.events, l);
     }
   }
+  const lamp = live.lamps[LESSON.id];
+  lamp.burn = Math.max(0, lamp.burn - dt);
   if (live.matron) {
     const m = live.matron;
-    const out = stepMatron(m, { player: body, clear: !hidden && clear(m, body), noise: heard(noises, m, walls) }, dt, staffGround(nav.matron));
+    const deaf = taught || (m.boss && m.phase === 3) || m.state === 'flinch' || m.state === 'flee' || m.state === 'dead';
+    const out = stepMatron(m, { player: body, clear: !hidden && clear(m, body), noise: deaf ? null : hears(m) }, dt, staffGround(nav.matron));
     live.matron = out.matron;
     told('matron', out.events, m);
     if (out.events.includes('crash')) kick.landed('break');
@@ -333,5 +405,10 @@ export function stepWard(dt: number) {
   const shown = useWard.getState();
   if (shown.target !== target) useWard.setState({ target });
   if (shown.alarm !== alarm) useWard.setState({ alarm });
+  ear.left = Math.max(0, ear.left - dt);
+  ear.heard = Math.max(0, ear.heard - dt);
+  const loud = ear.left > 0 ? ear.level : 0;
+  const overheard = ear.heard > 0;
+  if (shown.loud !== loud || shown.overheard !== overheard) useWard.setState({ loud, overheard });
   if (boss?.health !== shown.boss?.health || boss?.phase !== shown.boss?.phase || boss?.open !== shown.boss?.open) useWard.setState({ boss });
 }

@@ -13,7 +13,7 @@ import { Forms } from './forms';
 import { WARD_LAMPS } from './lamps';
 import { live } from './live';
 import { useWard } from './store';
-import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, ROOMS, TRAY, TRAYS, WALLS, YARD, type Furniture } from './ward.config';
+import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, TRAY, TRAYS, WALLS, YARD, type Furniture } from './ward.config';
 
 const DADO = 1.35;
 const DOOR_TOP = 2.4;
@@ -162,8 +162,13 @@ function fixtures() {
     // A worn circle on the floor says where the light falls.
     f.place(l.x, 0.012, l.z).ring('#b9a05a', 0, 0, 0, LAMP.radius, 0.03, [Math.PI / 2, 0, 0]);
   }
+  // The plant room's own, of the same make, lower: its circle is the same circle.
+  f.place(LESSON.x, 0, LESSON.z).tube(ENAMEL, 0, 3.05, 0, 0.75, 0.3, undefined, 0.3, 24);
+  f.place(LESSON.x, 0.012, LESSON.z).ring('#b9a05a', 0, 0, 0, LAMP.radius, 0.03, [Math.PI / 2, 0, 0]);
   return f.build();
 }
+/** Every lamp of the kind she cannot bear: where its light hangs, and how tall its cone is. */
+const BRIGHT = [...LAMPS.map((l) => ({ id: l.id as string, x: l.x, z: l.z, y: 4.4, tall: 4.8, power: 62 })), { id: LESSON.id as string, x: LESSON.x, z: LESSON.z, y: 2.7, tall: 2.9, power: 40 }];
 
 function clockFace(minuteBefore: boolean) {
   const c = document.createElement('canvas');
@@ -401,13 +406,13 @@ export function Lights({ count }: { count: number }) {
       const b = bulbs.current[i];
       if (b) (b.material as MeshBasicMaterial).color.copy(l.warm ? warm : cold).multiplyScalar(!power && !l.emergency ? 0.04 : (l.shaky ? wave(l.name) : 1) * failing * 1.25);
     });
-    const lit = LAMPS.find((l) => live.lamps[l.id]?.burn > 0);
+    const lit = BRIGHT.find((l) => live.lamps[l.id]?.burn > 0);
     const s = surgical.current!;
     const dawn = useWard.getState().q.ended;
     if (dawn) { s.position.set(0, 6.4, -44); s.color.set('#ffcf98'); s.intensity += (120 - s.intensity) * Math.min(1, dt * 0.9); }
-    else if (lit) { s.position.set(lit.x, 4.4, lit.z); s.color.set('#f4fff8'); s.intensity = 62; }
+    else if (lit) { s.position.set(lit.x, lit.y, lit.z); s.color.set('#f4fff8'); s.intensity = lit.power; }
     else s.intensity *= Math.exp(-dt * 6);
-    LAMPS.forEach((l, i) => {
+    BRIGHT.forEach((l, i) => {
       const m = cones.current[i]?.material as MeshBasicMaterial | undefined;
       if (m) m.opacity += ((live.lamps[l.id]?.burn > 0 ? 0.1 : 0) - m.opacity) * Math.min(1, dt * 12);
     });
@@ -425,9 +430,9 @@ export function Lights({ count }: { count: number }) {
           <meshBasicMaterial />
         </mesh>
       ))}
-      {LAMPS.map((l, i) => (
-        <mesh key={l.id} ref={(m) => { cones.current[i] = m; }} position={[l.x, 2.4, l.z]}>
-          <cylinderGeometry args={[0.6, LAMP.radius, 4.8, 28, 1, true]} />
+      {BRIGHT.map((l, i) => (
+        <mesh key={l.id} ref={(m) => { cones.current[i] = m; }} position={[l.x, l.tall / 2, l.z]}>
+          <cylinderGeometry args={[0.6, LAMP.radius, l.tall, 28, 1, true]} />
           <meshBasicMaterial color="#e8fff4" transparent opacity={0} depthWrite={false} side={DoubleSide} />
         </mesh>
       ))}

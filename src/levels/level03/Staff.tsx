@@ -299,7 +299,7 @@ export function Staff() {
       lit(b);
       const dead = m.state === 'dead' ? smooth(clamp(m.t / 1.6)) : 0;
       if (m.state === 'dead' && dt && m.t < 3) live.matron = { ...m, t: m.t + dt };
-      const down = m.state === 'open' ? smooth(clamp(m.t / 0.4)) * (1 - smooth(clamp((m.t - m.openFor + 0.5) / 0.5))) : 0;
+      const down = m.state === 'open' || m.state === 'flinch' ? smooth(clamp(m.t / 0.4)) * (1 - smooth(clamp((m.t - m.openFor + 0.5) / 0.5))) : 0;
       const raise = m.state === 'windup' ? smooth(clamp(m.t / MATRON.windup)) : m.state === 'strike' ? 1 - 1.4 * clamp(m.t / MATRON.strike) : 0;
       const cry = m.state === 'scream' ? smooth(clamp(m.t / MATRON.scream.windup)) : m.state === 'break' ? 0.7 : 0;
       const set = m.state === 'aim' ? smooth(clamp(m.t / MATRON.charge.aim)) : m.state === 'charge' ? 1 : 0;
@@ -309,7 +309,7 @@ export function Staff() {
       b.torso.rotation.z = Math.sin(b.gait) * 0.05 * pace + (set && m.state === 'aim' ? Math.sin(t * 40) * 0.015 : 0);
       for (const i of [0, 1] as const) {
         const s = i ? 1 : -1;
-        b.arms[i].rotation.x = toward(b.arms[i].rotation.x, raise * 2.6 + down * 1.9 + set * 1.4 + (m.state === 'hunt' ? 0.9 : 0.15) + Math.sin(b.gait + i * Math.PI) * 0.15 * pace, dt, raise ? 26 : 9);
+        b.arms[i].rotation.x = toward(b.arms[i].rotation.x, raise * 2.6 + down * 1.9 + set * 1.4 + (m.state === 'hunt' || m.state === 'flee' ? 0.9 : 0.15) + Math.sin(b.gait + i * Math.PI) * 0.15 * pace, dt, raise ? 26 : 9);
         b.arms[i].rotation.z = toward(b.arms[i].rotation.z, s * (0.12 + cry * 1.2 + down * 0.3), dt);
         b.fore[i].rotation.x = toward(b.fore[i].rotation.x, 0.35 + down * 0.9, dt);
       }

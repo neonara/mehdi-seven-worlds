@@ -116,7 +116,8 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
     // Only what the lantern itself holds wears it down: not the beacon's, not the harmless one on the beach, not on the narrow stair.
     const strained = s.lantern && choir.members.some((m) => m.group !== 'stair' && m.state === 'here' && m.awake && m.lit && isLit(m, { ...s, beacon: null }, harbourWalls));
     liveChoir.flame = stepFlame(liveChoir.flame, strained, dt);
-    if (told < TOLD && choir.members.some((m) => m.group === 'quay' && m.awake)) told += dt;
+    // Begun when they first come, it runs out by itself, wherever the player goes.
+    if (told > 0 || choir.members.some((m) => m.group === 'quay' && m.awake)) told += dt;
   }
   if (reached) {
     const blow = useVitals.getState().strike(CHOIR.embrace.damage);
@@ -144,7 +145,7 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
   }
   settle();
   const now = useChoir.getState();
-  const next = { under: liveChoir.under > 0, above: oneAbove(liveChoir.c, s), told: told > 0 && told < TOLD, dark: liveChoir.flame.out > 0, ...marks(liveChoir.c, s) };
+  const next = { under: liveChoir.under > 0, above: oneAbove(liveChoir.c, s), told: s.active.quay && told > 0 && told < TOLD, dark: liveChoir.flame.out > 0, ...marks(liveChoir.c, s) };
   if ((Object.keys(next) as (keyof ChoirView)[]).some((k) => next[k] !== now[k])) useChoir.setState(next);
   return liveChoir.under > 0;
 }

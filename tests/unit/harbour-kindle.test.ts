@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { moveWithCollision } from '../../src/core/collision';
 import { useApp } from '../../src/core/appStore';
 import { input } from '../../src/core/input';
-import { CHOIR, DRIVEN, FLAME, KINDLE } from '../../src/levels/level02/choir/choir.config';
+import { CHOIR, DRIVEN, FLAME, KINDLE, TOLD } from '../../src/levels/level02/choir/choir.config';
 import { burning, newFlame, snuffed, stepFlame } from '../../src/levels/level02/choir/flame';
-import { liveChoir, resetChoir, senseNow, tickChoir } from '../../src/levels/level02/choir/live';
+import { liveChoir, resetChoir, senseNow, tickChoir, useChoir } from '../../src/levels/level02/choir/live';
 import { BEACON, BOUNDS, COLLIDERS } from '../../src/levels/level02/harbour.config';
 import { newQuest, type Quest } from '../../src/levels/level02/quest/quest';
 import { useQuest } from '../../src/levels/level02/quest/store';
@@ -68,6 +68,31 @@ describe('the flame', () => {
     expect(senseNow().lantern).toBe(true);
     liveChoir.flame = snuffed();
     expect(senseNow().lantern).toBe(false);
+  });
+});
+
+describe('the line that says what they are', () => {
+  it('comes when they first do, and goes by itself though the player has left the quay', () => {
+    begin({}, 6, 4);
+    expect(useChoir.getState().told).toBe(false);
+    Object.assign(body, { x: 6, z: -14 });
+    for (let i = 0; i < 10; i++) frame();
+    expect(useChoir.getState().told).toBe(true);
+    Object.assign(body, { x: 6, z: 4 });
+    for (let t = 0; t < TOLD; t += DT) frame();
+    expect(useChoir.getState().told).toBe(false);
+    // Once only.
+    Object.assign(body, { x: 6, z: -14 });
+    for (let i = 0; i < 10; i++) frame();
+    expect(useChoir.getState().told).toBe(false);
+  });
+  it('is gone as soon as the beacon burns', () => {
+    begin({}, 6, -14);
+    for (let i = 0; i < 10; i++) frame();
+    expect(useChoir.getState().told).toBe(true);
+    useQuest.setState((s) => ({ q: { ...s.q, beacon: true } }));
+    frame();
+    expect(useChoir.getState().told).toBe(false);
   });
 });
 

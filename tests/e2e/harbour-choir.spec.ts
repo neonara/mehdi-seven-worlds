@@ -58,8 +58,8 @@ test.describe('the Drowned Choir, desktop', () => {
     expect(at.x).toBeGreaterThan(4);
     expect(at.x).toBeLessThan(8);
     expect(held.z).toBeCloseTo(-24.5, 1);
-    // Eight seconds of calm: the other comes near and waits.
-    await page.waitForTimeout(3000);
+    // Four seconds of calm from the embrace, here on the quay: the other comes near and waits.
+    await page.waitForTimeout(1200);
     expect(await health(page)).toBe(80);
     expect(problems).toEqual([]);
   });

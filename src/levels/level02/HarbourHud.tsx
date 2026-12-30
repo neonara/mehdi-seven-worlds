@@ -18,7 +18,7 @@ import { skipClosing } from './undertow/live';
 import { useUndertow } from './undertow/state';
 import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
-import { cardOf, CHOIR_HINT, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT } from './quest/text';
+import { cardOf, CHOIR_HINT, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT, WHEEL_HINTS } from './quest/text';
 import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
@@ -204,6 +204,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const hint = useUndertow((s) => s.hint);
   const above = useChoir((s) => s.above);
   const told = useChoir((s) => s.told);
+  const wheel = useQuest((s) => s.wheel);
   const scene = useUndertow((s) => s.scene);
   const skips = useUndertow((s) => s.skips);
   if (!playing) return null;
@@ -234,7 +235,8 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
       </div>
       <TideDial />
       <div className="crosshair" />
-      {notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : told ? <p className="notice help">{CHOIR_HINT}</p> : null}
+      {/* Nothing is written over the map. */}
+      {mapOpen ? null : notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : told ? <p className="notice help">{CHOIR_HINT}</p> : wheel ? <p className="notice help">{WHEEL_HINTS[wheel]}</p> : null}
       {flare && <div className="lamp-flare" aria-hidden="true" />}
       <ChoirSigns />
       <UsePrompt isTouch={isTouch} />

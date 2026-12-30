@@ -6,6 +6,7 @@
  * new needs the user's approval first.
  */
 import type { Hint } from '../undertow/brain';
+import type { WheelHint } from '../pool';
 import { COMBAT } from '../../../core/combat/config';
 
 /** The nine objectives. */
@@ -75,7 +76,8 @@ Please don't stop looking.
 export const LINES = {
   /** Log 1 in the office (blueprint P1): the clue to the sluice. */
   sluiceClue: 'Shut the sluice when the green buoy shows its chain, or you are only shutting the sea in.',
-  towerDoor: 'The lamp is dry. No point climbing without fuel.',
+  /** The user's approval, 30 December 2026: it was "No point climbing without fuel". */
+  towerDoor: 'The lamp is dry. The paraffin is in the cannery, back at the harbour.',
   sluiceTrapped: "The sea's inside now.",
   /** The user's approval, 29 December 2026: it was "Get to higher ground". */
   deepWater: "Mehdi can't swim. Let the current carry you.",
@@ -131,6 +133,15 @@ export const CHOIR_HINT = 'Keep the lantern on them. Up close, the light drives 
 
 /** On the lighthouse stair, while one of the Choir stands above. */
 export const STAIR_HINT = 'Light holds them still. Keep the lantern on the one above as you climb past.';
+
+/** At the sluice wheel, until the paraffin has been taken (approved 30 December 2026). */
+export const WHEEL_HINTS: Record<WheelHint, string> = {
+  wait: 'Wait for low tide. Then close the sluice to drain the cannery.',
+  now: 'Low tide. Close the sluice now to drain the cannery.',
+  trapped: 'The sea is shut inside. Open the sluice, then close it again at low tide.',
+  draining: 'The cannery is draining. Go in from the street side.',
+  dry: 'The cannery is dry. Leave the wheel, and go in from the street side.',
+};
 
 /** Names on the map, for what the player has found or can find. */
 export const PINS = { bottle: 'Message in a bottle', lantern: 'Storm lantern', wheel: 'Sluice wheel', paraffin: 'Paraffin', lamp: 'Lamp', fragment: 'Key fragment' };

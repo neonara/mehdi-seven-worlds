@@ -4,7 +4,7 @@
  */
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Color, Group, Mesh, MeshStandardMaterial, type Material } from 'three';
+import { Color, Group, Mesh, MeshStandardMaterial, Vector3, type Material } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useApp } from '../../core/appStore';
@@ -25,6 +25,7 @@ import { BOUNDS } from './level01.config';
 import { COLLIDER_OF } from './props';
 import { useScore } from './score';
 import { register } from './targets';
+import { powerOwned } from './freeze';
 import { inIntro, useGame } from './story/store';
 import { watcherBody } from './watcher/encounter';
 
@@ -97,7 +98,11 @@ export default function BugsView() {
     const announce = (l: Live, events: BugEvent[]) => {
       for (const what of events) {
         combatEvents.emit({ kind: 'bug', bug: l.bug.kind, what, x: l.bug.x, z: l.bug.z });
-        if (what === 'died') useScore.getState().add(l.bug.kind, l.bug.id);
+        if (what !== 'died') continue;
+        useScore.getState().add(l.bug.kind, l.bug.id);
+        if (powerOwned()) useGame.getState().tell('You can now freeze the Watcher');
+        // The kill is what the power rests on: keep it even if the page is closed now.
+        useGame.getState().checkpoint();
       }
     };
     const off = items.map((l) =>
@@ -147,7 +152,8 @@ export default function BugsView() {
     };
   }, [made, run]);
 
-  useFrame(({ clock }, delta) => {
+  useFrame(({ clock, camera }, delta) => {
+    camera.getWorldDirection(ahead);
     const { phase } = useApp.getState();
     const { story, dialogue } = useGame.getState();
     const playing = phase === 'playing' && !inIntro(dialogue) && !story.complete;
@@ -186,6 +192,8 @@ export default function BugsView() {
       }
       l.group.position.set(l.bug.x, 0, l.bug.z);
       l.group.rotation.y = l.bug.yaw;
+      // Each is some twenty draws: one wholly behind the camera is not drawn.
+      l.group.visible = (l.bug.x - camera.position.x) * ahead.x + (l.bug.z - camera.position.z) * ahead.z > -BEHIND;
       pose(l.rig, l.bug, l.speed, clock.elapsedTime, dt, still.matches);
       // A hit shows as a flash of warm light on the shell, gone in a fraction of a second.
       l.flash = Math.max(0, l.flash - dt);
@@ -204,3 +212,6 @@ export default function BugsView() {
 }
 
 const WARM = new Color('#ffb070');
+const ahead = new Vector3();
+/** Metres behind the camera at which a bug is no longer drawn: more than the largest one reaches. */
+const BEHIND = 3;

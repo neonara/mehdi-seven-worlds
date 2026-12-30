@@ -43,5 +43,5 @@ export const useArsenal = create<Store>((set, get) => ({
   setEquipped(id) {
     if (get().a.equipped !== id) set((s) => ({ a: { ...s.a, equipped: id } }));
   },
-  load: (a) => set({ a: a ? { ...a, taken: a.taken ?? [] } : newArsenal() }),
+  load: (a) => set({ a: a ? { ...newArsenal(), ...a, taken: a.taken ?? [] } : newArsenal() }),
 }));

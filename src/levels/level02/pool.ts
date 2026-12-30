@@ -6,7 +6,7 @@
  * water stays where it was until the sluice is opened and shut again at the right moment. It never costs more than time.
  */
 import type { TidePhase } from '../../core/tide';
-import { LEVEL, POOL } from './harbour.config';
+import { LEVEL, POOL, RUSH } from './harbour.config';
 
 export interface Pool {
   shut: boolean;
@@ -14,6 +14,8 @@ export interface Pool {
   level: number;
   /** Metres a second the level falls while the sluice is shut and draining; 0 when it is not. */
   drain: number;
+  /** The sluice has given way: the sea is coming back in. */
+  rush?: true;
 }
 
 export const newPool = (sea: number): Pool => ({ shut: false, level: sea, drain: 0 });
@@ -26,7 +28,15 @@ export function turnSluice(p: Pool, shut: boolean, phase: TidePhase, sea: number
   return { shut: true, level: p.level, drain: drains ? Math.max(0, p.level - LEVEL.pool) / POOL.drainSeconds : 0 };
 }
 
+/** The sluice gives way: the sea comes back in, by itself, from wherever the water stands. */
+export const breach = (p: Pool): Pool => ({ shut: false, level: p.level, drain: 0, rush: true });
+
 export function stepPool(p: Pool, sea: number, dt: number): Pool {
+  if (p.rush) {
+    const { rate } = RUSH.find((r) => poolDepth(p) < r.depth)!;
+    const level = p.level + rate * dt;
+    return level >= sea ? { shut: false, level: sea, drain: 0 } : { ...p, level };
+  }
   if (!p.shut) return p.level === sea ? p : { ...p, level: sea };
   if (p.drain <= 0 || p.level <= LEVEL.pool) return p;
   return { ...p, level: Math.max(LEVEL.pool, p.level - p.drain * dt) };
@@ -34,6 +44,15 @@ export function stepPool(p: Pool, sea: number, dt: number): Pool {
 
 /** Whether the shut sluice has trapped the sea in: shut, but not draining, and still wet. */
 export const trapped = (p: Pool) => p.shut && p.drain <= 0 && p.level > LEVEL.pool + 0.05;
+
+export type WheelHint = 'wait' | 'now' | 'trapped' | 'draining' | 'dry';
+
+/** What someone at the wheel needs to be told, while there is still something to fetch from the cannery's floor. */
+export function wheelHint(p: Pool, phase: TidePhase): WheelHint {
+  if (!p.shut) return phase === 'low' ? 'now' : 'wait';
+  if (trapped(p)) return 'trapped';
+  return poolDepth(p) > 0.05 ? 'draining' : 'dry';
+}
 
 /** How deep the water stands over the floor. */
 export const poolDepth = (p: Pool) => Math.max(0, p.level - LEVEL.pool);

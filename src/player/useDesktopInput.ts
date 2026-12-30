@@ -4,6 +4,7 @@ import { activeWorld, hasCombat } from '../core/activeWorld';
 import { worldActions } from '../core/worldActions';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
+import { buyBazooka } from '../levels/level01/shop';
 import { takeFind } from '../levels/level01/finds';
 import { takePipe } from '../levels/level01/melee';
 import { inIntro, useGame } from '../levels/level01/story/store';
@@ -83,11 +84,14 @@ export function useDesktopInput() {
         if (e.code === 'KeyE') return void (takePipe() || takeFind() || game.act());
         if (e.code === 'KeyF') return game.torch();
         if (e.code === 'KeyH') return game.heal();
+        if (e.code === 'KeyG') return void (input.freeze = true);
         if (e.code === 'KeyV') return void (input.dodge = true);
         if (SLOTS_ENABLED && e.code === 'KeyR') return void (input.reload = true);
         if (SLOTS_ENABLED && (e.code === 'Digit1' || e.code === 'Numpad1')) return useLoadout.getState().choose(0);
         if (SLOTS_ENABLED && (e.code === 'Digit2' || e.code === 'Numpad2')) return useLoadout.getState().choose(1);
         if (SLOTS_ENABLED && (e.code === 'Digit3' || e.code === 'Numpad3')) return useLoadout.getState().choose(2);
+        if (SLOTS_ENABLED && (e.code === 'Digit4' || e.code === 'Numpad4')) return useLoadout.getState().choose(3);
+        if (SLOTS_ENABLED && e.code === 'KeyB') return void buyBazooka();
         if (isMapKey(e)) return useMap.getState().toggle();
         if (e.code === 'KeyJ') return openJournal();
         // During the opening, Space and Enter skip it. Afterwards Space jumps.

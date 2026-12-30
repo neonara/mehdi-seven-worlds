@@ -57,6 +57,9 @@ export const DROWN = { after: 6, perSecond: 6 } as const;
  */
 export const POOL = { x0: -22, x1: -10, z0: -12, z1: 0, drainSeconds: 20 } as const;
 
+/** Metres a second the sea comes back at once the sluice has given way: up to the first depth over the floor, then the next, then to its own level. */
+export const RUSH = [{ depth: 0.36, rate: 0.5 }, { depth: 0.76, rate: 0.04 }, { depth: Infinity, rate: 0.12 }] as const;
+
 /**
  * The tide clock starts when the player first walks down into the harbour (this far along the road, past the gate wall),
  * not at the gate, so the first low tide is not spent on the cliff road. The numbers of the cycle are the approved ones.
@@ -382,6 +385,10 @@ export const COLLIDERS: readonly Banded[] = [
   { kind: 'box', ...OFFICE_DESK, rotation: 0 },
   { kind: 'box', ...PARAFFIN_DRUM, rotation: 0 },
   ...CARGO.filter((c) => !c.on).map((c): Banded => (c.kind === 'crate' ? { kind: 'box', x: c.x, z: c.z, width: c.w, depth: c.w, rotation: c.yaw } : { kind: 'circle', x: c.x, z: c.z, radius: c.w / 2 })),
+  // The sides of the cannery's lower floor: solid to anyone standing below the yard, the steps the only way up.
+  ...([[-24, POOL.x0, -14, POOL.z1], [POOL.x1, -8, -14, POOL.z1], [POOL.x0, POOL.x1, -14, POOL.z0]] as const).map(
+    ([x0, x1, z0, z1]): Banded => ({ kind: 'box', x: (x0 + x1) / 2, z: (z0 + z1) / 2, width: x1 - x0, depth: z1 - z0, rotation: 0, band: { min: -Infinity, max: LEVEL.harbour - 0.4 } }),
+  ),
   // The tower: the door is open only at the foot of the stair; above it the wall is whole.
   ...ringWall(TOWER.x, TOWER.z, TOWER.radius, TOWER.wall, 28, [
     { angle: 0, width: TOWER.door, band: { min: LEVEL.island + 2, max: Infinity } },

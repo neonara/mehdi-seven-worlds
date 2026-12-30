@@ -200,7 +200,18 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
       case 'driven':
         engine.play('watcher.retreat', { position: watcherAt() });
         break;
+      // The bazooka has no recordings of its own yet: the approved gun and breaking sounds, slowed down.
+      case 'blast': {
+        const position = { x: event.x, y: event.y, z: event.z };
+        engine.play('gun.handgun.shot', { position, rate: 0.4 });
+        engine.play('prop.crate.break', { position, rate: 0.6 });
+        break;
+      }
       case 'shot':
+        if (event.gun === 'bazooka') {
+          engine.play('gun.handgun.shot', { rate: 0.6 });
+          break;
+        }
         engine.play(event.gun === 'handgun' ? 'gun.handgun.shot' : 'gun.rifle.shot');
         break;
       case 'dry':

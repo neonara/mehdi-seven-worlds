@@ -32,7 +32,7 @@ import { useVitals } from '../../player/vitals';
 import { createGait } from '../../player/gait';
 import { createSway } from '../../player/arms/sway';
 import { villageHost, type ArmsHost } from './armsHost';
-import { WEAPON_ORDER } from '../../core/combat/arsenal';
+import { WEAPON_ORDER, type Firearm } from '../../core/combat/arsenal';
 import { holstered } from '../../core/combat/loadout';
 import { useArsenal } from './arsenal';
 import { combatEvents } from './combatEvents';
@@ -205,7 +205,7 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     () =>
       useLoadout.subscribe(({ drew, l }, before) => {
         // The same raise for the pipe and for a gun; a gun whose model has not loaded yet shows empty hands.
-        if (drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as 'handgun' | 'rifle'))) animator.play('pipe-pickup');
+        if (drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as Firearm))) animator.play('pipe-pickup');
       }),
     [animator, guns],
   );

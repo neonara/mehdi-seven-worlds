@@ -19,6 +19,11 @@ import { PLAYER } from '../player/player.config';
 import { openJournal, pause } from '../player/session';
 import { useVitals } from '../player/vitals';
 import { useMap } from './mapStore';
+import { WEAPON_ORDER } from '../core/combat/arsenal';
+import { buyBazooka, canBuy } from '../levels/level01/shop';
+import { useFreeze } from '../levels/level01/freeze';
+import { hasPower, WATCHER_FOE } from '../levels/level01/watcher/power';
+import { useScore } from '../levels/level01/score';
 import { useMediaQuery } from './useMediaQuery';
 
 export function TouchControls() {
@@ -46,7 +51,15 @@ export function TouchControls() {
   const pipeInHand = useLoadout((s) => (s.l.to ?? s.l.active) === 0);
   const canSwitch = useCanSwitch();
   // A firearm is in the hand (or being drawn): the pipe's buttons give way to Fire and Reload.
-  const gunInHand = useLoadout((s) => (s.l.to ?? s.l.active) > 0 && useArsenal.getState().a[(s.l.to ?? s.l.active) === 1 ? 'handgun' : 'rifle'].owned);
+  const gunInHand = useLoadout((s) => {
+    const id = WEAPON_ORDER[s.l.to ?? s.l.active];
+    return id !== 'pipe' && useArsenal.getState().a[id].owned;
+  });
+  const forSale = useScore((s) => s.score.total);
+  const hasBazooka = useArsenal((s) => s.a.bazooka.owned);
+  const canFreeze = useScore((s) => hasPower(s.score.given));
+  const watcherDead = useGame((s) => s.story.foesDown.includes(WATCHER_FOE));
+  const freezeWait = useFreeze((s) => s.wait);
   const mapOpen = useMap((s) => s.open);
   const hurt = useVitals((s) => s.v.health < COMBAT.maxHealth);
   const move = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -166,6 +179,16 @@ export function TouchControls() {
       {(ward || !basic) && SLOTS_ENABLED && canSwitch && (
         <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
           Switch
+        </button>
+      )}
+      {!basic && SLOTS_ENABLED && canBuy(forSale, hasBazooka) && (
+        <button className="touch-button buy" onPointerDown={buyBazooka}>
+          Buy
+        </button>
+      )}
+      {!basic && canFreeze && !watcherDead && (
+        <button className="touch-button freeze" disabled={freezeWait > 0} onPointerDown={() => (input.freeze = true)}>
+          {freezeWait > 0 ? `${freezeWait}s` : 'Freeze'}
         </button>
       )}
       {!basic && kits > 0 && hurt && (

@@ -7,6 +7,7 @@
  * - it acts on what `senses.ts` reports and on nothing else.
  */
 import { MAX_FRAME } from '../../../core/clock';
+import { BAZOOKA } from '../../../core/combat/config';
 import { moveWithCollision, type Bounds, type Collider, type Vec2 } from '../../../core/collision';
 import type { Navigator } from '../../../core/navigator';
 import type { WatcherStage } from '../story/story';
@@ -45,6 +46,10 @@ export type WatcherState =
 /** Things the player does to it. Range is checked here, not by the caller. */
 export type Stimulus =
   | { kind: 'push' }
+  /** The player's power: holds it still. */
+  | { kind: 'freeze' }
+  /** A rocket went off beside it. The caller has checked the distance. */
+  | { kind: 'blast' }
   | { kind: 'melee'; heavy?: boolean }
   | { kind: 'thrown'; from: Vec2 }
   /** A bullet reached it. It only shows: the flinch, and nothing else (no Resolve, stagger, interruption or drive-off). */
@@ -64,6 +69,10 @@ export type WatcherEvent =
   | 'staggered'
   /** Its Resolve ran out: it is driven off. */
   | 'driven'
+  /** Held still by the player's power. */
+  | 'frozen'
+  /** Its Resolve ran out and it can be killed: it does not come back. */
+  | 'killed'
   | 'check-hiding'
   | 'found-hiding'
   | 'retreating'
@@ -104,6 +113,8 @@ export interface WatcherInput {
   stage: WatcherStage;
   /** Sounds made since the last update. One per footfall, not one per frame. */
   noises?: readonly Noise[];
+  /** Every bug is dead: running out of Resolve kills it instead of driving it off. */
+  mortal?: boolean;
   stimuli?: readonly Stimulus[];
 }
 
@@ -139,8 +150,13 @@ export interface Watcher {
   stunFor: number;
   /** The stun under way is only a stagger, after which it carries on. */
   staggered: boolean;
-  /** Its health. It is never killed in World 1: at 0 it is driven off, and it comes back at `resolve.returnTo`. */
+  /** Its health. At 0 it is driven off and comes back at `resolve.returnTo`, or is killed if it is mortal. */
   resolve: number;
+  /** Seconds left held still by the player's power. */
+  frozen: number;
+  /** Seconds left of dying; then it is `dead`, and gone for good. */
+  dying: number;
+  dead: boolean;
   /** Seconds left in which it is open to a counter: its last strike missed you. */
   open: number;
   /** Seconds in which a light blow only flinches it, so that mashing cannot hold it reeling. */
@@ -197,6 +213,9 @@ export const createWatcher = (seed = 1): Watcher => ({
   stunFor: 0,
   staggered: false,
   resolve: WATCHER.resolve.max,
+  frozen: 0,
+  dying: 0,
+  dead: false,
   open: 0,
   staggerLock: 0,
   hard: false,
@@ -311,6 +330,7 @@ function appear(w: Watcher, player: PlayerSense, lines: Sightlines) {
 function changeStage(w: Watcher, stage: WatcherStage, player: PlayerSense, events: WatcherEvent[]) {
   const before = w.stage;
   w.stage = stage;
+  w.frozen = 0;
   w.awareness = 0;
   w.lastKnown = null;
   w.sawEntry = null;
@@ -347,6 +367,16 @@ function tick(
   events: WatcherEvent[],
 ) {
   const { player } = input;
+  if (w.dead) return;
+  if (w.dying > 0) {
+    knockBack(w, world, dt);
+    w.dying -= dt;
+    if (w.dying <= 0) {
+      w.dead = true;
+      leave(w);
+    }
+    return;
+  }
   if (input.stage !== w.stage) changeStage(w, input.stage, player, events);
 
   w.time += dt;
@@ -368,10 +398,20 @@ function tick(
   }
   if (w.stage !== 'hunting') return;
 
-  for (const s of stimuli) react(w, s, player, events);
+  for (const s of stimuli) {
+    if (s.kind === 'freeze') hold(w, player, world.lines, events);
+    else react(w, s, player, events, !!input.mortal);
+    if (w.dying > 0) return;
+  }
   chargeFlare(w, player, world.lines, dt, events);
   knockBack(w, world, dt);
 
+  if (w.frozen > 0) {
+    w.frozen = Math.max(0, w.frozen - dt);
+    // It comes straight back at you.
+    if (w.frozen === 0) enter(w, 'chase');
+    return;
+  }
   if (w.state === 'stunned') {
     w.stunFor -= dt;
     if (w.stunFor > 0) return;
@@ -467,7 +507,21 @@ function sightRate(w: Watcher, player: PlayerSense) {
   return rate;
 }
 
-function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: WatcherEvent[]) {
+/** The player's power: whatever it was doing, it stops where it stands. */
+function hold(w: Watcher, player: PlayerSense, lines: Sightlines, events: WatcherEvent[]) {
+  if (w.state === 'withdraw' || w.resolve <= 0 || w.frozen > 0) return;
+  if (distance(w, player) > WATCHER.freeze.range || blocked(w, player, lines.walls)) return;
+  enter(w, 'stunned');
+  w.staggered = true;
+  w.stunFor = 0;
+  w.knock.left = 0;
+  w.flareCharge = 0;
+  w.frozen = WATCHER.freeze.seconds;
+  w.lastKnown = { x: player.x, z: player.z };
+  events.push('frozen');
+}
+
+function react(w: Watcher, stimulus: Exclude<Stimulus, { kind: 'freeze' }>, player: PlayerSense, events: WatcherEvent[], mortal: boolean) {
   const d = distance(w, player);
   // Pulling back, it cannot be chased down and stunned again for points.
   if (w.state === 'withdraw') return;
@@ -480,13 +534,17 @@ function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: Watc
     events.push('blow');
     return;
   }
+  if (stimulus.kind === 'blast') {
+    if (feelsBlow(w)) strike(w, true, player, events, mortal, true);
+    return;
+  }
   if (stimulus.kind === 'push') {
     if (d > WATCHER.push.range || w.pushReady > 0 || w.immune > 0 || w.state === 'stunned') return;
     w.pushReady = WATCHER.push.cooldown;
     stun(w, WATCHER.push.stun, player, events);
   } else if (stimulus.kind === 'melee') {
     if (d > WATCHER.melee.range || !feelsBlow(w)) return;
-    strike(w, !!stimulus.heavy, player, events);
+    strike(w, !!stimulus.heavy, player, events, mortal);
   } else if (w.immune === 0 && w.state !== 'stunned') {
     stun(w, WATCHER.flinch, stimulus.from, events);
   }
@@ -498,7 +556,7 @@ function react(w: Watcher, stimulus: Stimulus, player: PlayerSense, events: Watc
  * HUD says why. The pipe asks this too, so a blow that does nothing does not feel solid.
  */
 export function feelsBlow(w: Watcher, _heavy = false): boolean {
-  return w.present && w.stage === 'hunting' && w.state !== 'withdraw';
+  return w.present && w.stage === 'hunting' && w.state !== 'withdraw' && w.dying <= 0;
 }
 
 const segmentOf = (resolve: number) => Math.ceil(resolve / WATCHER.resolve.segment - 1e-9);
@@ -510,18 +568,19 @@ const segmentOf = (resolve: number) => Math.ceil(resolve / WATCHER.resolve.segme
  *   Resolve of a segment: the segment is broken by a clean blow, not by one it was guarded against;
  * - a heavy blow on raised claws stops the strike;
  * - otherwise a light blow staggers it (but not again for `staggerLock`), a heavy one for longer;
- * - taking the Resolve past a segment line breaks it for a while; taking the last drives it off.
+ * - taking the Resolve past a segment line breaks it for a while; taking the last drives it off, or kills it if `mortal`;
+ * - frozen, it takes every blow in full and stays where it is until the last.
  */
-function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[]) {
+function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[], mortal: boolean, blast = false) {
   const { resolve, blow, melee } = WATCHER;
   const winding = w.state === 'attack' && !w.struck;
   // A heavy blow stops a strike once; its next one is braced against it, and only a light blow's worth gets through.
-  const stops = winding && heavy && w.brace === 0;
-  const hardStun = w.state === 'stunned' && w.hard;
-  const counter = w.open > 0 && !winding;
+  const stops = winding && heavy && (blast || w.brace === 0);
+  const hardStun = !blast && w.state === 'stunned' && w.hard;
+  const counter = !blast && w.open > 0 && !winding;
   // A blow that shakes it is worth all of its damage; one it shrugs off (it was braced, held, or in a lock) glances.
-  const glancing = !counter && (hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0)));
-  const damage = (heavy ? blow.heavy : blow.light) * (counter ? blow.counter : glancing ? blow.glancing : 1);
+  const glancing = !counter && w.frozen <= 0 && (hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0)));
+  const damage = blast ? BAZOOKA.blast.resolve : (heavy ? blow.heavy : blow.light) * (counter ? blow.counter : glancing ? blow.glancing : 1);
   const before = w.resolve;
   let after = Math.max(0, before - damage);
   if (((winding && !stops) || hardStun) && after < before) {
@@ -535,6 +594,7 @@ function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[]) 
   if (before <= 0) kind = 'flinch';
   else if (after <= 0) kind = 'finish';
   else if (segmentOf(after) < segmentOf(before)) kind = 'break';
+  else if (w.frozen > 0) kind = 'stagger';
   else if (glancing || hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0))) kind = 'flinch';
   else kind = 'stagger';
 
@@ -545,6 +605,12 @@ function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[]) 
   events.push('blow');
   if (kind === 'flinch') return;
 
+  if (w.frozen > 0 && kind !== 'finish') {
+    // Held: it neither reels nor slides, and a break still counts.
+    if (kind === 'break') events.push('stunned');
+    return;
+  }
+  w.frozen = 0;
   if (stops) w.brace = melee.brace;
   const push = kind === 'finish' ? melee.knock.finish : kind === 'break' ? melee.knock.break : heavy ? melee.knock.heavy : melee.knock.light;
   enter(w, 'stunned');
@@ -555,7 +621,8 @@ function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[]) 
   w.knock = { x: w.blow.dx * (push / KNOCK_TIME), z: w.blow.dz * (push / KNOCK_TIME), left: KNOCK_TIME };
   w.lastKnown = { x: from.x, z: from.z };
   w.flareCharge = 0;
-  events.push(kind === 'finish' ? 'driven' : kind === 'break' ? 'stunned' : 'staggered');
+  if (kind === 'finish' && mortal) w.dying = WATCHER.death.reel + WATCHER.death.sink;
+  events.push(kind === 'finish' ? (mortal ? 'killed' : 'driven') : kind === 'break' ? 'stunned' : 'staggered');
 }
 
 /** Seconds a blow takes to push it back. */

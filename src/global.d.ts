@@ -58,6 +58,9 @@ interface Window {
       open: number;
       returning: boolean;
       /** The last blow that reached it: how many, and what the last did. */
+      frozen: number;
+      dying: number;
+      dead: boolean;
       blow: import('./levels/level01/watcher/brain').BlowRecord;
       /** How it is shown reacting: bend in radians, flash 0 to 1, seconds of hit-stop left, and how fast it is drawn (1, or less in a slow beat). */
       react: { lean: number; flash: number; freeze: number; scale: number };

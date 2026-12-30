@@ -28,6 +28,8 @@ export type CombatEvent =
   | { kind: 'dry'; gun: Firearm }
   /** A reload began, finished, or was dropped (the weapon was changed). */
   | { kind: 'reload'; gun: Firearm; phase: 'start' | 'end' | 'cancel' }
+  /** A rocket went off. */
+  | { kind: 'blast'; x: number; y: number; z: number }
   /** A bullet landed: on the Watcher, on a wall or the ground, on a bug, on something breakable. */
   | { kind: 'bullet'; gun: Firearm; on: 'watcher' | 'wall' | 'ground' | 'bug' | 'prop'; x: number; y: number; z: number };
 

@@ -3,7 +3,8 @@
  * React, three or stores; walls, ground and movement are handed in. Numbers are in choir.config.ts.
  */
 import { HELIX } from '../harbour.config';
-import { BEACH_KEEPS, BEACH_ZONE, CHOIR, DRIVEN, GROUND, PIER, POSTS, REACH_UP, STAIR, type Group, type Outfit, type Post } from './choir.config';
+import { inPool } from '../pool';
+import { BEACH_KEEPS, BEACH_ZONE, CHOIR, DRIVEN, ESCAPE, GROUND, PIER, POSTS, REACH_UP, STAIR, type Group, type Outfit, type Post } from './choir.config';
 
 export interface At {
   x: number;
@@ -31,6 +32,8 @@ export interface Member extends At {
   awake: boolean;
   /** Seconds the lantern has been on it, close by. */
   held: number;
+  /** Seconds until it has come all the way up out of the water. */
+  rising: number;
 }
 
 export interface Choir {
@@ -56,6 +59,8 @@ export interface Sense extends At {
   busy: boolean;
   /** Under a roof. */
   roof: boolean;
+  /** Seconds since the cannery's sluice gave way, or null. */
+  escape: number | null;
 }
 
 export interface Walls {
@@ -93,6 +98,7 @@ const stand = (p: Post, ground: Walls['ground']): Member => ({
   lit: false,
   awake: false,
   held: 0,
+  rising: 0,
 });
 export const newChoir = (ground: Walls['ground'] = () => 0): Choir => ({ members: POSTS.map((p) => stand(p, ground)), calm: 0 });
 
@@ -138,6 +144,8 @@ export const heading = (from: At, to: At): At => (onPier(from) === onPier(to) ||
 
 /** The way back toward the last light: along the causeway to the harbour, off the pier, then toward the harbourmaster's office. */
 export const wayBack = (from: At): At => {
+  // In the cannery, away from the door: there the hold costs ground.
+  if (inPool(from.x, from.z)) return { x: 0, z: -1 };
   if (from.z < -15 && !onPier(from)) return { x: 0, z: 1 };
   const to = onPier(from) ? PIER.mouth : { x: 12, z: -9.5 };
   const d = dist(from, to);
@@ -167,6 +175,18 @@ export function stepChoir(was: Choir, s: Sense, dt: number, walls: Walls): Stepp
       Object.assign(m, { state: 'gone', left: 0, lit: false });
       continue;
     }
+    if (m.group === 'cannery' && m.state === 'gone') {
+      m.left = Math.max(0, m.left - dt);
+      // Up through the water, in plain sight: the rise is the warning.
+      if (m.left === 0 && !s.busy && (s.escape ?? -1) >= POSTS.find((p) => p.id === m.id)!.comes! && dist(post, s) >= ESCAPE.room) Object.assign(m, post, { yaw: Math.atan2(s.x - post.x, s.z - post.z), rising: ESCAPE.rise });
+      continue;
+    }
+    if (m.rising > 0) {
+      m.rising = Math.max(0, m.rising - dt);
+      m.lit = isLit(m, s, walls);
+      m.awake = true;
+      continue;
+    }
     const lurks = m.id === 'below' && (s.turn === null || s.turn < STAIR.passed);
     // Those on the stair rise where it cannot be seen to happen; in there, nothing is ever `clear` metres away.
     const away = m.turn === undefined ? dist(post, s) >= CHOIR.clear && !isSeen(post, s, walls) : s.turn === null || (m.id === 'below' && m.left === 0 && along(post.turn!, s.turn) >= STAIR.near);
@@ -181,7 +201,7 @@ export function stepChoir(was: Choir, s: Sense, dt: number, walls: Walls): Stepp
     }
     m.lit = isLit(m, s, walls);
     // Close by, and by the lantern alone: it is wearing down, and goes under.
-    if ((m.group === 'quay' || m.group === 'causeway') && !s.busy && m.lit && dist(m, s) <= DRIVEN.near && isLit(m, { ...s, beacon: null }, walls)) {
+    if ((m.group === 'quay' || m.group === 'causeway' || m.group === 'cannery') && !s.busy && m.lit && dist(m, s) <= DRIVEN.near && isLit(m, { ...s, beacon: null }, walls)) {
       m.held += dt;
       if (m.held >= DRIVEN.after) {
         Object.assign(m, { state: 'gone', left: DRIVEN.gone, held: 0, lit: false });
@@ -193,7 +213,7 @@ export function stepChoir(was: Choir, s: Sense, dt: number, walls: Walls): Stepp
       continue;
     }
     const rules = m.group === 'stair' ? null : GROUND[m.group];
-    m.awake = rules ? !s.roof && s.turn === null && within(rules.stir, s) && dist(m, s) <= rules.near : s.turn !== null && (m.id === 'below' || apart(m, s) <= STAIR.near);
+    m.awake = rules ? (!s.roof || m.group === 'cannery') && s.turn === null && within(rules.stir, s) && dist(m, s) <= rules.near : s.turn !== null && (m.id === 'below' || apart(m, s) <= STAIR.near);
     if (m.lit || s.busy) continue;
     if (m.awake) {
       if ((rules ? chase(m, members, s, dt, walls, calm) : climb(m, members, s, dt, calm)) && !reached) reached = m.id;
@@ -233,7 +253,7 @@ function chase(m: Member, all: Member[], s: Sense, dt: number, walls: Walls, cal
   const next = walls.walk(m, { x: ((to.x - m.x) / a) * step, z: ((to.z - m.z) / a) * step });
   // Two never stand in one place: one waits for the other to clear.
   if (all.some((o) => o !== m && o.state === 'here' && o.turn === undefined && dist(o, next) < CHOIR.apart && dist(o, next) < dist(o, m))) return false;
-  if (!within(GROUND[m.group as 'quay' | 'causeway'].zone, next)) return false;
+  if (!within(GROUND[m.group as keyof typeof GROUND].zone, next)) return false;
   m.yaw = Math.atan2(s.x - next.x, s.z - next.z);
   m.walking = dist(m, next) > 1e-4;
   Object.assign(m, { x: next.x, z: next.z, y: walls.ground(next) });

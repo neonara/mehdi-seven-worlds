@@ -15,10 +15,11 @@ import { LINES, type CardId } from './text';
 import { COMBAT } from '../../../core/combat/config';
 import { TIDE } from '../harbour.config';
 import { levelAt } from '../water';
-import { livePool, newPool, poolDepth, resetPool, stepPool, trapped, turnSluice } from '../pool';
+import { breach, livePool, newPool, poolDepth, resetPool, stepPool, trapped, turnSluice, wheelHint, type WheelHint } from '../pool';
 import { canTake, lampSet, lampTaken, postFor } from '../undertow/brain';
 import { liveUndertow } from '../undertow/state';
 import { KINDLE } from '../choir/choir.config';
+import { liveEscape } from '../choir/escape';
 import { UNDERTOW } from '../undertow/undertow.config';
 import { harbourClock, startHarbour, useHarbour } from '../store';
 
@@ -51,6 +52,8 @@ interface QuestStore {
   over: { cause: 'drowned' } | null;
   /** Whether the sluice is shut, for the map and HUD. */
   sluiceShut: boolean;
+  /** What the help line at the wheel says, if anything. */
+  wheel: WheelHint | null;
   act: () => void;
   dismiss: () => void;
   /** Uses a bandage, if there is one and something to heal. */
@@ -78,6 +81,7 @@ const initial = () => ({
   deaths: 0,
   over: null as { cause: 'drowned' } | null,
   sluiceShut: false,
+  wheel: null as WheelHint | null,
 });
 
 /** Seconds left on the message on screen and on the lamp's flare: counted here so the store changes only when they end. */
@@ -113,7 +117,8 @@ export const useQuest = create<QuestStore>((set, get) => {
       played: startOfCycle(harbourClock.played),
       health: useVitals.getState().v.health,
       q: get().q,
-      pool: livePool.p,
+      // A retry never begins with the sea still coming in.
+      pool: livePool.p.rush ? newPool(levelAt(startOfCycle(harbourClock.played))) : livePool.p,
     };
     set({ checkpoint: c });
     // The start of the level is kept in memory for a retry; the save begins at the first safe room.
@@ -162,6 +167,12 @@ export const useQuest = create<QuestStore>((set, get) => {
       if (used.flare) {
         flareLeft = FLARE;
         set({ flare: true });
+      }
+      if (spot.id === 'paraffin') {
+        // The sluice gives way behind it.
+        livePool.p = breach(livePool.p);
+        liveEscape.since = 0;
+        set({ sluiceShut: false });
       }
       if (used.checkpoint) checkpoint(used.checkpoint);
     },
@@ -275,6 +286,8 @@ export const useQuest = create<QuestStore>((set, get) => {
       const told = guide(sinceProgress);
       const patch: Partial<QuestStore> = {};
       if (target !== s.target) patch.target = target;
+      const wheel = target === 'wheel' && !q.paraffin ? wheelHint(livePool.p, tideAt(TIDE, played).phase) : null;
+      if (wheel !== s.wheel) patch.wheel = wheel;
       if (told.objective !== s.showObjective) patch.showObjective = told.objective;
       if (told.pins !== s.stuck) patch.stuck = told.pins;
       if (Math.abs(hold - s.hold) > 0.02 || (hold === 0 && s.hold !== 0)) patch.hold = hold;

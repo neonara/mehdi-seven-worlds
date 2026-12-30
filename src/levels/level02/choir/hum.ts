@@ -3,6 +3,7 @@
  * Louder is nearer. Pure: no Web Audio, three or React. The files are made by scripts/audio/choir-hum.mjs.
  */
 import type { LoopSpec, SoundDef } from '../../../core/audio/engine';
+import { inPool } from '../pool';
 import type { At } from './brain';
 import type { Outfit } from './choir.config';
 
@@ -40,8 +41,8 @@ export function humLoops(
   for (const m of members) {
     if (m.state !== 'here') continue;
     const nth = (sung[m.outfit] = (sung[m.outfit] ?? 0) + 1) - 1;
-    // Inside the lighthouse with the player, nothing dulls it.
-    const roof = ear.roof && m.turn === undefined;
+    // Inside with the player, in the lighthouse or the cannery, nothing dulls it.
+    const roof = ear.roof && m.turn === undefined && !(inPool(m.x, m.z) && inPool(ear.x, ear.z));
     const d = Math.hypot(m.x - ear.x, m.z - ear.z);
     // 1 straight ahead, 0 straight behind, turning over evenly as the player turns.
     const ahead = d < 1e-6 ? 1 : 0.5 + (-Math.sin(ear.yaw) * (m.x - ear.x) - Math.cos(ear.yaw) * (m.z - ear.z)) / d / 2;

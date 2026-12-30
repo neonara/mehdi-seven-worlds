@@ -11,7 +11,7 @@ describe('the arsenal', () => {
   it('starts empty, with the pipe equipped, and the three slots in order', () => {
     const a = newArsenal();
     expect(a.equipped).toBe('pipe');
-    expect(WEAPON_ORDER).toEqual(['pipe', 'handgun', 'rifle']);
+    expect(WEAPON_ORDER).toEqual(['pipe', 'handgun', 'rifle', 'bazooka']);
     expect(slotsFor(a, false).map((w) => w.enabled)).toEqual([false, false, false]);
     expect(slotsFor(a, true).map((w) => w.enabled)).toEqual([true, false, false]);
     expect(slotsFor(a, true).map((w) => w.name)).toEqual(['Steel pipe', 'Handgun', 'Assault rifle']);

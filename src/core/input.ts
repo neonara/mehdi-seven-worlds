@@ -19,6 +19,8 @@ export const input = {
   pulled: false,
   /** A reload asked for since the last frame. */
   reload: false,
+  /** The freeze power asked for since the last frame. */
+  freeze: false,
   /** The use button is held down: the bell is rung by holding it. */
   use: false,
   /** Look rotation accumulated since the last frame, in radians. */
@@ -33,6 +35,7 @@ export function resetInput() {
   input.attack = null;
   input.fire = false;
   input.reload = false;
+  input.freeze = false;
   input.pulled = false;
   input.use = false;
   input.stickX = 0;

@@ -9,9 +9,10 @@ import { useMap } from '../../../ui/mapStore';
 import { BEACON, BOUNDS, COLLIDERS, HELIX, SURFACES, TOWER, underRoof, WALLS, WATER } from '../harbour.config';
 import { useQuest } from '../quest/store';
 import { harbourClock, useHarbour } from '../store';
-import { levelAt } from '../water';
+import { waterAt } from '../water';
 import { embraced, isLit, marks, newChoir, oneAbove, onStair, slipped, stepChoir, wayBack, type At, type Marks, type Sense, type Walls } from './brain';
-import { CHOIR, KINDLE, POSTS, TOLD } from './choir.config';
+import { CHOIR, ESCAPE, KINDLE, POSTS, TOLD } from './choir.config';
+import { liveEscape, stepEscape } from './escape';
 import { newFlame, snuffed, stepFlame } from './flame';
 
 /** They walk on the quay and the flats, never up onto a refuge post. */
@@ -58,7 +59,7 @@ export const harbourWalls: Walls = {
   between,
   walk: (from, step) => moveWithCollision(from, step, CHOIR.radius, COLLIDERS, BOUNDS),
   ground,
-  pace: (p) => (levelAt(harbourClock.played) - ground(p) > WATER.wade ? WATER.wadePace : 1),
+  pace: (p) => (waterAt(p.x, p.z, harbourClock.played) - ground(p) > WATER.wade ? WATER.wadePace : 1),
 };
 
 /** Their bodies, for the player to walk into. Moved, never replaced: the player's list of solid things holds these. */
@@ -73,6 +74,7 @@ export function resetChoir() {
   liveChoir.under = 0;
   liveChoir.flame = newFlame();
   liveChoir.run++;
+  liveEscape.since = null;
   told = 0;
   useChoir.setState(NOTHING);
   settle();
@@ -98,17 +100,20 @@ export const senseNow = (): Sense => {
     active: {
       beach: !q.paraffin && !q.lamp,
       quay: q.lantern && q.office && !q.beacon && !q.lamp,
+      cannery: q.lantern && !q.lamp && liveEscape.since !== null,
       causeway: q.lantern && q.paraffin && !q.lamp,
       stair: q.lantern && q.paraffin && !q.lamp,
     },
     busy: card !== null || useMap.getState().open || useHarbour.getState().wet === 'deep' || liveChoir.under > 0,
     roof: underRoof(body.x, body.z),
+    escape: liveEscape.since,
   };
 };
 
 /** One frame. True while the player is held under. */
 export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
   liveChoir.under = Math.max(0, liveChoir.under - dt);
+  liveEscape.since = stepEscape(liveEscape.since, body, dt);
   const s = senseNow();
   const { choir, reached } = stepChoir(liveChoir.c, s, dt, harbourWalls);
   liveChoir.c = choir;
@@ -123,7 +128,7 @@ export function tickChoir(dt: number, solid: readonly Collider[]): boolean {
     const blow = useVitals.getState().strike(CHOIR.embrace.damage);
     if (blow === 'dodged' || blow === 'ignored') liveChoir.c = slipped(choir);
     else {
-      liveChoir.c = embraced(choir, reached, POSTS.find((p) => p.id === reached)!.group === 'quay' ? KINDLE.every : undefined);
+      liveChoir.c = embraced(choir, reached, { quay: KINDLE.every, cannery: ESCAPE.every }[POSTS.find((p) => p.id === reached)!.group as string]);
       useQuest.setState({ kindled: 0 });
       liveChoir.under = CHOIR.embrace.under;
       liveChoir.flame = snuffed();

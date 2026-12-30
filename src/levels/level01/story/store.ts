@@ -165,6 +165,10 @@ interface Game {
   /** Lines from outside the story rules, such as what the Watcher makes Mehdi say. */
   speak: (lines: readonly LineId[], urgent?: boolean) => void;
   spotted: () => void;
+  /** Something that is killed for good. */
+  fell: (foe: string) => void;
+  /** A short message on the screen. */
+  tell: (text: string) => void;
   newGame: () => void;
   resume: (save: Save) => void;
   setTarget: (target: Target | null) => void;
@@ -205,6 +209,15 @@ export const useGame = create<Game>((set, get) => ({
     set({ story });
     writeSave(story);
   },
+
+  fell: (foe) => {
+    if (get().story.foesDown.includes(foe)) return;
+    const story = { ...get().story, foesDown: [...get().story.foesDown, foe] };
+    set({ story });
+    writeSave(story);
+  },
+
+  tell: (text) => set({ notice: { text, left: NOTICE_SECONDS } }),
 
   newGame: () => {
     played = 0;

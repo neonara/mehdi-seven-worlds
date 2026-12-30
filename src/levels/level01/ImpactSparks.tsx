@@ -94,6 +94,12 @@ export default function ImpactSparks() {
           window.__sparks && (window.__sparks.bursts += 1);
           return;
         }
+        if (event.kind === 'blast') {
+          const away = Math.hypot(body.x - event.x, body.z - event.z) || 1;
+          burst(sparks, 'finish', { x: event.x, y: Math.max(0.4, event.y), z: event.z }, { x: (body.x - event.x) / away, z: (body.z - event.z) / away }, still.matches);
+          window.__sparks && (window.__sparks.bursts += 1);
+          return;
+        }
         if (event.kind === 'broke') {
           const at = { x: event.x, y: Math.max(0.3, event.y), z: event.z };
           const from = { x: body.x - at.x, z: body.z - at.z };

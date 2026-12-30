@@ -265,6 +265,7 @@ export function objective(s: StoryState): string | null {
 export type WatcherStage = 'absent' | 'glimpse' | 'hunting' | 'repelled' | 'farewell';
 
 export function watcherStage(s: StoryState): WatcherStage {
+  if (s.foesDown.includes('watcher')) return 'absent';
   // The bell drives it away, and nothing else does.
   if (s.bellRung) return 'repelled';
   const found = componentsFound(s);

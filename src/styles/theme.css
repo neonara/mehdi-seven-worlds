@@ -107,6 +107,9 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .touch-button.strike { bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 64px; }
 .touch-button.heavy { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 72px); min-height: 52px; }
 .touch-button.switch { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 132px); padding: 0.3rem 0.4rem; border-width: 2px; background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
+.touch-button.buy { right: calc(max(1rem, env(safe-area-inset-right)) + 186px); top: max(0.75rem, env(safe-area-inset-top)); min-width: 64px; min-height: 48px; background: rgb(10 14 22 / 60%); border-color: #ffe08a; }
+.shop { color: #ffe08a; }
+.touch-button.freeze { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 188px); padding: 0.3rem 0.4rem; border-width: 2px; border-color: rgb(150 205 240 / 80%); background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
 .touch-button.strike:active, .touch-button.heavy:active { background: rgb(226 164 90 / 55%); }
 .touch-ui:has(.touch-button.strike) .prompt { left: calc(50% - 142px); max-width: calc(100vw - 316px); }
 .touch-ui:has(.touch-button.strike) .subtitle {
@@ -251,6 +254,10 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .threat.staggered, .threat.recovering { color: #ffe08a; }
 .threat.staggered p, .threat.recovering p { font-size: 1.2rem; }
 .threat.driven { color: #9ad8a6; }
+.threat.frozen { color: #a8dcff; }
+.threat.dead { color: #9ad8a6; }
+.threat .hits-left { font-size: 0.95rem; font-weight: 700; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
+.power { color: #a8dcff; }
 .threat.returning { color: #d8d2c4; }
 /* Its Resolve: four segments that empty from the right. */
 .resolve { display: flex; gap: 0.2rem; }
@@ -373,6 +380,9 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 /* On a touch screen the right edge is for buttons: the counter sits at the top, clear of Pause and Map. */
 .touch-ui .ammo { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 200px); max-width: 9.5rem; padding: 0.25rem 0.5rem; }
 .touch-ui .ammo .mag { font-size: 1.4rem; }
+/* Buy has the ammunition's place while it is offered. */
+.touch-ui:has(.touch-button.buy) .ammo { top: calc(max(0.75rem, env(safe-area-inset-top)) + 52px); }
+.touch-ui:has(.touch-button.buy) .ammo em { display: none; }
 
 /* --- Hit marker: four short ticks round the crosshair, gone in a fifth of a second --- */
 .hitmarker { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; opacity: 0; animation: hit-mark 0.22s ease-out; }

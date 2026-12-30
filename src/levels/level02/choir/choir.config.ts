@@ -56,8 +56,14 @@ export const DRIVEN = { near: 5, after: 1.5, gone: 6 } as const;
 export const SINK = 2;
 export const TOLD = 7;
 
+/**
+ * Out of the cannery (escape.ts). Each comes up through the water over `rise` seconds, and can do nothing until it has; never within
+ * `room` metres of the player. `every`: the least time between two embraces there. Past `out` (z) the player is clear.
+ */
+export const ESCAPE = { rise: 1.4, room: 2.2, every: 5, out: -0.7 } as const;
+
 /** Which part of the story one belongs to: each comes and goes with it (live.ts). */
-export type Group = 'beach' | 'quay' | 'causeway' | 'stair';
+export type Group = 'beach' | 'quay' | 'cannery' | 'causeway' | 'stair';
 
 export interface Post {
   id: string;
@@ -68,6 +74,8 @@ export interface Post {
   yaw: number;
   /** On the lighthouse stair: how far round and up, in radians from its foot, instead of a place on the ground. */
   turn?: number;
+  /** In the cannery: seconds after the sluice gives way that it begins to come up. */
+  comes?: number;
 }
 
 interface Rect {
@@ -89,8 +97,10 @@ export const PIER = { x0: 4, x1: 8, z: -14, mouth: { x: 6, z: -12.6 } } as const
  * Where those on the ground can walk (`zone`), where the player is for them to stir (`stir`), and how near (`near`). The
  * refuge posts stand above the causeway's reach: nobody is taken from one.
  */
-export const GROUND: Record<'quay' | 'causeway', { zone: Rect; stir: Rect; near: number }> = {
+export const GROUND: Record<'quay' | 'cannery' | 'causeway', { zone: Rect; stir: Rect; near: number }> = {
   quay: { zone: { x0: -3, x1: 22, z0: -33.5, z1: -8.5 }, stir: { x0: 1, x1: 11, z0: -34, z1: -12 }, near: 60 },
+  // The flooded floor and its steps, not the yard at their head.
+  cannery: { zone: { x0: -21.6, x1: -10.4, z0: -11.6, z1: -1.2 }, stir: { x0: -22, x1: -10, z0: -12, z1: ESCAPE.out }, near: 60 },
   causeway: { zone: { x0: -13, x1: 0.7, z0: -69, z1: -21 }, stir: { x0: -14, x1: 2.4, z0: -70, z1: -20 }, near: 13 },
 };
 /** More than this above or below the player, one cannot reach. */
@@ -105,6 +115,10 @@ export const POSTS: readonly Post[] = [
   // On the way to the beacon: one ahead on the pier, one that will be behind.
   { id: 'pier', group: 'quay', outfit: 'coat', x: 5.1, z: -24.5, yaw: 0 },
   { id: 'wall', group: 'quay', outfit: 'cap', x: 2.4, z: -12.6, yaw: 0.35 },
+  // Between the paraffin and the door: one to the side, one on the steps in line with the door, one behind.
+  { id: 'floor', group: 'cannery', outfit: 'cap', x: -19, z: -7, yaw: 2.4, comes: 0.6 },
+  { id: 'steps', group: 'cannery', outfit: 'coat', x: -15.7, z: -3.4, yaw: Math.PI, comes: 1.2 },
+  { id: 'wheel', group: 'cannery', outfit: 'dress', x: -12.6, z: -10.6, yaw: -1.6, comes: 2.6 },
   // Between the refuge posts, two on the stones and two out on the mud.
   { id: 'near', group: 'causeway', outfit: 'cap', x: -2.3, z: -33.5, yaw: 0.1 },
   { id: 'mud', group: 'causeway', outfit: 'dress', x: -6.5, z: -43, yaw: 0.4 },

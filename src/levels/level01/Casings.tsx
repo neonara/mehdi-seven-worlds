@@ -64,7 +64,7 @@ export default function Casings() {
   useEffect(
     () =>
       combatEvents.on((event) => {
-        if (event.kind !== 'shot' || still.matches || !state.camera) return;
+        if (event.kind !== 'shot' || event.gun === 'bazooka' || still.matches || !state.camera) return;
         const cam = state.camera;
         const forward = cam.getWorldDirection(new Vector3());
         const right = new Vector3().crossVectors(forward, new Vector3(0, 1, 0)).normalize();

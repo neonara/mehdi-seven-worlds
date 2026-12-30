@@ -17,7 +17,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Firearm } from '../../core/combat/arsenal';
 
 const SHIPPED = `${import.meta.env.BASE_URL}assets/weapons/`;
-export const GUN_URL: Record<Firearm, string> = { handgun: `${SHIPPED}handgun.glb`, rifle: `${SHIPPED}rifle.glb` };
+export const GUN_URL: Record<Firearm, string> = { handgun: `${SHIPPED}handgun.glb`, rifle: `${SHIPPED}rifle.glb`, bazooka: `${SHIPPED}bazooka.glb` };
 
 /**
  * Where each gun sits in the hand bone's space. `scale` turns the model's metres into the rig's units. Found by eye
@@ -33,12 +33,14 @@ export interface Hold {
 export const HOLD: Record<Firearm, Hold> = {
   handgun: { pos: [0.033, 0.12, -0.034], rot: [1.134, -0.372, -1.647], scale: 1 },
   rifle: { pos: [0.002, 0.098, -0.021], rot: [1.134, -0.372, -1.647], scale: 1 },
+  bazooka: { pos: [0.002, 0.098, -0.021], rot: [1.134, -0.372, -1.647], scale: 1 },
 };
 
 /** What the gun does, in model metres and radians, at full effect. */
 const MOTION = {
   handgun: { kick: 0.035, lift: 0.22, slide: 0.032, bolt: 0, flash: 0.1 },
   rifle: { kick: 0.03, lift: 0.1, slide: 0, bolt: 0.05, flash: 0.14 },
+  bazooka: { kick: 0.07, lift: 0.16, slide: 0, bolt: 0, flash: 0.2 },
 } as const;
 /** How fast a shot's kick settles (per second), and how long the flash lasts. */
 const SETTLE = 16;
@@ -60,6 +62,8 @@ interface Piece {
   slide?: Object3D;
   bolt?: Object3D;
   magazine?: Object3D;
+  /** The bazooka's: gone from the tube once fired, pushed back in by the reload. */
+  rocket?: Object3D;
   muzzle?: Object3D;
   flash: Sprite;
   slidePos: number;
@@ -121,6 +125,7 @@ export function createHeldGuns(hand: Object3D, prepare: (mesh: Mesh) => void) {
         slide: model.getObjectByName('slide') ?? undefined,
         bolt: model.getObjectByName('bolt') ?? undefined,
         magazine: model.getObjectByName('magazine') ?? undefined,
+        rocket: model.getObjectByName('rocket') ?? undefined,
         muzzle,
         flash,
         slidePos: 0,
@@ -130,7 +135,7 @@ export function createHeldGuns(hand: Object3D, prepare: (mesh: Mesh) => void) {
         flashLeft: 0,
       };
       // Rest positions are what the model was built with; animation is added to them.
-      for (const part of [piece.slide, piece.bolt, piece.magazine]) if (part) part.userData.rest = part.position.clone();
+      for (const part of [piece.slide, piece.bolt, piece.magazine, piece.rocket]) if (part) part.userData.rest = part.position.clone();
       pieces[id] = piece;
       place(id);
     });
@@ -202,6 +207,11 @@ export function createHeldGuns(hand: Object3D, prepare: (mesh: Mesh) => void) {
           piece.slide.position.z += state.mag <= 0 && p <= 0 ? motion.slide : piece.slidePos * motion.slide;
         }
         if (piece.bolt) piece.bolt.position.copy(piece.bolt.userData.rest).z += piece.boltPos * motion.bolt;
+        if (piece.rocket) {
+          const out = p > 0 ? Math.max(0, 1 - Math.max(0, p - 0.35) / 0.4) : 0;
+          piece.rocket.visible = p > 0 ? p > 0.35 : state.mag > 0;
+          piece.rocket.position.copy(piece.rocket.userData.rest).z -= out * 0.3;
+        }
         if (piece.magazine) {
           piece.magazine.visible = !magHidden;
           piece.magazine.position.copy(piece.magazine.userData.rest).y += mag;

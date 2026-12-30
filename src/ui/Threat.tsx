@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { SHOWS_RESOLVE } from '../levels/level01/watcher/encounter';
 import { WATCHER } from '../levels/level01/watcher/watcher.config';
+import { hasPower, hitsLeft } from '../levels/level01/watcher/power';
+import { useScore } from '../levels/level01/score';
 import { useThreat } from '../levels/level01/threat';
 import { placeWarning, type Slot } from './placeWarning';
 
@@ -12,11 +14,14 @@ const SAYS = {
   recovering: 'Recovering',
   driven: 'Driven off',
   returning: 'It is coming back',
+  frozen: 'Frozen',
+  dead: 'The Watcher is dead',
 } as const;
 
 /** Where the Watcher is and what it is about to do, while it matters. Kept clear of its face. */
 export function ThreatWarning() {
   const { level, bearing, resolve, face } = useThreat();
+  const mortal = useScore((s) => hasPower(s.score.given));
   const box = useRef<HTMLDivElement>(null);
   const slot = useRef<Slot>('above');
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
@@ -42,7 +47,18 @@ export function ThreatWarning() {
       <p role="status">{SAYS[level]}</p>
       <i style={{ transform: `rotate(${bearing}rad)` }} aria-hidden="true" />
       {SHOWS_RESOLVE.has(level) && <Resolve value={resolve} />}
+      {mortal && resolve > 0 && SHOWS_RESOLVE.has(level) && <HitsLeft value={resolve} />}
     </div>
+  );
+}
+
+/** How many more pipe blows kill it, once it can be killed. */
+function HitsLeft({ value }: { value: number }) {
+  const { light, heavy } = hitsLeft(value * WATCHER.resolve.max);
+  return (
+    <small className="hits-left" data-testid="hits-left">
+      Dies in {light} {light === 1 ? 'hit' : 'hits'} or {heavy} heavy
+    </small>
   );
 }
 

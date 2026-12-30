@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect } from 'react';
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
-import { WEAPON_ORDER } from '../../core/combat/arsenal';
+import { WEAPON_ORDER, type Firearm } from '../../core/combat/arsenal';
 import { BULLET, FIREARMS } from '../../core/combat/config';
 import { stepGun } from '../../core/combat/firearm';
 import { aim, shoot, type Target } from '../../core/combat/hitscan';
@@ -18,12 +18,16 @@ import { wallsFor } from './level01.colliders';
 import { useArsenal } from './arsenal';
 import { useLoadout } from './loadout';
 import { hittables, bullets } from './targets';
+import { launch, rockets, stepRockets } from './rockets';
 import { coverNow, COVER_PREFIX } from './cover';
 import { inIntro, useGame } from './story/store';
 import { watcherBody } from './watcher/encounter';
 
 export default function FirearmControl() {
+  const run = useGame((s) => s.run);
   useEffect(() => () => resetGun(), []);
+  // Nothing in the air is carried into another run.
+  useEffect(() => void ((rockets.length = 0), (bullets.blasts = 0)), [run]);
 
   useFrame(({ camera }, delta) => {
     const asked = input.reload;
@@ -33,11 +37,12 @@ export default function FirearmControl() {
     const { dialogue, story, target } = useGame.getState();
     if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return;
     const dt = Math.min(delta, MAX_FRAME);
+    stepRockets(dt);
     // A gun or ammunition within reach. What the story offers comes first, as with the pipe.
     const offered = target === null ? offerFor(body, useArsenal.getState().a, story.churchOpen) : null;
     if (offered !== useFindOffer.getState().offered) useFindOffer.setState({ offered });
     const l = useLoadout.getState().l;
-    const id = l.active > 0 ? (WEAPON_ORDER[l.active] as 'handgun' | 'rifle') : null;
+    const id = l.active > 0 ? (WEAPON_ORDER[l.active] as Firearm) : null;
     // The weapon in the hand changed: a new gun starts fresh, a dropped reload loses nothing.
     if (gunLive.id !== id) {
       if (gunLive.id && gunLive.gun.reload > 0) combatEvents.emit({ kind: 'reload', gun: gunLive.id, phase: 'cancel' });
@@ -86,7 +91,7 @@ export default function FirearmControl() {
 }
 
 /** One bullet: from the eye along the aim, strayed by the gun's spread and the burst so far. */
-function fire(id: 'handgun' | 'rifle', spec: (typeof FIREARMS)[typeof id], eyeY: number, bloom: number) {
+function fire(id: Firearm, spec: (typeof FIREARMS)[typeof id], eyeY: number, bloom: number) {
   const radius = (spec.spread + bloom) * Math.sqrt(Math.random());
   const angle = Math.random() * Math.PI * 2;
   const direction = aim(body.yaw, body.pitch, radius * Math.cos(angle), radius * Math.sin(angle));
@@ -101,6 +106,14 @@ function fire(id: 'handgun' | 'rifle', spec: (typeof FIREARMS)[typeof id], eyeY:
   }
   const walls = wallsFor({ churchOpen: useGame.getState().story.churchOpen });
   const result = shoot(origin, direction, spec.range, targets, walls);
+  if (id === 'bazooka') {
+    const end = result.kind === 'none' ? null : result.point;
+    const far = end ? Math.hypot(end.x - origin.x, end.y - origin.y, end.z - origin.z) : spec.range;
+    // It leaves the tube a little ahead of the eye, unless what it hits is nearer than that.
+    const lead = Math.min(0.7, far * 0.5);
+    launch({ x: origin.x + direction.x * lead, y: origin.y + direction.y * lead - 0.06, z: origin.z + direction.z * lead }, direction, far - lead);
+    return;
+  }
   if (result.kind === 'none') return;
   const { x, y, z } = result.point;
   if (result.kind === 'target') {

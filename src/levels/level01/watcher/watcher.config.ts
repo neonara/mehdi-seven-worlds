@@ -56,7 +56,7 @@ export const WATCHER = {
     knock: { light: 0.35, heavy: 0.9, break: 1.2, finish: 1.2 },
   },
   /**
-   * Its Resolve, the Watcher's health: it is never killed in World 1, only driven off. It is cut into
+   * Its Resolve, the Watcher's health: until every bug is dead it can only be driven off, and after that it is killed. It is cut into
    * segments of `segment`; it returns at `returnTo`. A blow in the counter window does `counter` times its damage;
    * one that only glances (on raised claws it was braced against, on a break, or inside a stagger lock) does `glancing` times.
    * Timing is what pays: a masher lands mostly glancing blows.
@@ -65,6 +65,13 @@ export const WATCHER = {
   blow: { light: 10, heavy: 16, counter: 2, glancing: 0.5 },
   /** After a strike that misses, for this long it is open: the window for a counter. */
   counter: { window: 1.6 },
+  /**
+   * The power earned by killing every bug: it holds the Watcher still for `seconds`, from up to `range` metres with
+   * nothing in between, and is ready again after `cooldown`. While it is held every blow does its full damage.
+   */
+  freeze: { seconds: 5, cooldown: 25, range: 15 },
+  /** Killed (only once every bug is dead): it reels for `reel` seconds, then goes down into the ground for `sink`. */
+  death: { reel: 1, sink: 1.5 },
   flinch: 0.5,
   /**
    * What a blow looks like on it. `lean` is the most it is bent back (radians, shared out along the

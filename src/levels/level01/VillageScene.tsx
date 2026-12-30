@@ -33,6 +33,7 @@ const BugsView = PIPE_ENABLED ? lazy(() => import('./BugsView')) : null;
 const Debris = PIPE_ENABLED ? lazy(() => import('./Debris')) : null;
 const FirearmControl = PIPE_ENABLED ? lazy(() => import('./FirearmControl')) : null;
 const Casings = PIPE_ENABLED ? lazy(() => import('./Casings')) : null;
+const RocketsView = PIPE_ENABLED ? lazy(() => import('./RocketsView')) : null;
 const FindsView = PIPE_ENABLED ? lazy(() => import('./FindsView')) : null;
 /** Nour's photograph at the entrance (photograph.ts). */
 const NourPhotograph = lazy(() => import('./NourPhotograph'));
@@ -83,6 +84,11 @@ export function VillageScene({ quality }: { quality: Quality }) {
       {Casings && (
         <Suspense fallback={null}>
           <Casings />
+        </Suspense>
+      )}
+      {RocketsView && (
+        <Suspense fallback={null}>
+          <RocketsView />
         </Suspense>
       )}
       {FindsView && (

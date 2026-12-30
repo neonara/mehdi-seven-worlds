@@ -16,8 +16,8 @@ const SOUTH = Math.PI;
 const open: Walls = { between: () => false, walk: (p, s) => ({ x: p.x + s.x, z: p.z + s.z }), ground: () => 0, pace: () => 1 };
 const harbour = harbourWalls;
 const QUAY = POSTS.filter((p) => p.group === 'quay');
-const only = (...on: string[]) => Object.fromEntries(['beach', 'quay', 'causeway', 'stair'].map((g) => [g, on.includes(g)])) as Sense['active'];
-const sense = (patch: Partial<Sense> = {}): Sense => ({ x: 6, z: -20, y: 0, turn: null, yaw: NORTH, lantern: true, beacon: null, active: only('beach', 'quay'), busy: false, roof: false, ...patch });
+const only = (...on: string[]) => Object.fromEntries(['beach', 'quay', 'cannery', 'causeway', 'stair'].map((g) => [g, on.includes(g)])) as Sense['active'];
+const sense = (patch: Partial<Sense> = {}): Sense => ({ x: 6, z: -20, y: 0, turn: null, yaw: NORTH, lantern: true, beacon: null, active: only('beach', 'quay'), busy: false, roof: false, escape: null, ...patch });
 const get = (c: Choir, id: string) => c.members.find((m) => m.id === id)!;
 const put = (id: string, x: number, z: number): Choir => ({ ...newChoir(), members: newChoir().members.map((m) => (m.id === id ? { ...m, x, z, awake: true } : { ...m, state: 'gone', left: 999 })) });
 /** Runs for `seconds`; the player may move. Stops when one reaches the player. */

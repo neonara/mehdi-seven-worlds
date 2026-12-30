@@ -11,8 +11,8 @@ import type { Weapon } from './loadout';
 export type Firearm = keyof typeof FIREARMS;
 export type WeaponId = 'pipe' | Firearm;
 
-/** Slot order: 1, 2, 3. */
-export const WEAPON_ORDER: readonly WeaponId[] = ['pipe', 'handgun', 'rifle'];
+/** Slot order: 1, 2, 3, and 4 once the bazooka is bought. */
+export const WEAPON_ORDER: readonly WeaponId[] = ['pipe', 'handgun', 'rifle', 'bazooka'];
 
 export interface Kit {
   owned: boolean;
@@ -25,6 +25,7 @@ export interface Kit {
 export interface Arsenal {
   handgun: Kit;
   rifle: Kit;
+  bazooka: Kit;
   /** The weapon in hand when last saved. */
   equipped: WeaponId;
   /** Ids of finds already picked up (a gun or ammunition lying in the village), so each is taken once. */
@@ -34,6 +35,7 @@ export interface Arsenal {
 export const newArsenal = (): Arsenal => ({
   handgun: { owned: false, mag: 0, reserve: 0 },
   rifle: { owned: false, mag: 0, reserve: 0 },
+  bazooka: { owned: false, mag: 0, reserve: 0 },
   equipped: 'pipe',
   taken: [],
 });
@@ -80,9 +82,9 @@ export const withKit = (a: Arsenal, id: Firearm, kit: Kit): Arsenal => (a[id] ==
 
 export const owns = (a: Arsenal, id: WeaponId, hasPipe: boolean) => (id === 'pipe' ? hasPipe : a[id].owned);
 
-/** The three slots: only what has been collected can be chosen. */
+/** The three slots, and a fourth for the bazooka once it is owned: only what has been collected can be chosen. */
 export function slotsFor(a: Arsenal, hasPipe: boolean): Weapon[] {
-  return WEAPON_ORDER.map((id) => ({
+  return WEAPON_ORDER.filter((id) => id !== 'bazooka' || a.bazooka.owned).map((id) => ({
     id,
     name: id === 'pipe' ? 'Steel pipe' : FIREARMS[id].name,
     enabled: owns(a, id, hasPipe),
@@ -100,7 +102,7 @@ function validKit(kit: Kit | undefined, id: Firearm) {
 
 /** Whether a saved arsenal is possible. */
 export function validArsenal(a: Arsenal | undefined): a is Arsenal {
-  if (!a || !validKit(a.handgun, 'handgun') || !validKit(a.rifle, 'rifle')) return false;
+  if (!a || !validKit(a.handgun, 'handgun') || !validKit(a.rifle, 'rifle') || !validKit(a.bazooka, 'bazooka')) return false;
   if (!Array.isArray(a.taken) || a.taken.length > 64 || a.taken.some((id) => typeof id !== 'string')) return false;
-  return a.equipped === 'pipe' || ((a.equipped === 'handgun' || a.equipped === 'rifle') && a[a.equipped].owned);
+  return a.equipped === 'pipe' || ((a.equipped === 'handgun' || a.equipped === 'rifle' || a.equipped === 'bazooka') && a[a.equipped].owned);
 }

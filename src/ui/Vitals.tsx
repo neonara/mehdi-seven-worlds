@@ -7,6 +7,11 @@ import { bandages } from '../levels/level01/story/story';
 import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
 import { useLoadout, useSlots } from '../levels/level01/loadout';
 import { useVitals } from '../player/vitals';
+import { BAZOOKA } from '../core/combat/config';
+import { useArsenal } from '../levels/level01/arsenal';
+import { canBuy } from '../levels/level01/shop';
+import { useFreeze } from '../levels/level01/freeze';
+import { bugsDown, WATCHER_FOE } from '../levels/level01/watcher/power';
 
 /** A swing or dodge refused for stamina: `n` counts them, `cost` is what it needed. */
 interface Cue {
@@ -35,6 +40,7 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
   const last = useScore((s) => s.last);
   const kits = useGame((s) => bandages(s.story));
   const armed = useGame((s) => s.story.weapon);
+  const hasBazooka = useArsenal((s) => s.a.bazooka.owned);
   const anyFirearm = useSlots().some((w, i) => i > 0 && w.enabled);
   // Refusals before this bar was mounted (the pause screen, a new run) are not shown again.
   const seen = useRef(useVitals.getState().refused);
@@ -55,8 +61,28 @@ export function Vitals({ isTouch }: { isTouch: boolean }) {
           Bandages {kits}
           {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
         </span>
+        <Power isTouch={isTouch} />
+        {SLOTS_ENABLED && canBuy(total, hasBazooka) && (
+          <span className="shop" data-testid="shop">
+            Bazooka: {BAZOOKA.price} points · {isTouch ? 'tap Buy' : 'press B'}
+          </span>
+        )}
       </p>
     </div>
+  );
+}
+
+/** The bugs still to kill for the freeze power, then whether it is ready. Nothing before the first kill, or once the Watcher is dead. */
+function Power({ isTouch }: { isTouch: boolean }) {
+  const given = useScore((s) => s.score.given);
+  const wait = useFreeze((s) => s.wait);
+  const done = useGame((s) => s.story.foesDown.includes(WATCHER_FOE));
+  const { down, total } = bugsDown(given);
+  if (!down || done) return null;
+  return (
+    <span className="power" data-testid="power">
+      {down < total ? `Bugs ${down}/${total}` : wait > 0 ? `Freeze in ${wait}s` : isTouch ? 'Freeze ready' : 'Freeze ready · press G'}
+    </span>
   );
 }
 

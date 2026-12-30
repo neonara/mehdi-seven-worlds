@@ -9,7 +9,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Quality } from '../../../core/quality';
 import { useSkyReflection } from '../look/Sky';
 import { isSeen, type Member } from './brain';
-import { SINK, type Outfit } from './choir.config';
+import { ESCAPE, SINK, type Outfit } from './choir.config';
 import { drownedFigure, figureBodies, soaked, type Stance } from './figure';
 import { harbourWalls, liveChoir, senseNow } from './live';
 
@@ -84,7 +84,7 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
         // In sight but in the dark: no walk is ever seen, only that it is nearer than it was.
         if (s.since >= STRIDE) Object.assign(s, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, since: 0, stance: s.stance === 'left' ? 'right' : 'left' });
       } else if (m.lit || s.still > 0.3 || !isSeen(m, sense, harbourWalls)) Object.assign(s, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, stance: 'stand' });
-      f.group.position.set(s.x, s.y, s.z);
+      f.group.position.set(s.x, s.y - DEPTH * (m.rising / ESCAPE.rise) ** 1.6, s.z);
       f.group.rotation.y = s.yaw;
       f.pose(s.stance);
       f.run(clock.elapsedTime + i * 0.37);

@@ -15,6 +15,7 @@ import { combatEvents } from './combatEvents';
 import { strikePlayer } from './danger';
 import { collidersFor, wallsFor } from './level01.colliders';
 import { BOUNDS } from './level01.config';
+import { freeze, powerOwned } from './freeze';
 import { pipe } from './melee';
 import { bullets } from './targets';
 import { useScore } from './score';
@@ -26,6 +27,7 @@ import { applyLook, flashLook } from './watcher/look';
 import * as reaction from './watcher/reaction';
 import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, watcherSignal, type Happening } from './watcher/encounter';
 import { COVER, WAYPOINTS } from './watcher/posts';
+import { WATCHER_FOE } from './watcher/power';
 import { WATCHER_URL } from './watcher/preview';
 import { WATCHER } from './watcher/watcher.config';
 
@@ -37,7 +39,11 @@ function apply(happening: Happening) {
   else if (happening.kind === 'strike') strikePlayer(happening.damage, happening.id);
   else if (happening.kind === 'stunned') useScore.getState().add('stun', happening.id);
   else if (happening.kind === 'driven') useScore.getState().add('driven', happening.id);
-  else if (happening.kind === 'blow') return;
+  else if (happening.kind === 'frozen') freeze.spend(WATCHER.freeze.cooldown);
+  else if (happening.kind === 'killed') {
+    useScore.getState().add('driven', happening.id);
+    game.fell(WATCHER_FOE);
+  } else if (happening.kind === 'blow') return;
   else useScore.getState().add('dodge', happening.id);
 }
 
@@ -85,6 +91,11 @@ function faceOnScreen(head: Object3D, camera: PerspectiveCamera, width: number, 
   point.applyMatrix4(camera.projectionMatrix);
   return { x: ((point.x + 1) / 2) * width, y: ((1 - point.y) / 2) * height, r };
 }
+
+/** How far down it goes as it dies, in metres: more than its height. */
+const SINK = 2.6;
+/** How brightly it is lit while the power holds it, against 1 for a blow landing. */
+const HELD_GLOW = 0.45;
 
 export default function WatcherView() {
   const gltf = useLoader(GLTFLoader, WATCHER_URL, (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
@@ -141,6 +152,9 @@ export default function WatcherView() {
           clip: animator.clip,
           grace,
           resolve: w.resolve,
+          frozen: w.frozen,
+          dying: w.dying,
+          dead: w.dead,
           open: w.open,
           returning: w.returning,
           blow: { ...w.blow },
@@ -152,7 +166,7 @@ export default function WatcherView() {
         const e = encounter.current;
         e.grace = 0;
         Object.assign(e.watcher, { x, z, yaw, present: true, stage: 'hunting', state: 'idle', time: 0, awareness: 0, path: [], route: [] });
-        Object.assign(e.watcher, { resolve: WATCHER.resolve.max, open: 0, staggerLock: 0, hard: false, brace: 0, returning: false, struck: false, knock: { x: 0, z: 0, left: 0 } });
+        Object.assign(e.watcher, { resolve: WATCHER.resolve.max, frozen: 0, dying: 0, dead: false, open: 0, staggerLock: 0, hard: false, brace: 0, returning: false, struck: false, knock: { x: 0, z: 0, left: 0 } });
       },
       reach: () => measure(gltf.scene, gltf.animations),
       face: () => useThreat.getState().face,
@@ -178,6 +192,7 @@ export default function WatcherView() {
     if (game.run !== run.current) {
       // A new start or a fall: it forgets everything and has to find you again.
       run.current = game.run;
+      freeze.reset();
       encounter.current = createEncounter(Date.now());
       drawn.current.present = false;
       react.current = reaction.newReaction();
@@ -193,14 +208,20 @@ export default function WatcherView() {
       // Bullets only make it flinch; at most one is shown per tick, so a burst does not stack them.
       if (bullets.hits > 0) blows.push({ kind: 'bullet' });
       bullets.hits = 0;
+      for (; bullets.blasts > 0; bullets.blasts--) blows.push({ kind: 'blast' });
+      const casting = freeze.tick(dt);
+      if (casting) blows.push({ kind: 'freeze' });
       const swings = e.swing;
-      for (const happening of stepEncounter(e, body, game.story, world, dt, blows)) {
+      let caught = false;
+      for (const happening of stepEncounter(e, body, game.story, world, dt, blows, powerOwned())) {
+        if (happening.kind === 'frozen') caught = true;
         if (happening.kind === 'blow') landed(happening.blow);
         else {
           apply(happening);
-          if (happening.kind === 'driven') combatEvents.emit({ kind: 'driven' });
+          if (happening.kind === 'driven' || happening.kind === 'killed') combatEvents.emit({ kind: 'driven' });
         }
       }
+      if (casting && !caught) game.tell('The Watcher is out of reach');
       if (e.swing !== swings) combatEvents.emit({ kind: 'windup' });
     }
 
@@ -208,19 +229,24 @@ export default function WatcherView() {
     const model = group.current!;
     const last = drawn.current;
     model.visible = w.present;
-    model.position.set(w.x, 0, w.z);
+    // Dying, it goes down into the ground once it has stopped reeling.
+    const sunk = w.dying > 0 ? Math.max(0, 1 - w.dying / WATCHER.death.sink) : 0;
+    model.position.set(w.x, -SINK * sunk, w.z);
     // The model faces +Z; a yaw of 0 means facing -Z.
     model.rotation.y = w.yaw + Math.PI;
     if (active && w.present) {
       // Smoothed: it thinks 60 times a second, which need not match the screen.
       const raw = last.present && dt > 0 ? Math.hypot(w.x - last.x, w.z - last.z) / dt : 0;
       last.speed += (raw - last.speed) * Math.min(1, dt * 12);
-      animator.play(clipFor(w.state, last.speed, w.stage === 'repelled'), reel.current);
+      // Held by the power it keeps the very pose it was caught in; a blow then only lights it up.
+      const held = w.frozen > 0;
+      if (!held) animator.play(clipFor(w.state, last.speed, w.stage === 'repelled'), reel.current);
       reel.current = false;
       // Held nearly still for a few frames as the pipe lands, then bent back, then lit up for a moment.
-      animator.update(dt * reaction.step(react.current, dt) * kick.timeScale(), last.speed);
-      bend(bones, reaction.lean(react.current), react.current.dx, react.current.dz);
-      const glow = reaction.flash(react.current);
+      const rate = reaction.step(react.current, dt) * kick.timeScale();
+      if (!held) animator.update(dt * rate, last.speed);
+      if (!held) bend(bones, reaction.lean(react.current), react.current.dx, react.current.dz);
+      const glow = Math.max(held ? HELD_GLOW : 0, reaction.flash(react.current));
       if (glow > 0 || lit.current > 0) flashLook(gltf.scene, glow);
       lit.current = glow;
     }

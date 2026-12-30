@@ -1,4 +1,4 @@
-import { WEAPON_ORDER } from '../core/combat/arsenal';
+import { WEAPON_ORDER, type Firearm } from '../core/combat/arsenal';
 import { FIREARMS } from '../core/combat/config';
 import { useArsenal } from '../levels/level01/arsenal';
 import { useGunHud } from '../levels/level01/firearm';
@@ -10,7 +10,7 @@ import { useLoadout } from '../levels/level01/loadout';
  */
 export function Ammo({ isTouch }: { isTouch: boolean }) {
   const slot = useLoadout((s) => s.l.to ?? s.l.active);
-  const id = slot > 0 ? (WEAPON_ORDER[slot] as 'handgun' | 'rifle') : null;
+  const id = slot > 0 ? (WEAPON_ORDER[slot] as Firearm) : null;
   const kit = useArsenal((s) => (id ? s.a[id] : null));
   const reload = useGunHud((s) => s.reload);
   const empty = useGunHud((s) => s.empty);
@@ -25,7 +25,7 @@ export function Ammo({ isTouch }: { isTouch: boolean }) {
         ? isTouch
           ? 'Empty: tap Reload'
           : 'Empty: press R'
-        : kit.mag <= Math.ceil(spec.magazine / 4) && kit.reserve > 0
+        : spec.magazine > 1 && kit.mag <= Math.ceil(spec.magazine / 4) && kit.reserve > 0
           ? isTouch
             ? 'Low'
             : 'Low: R reloads'

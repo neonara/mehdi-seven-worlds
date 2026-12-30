@@ -36,11 +36,13 @@ EXPLODED = {
     'handgun': {'slide': (0, 0.045, 0.10), 'magazine': (0.06, -0.075, 0.0), 'trigger': (0, -0.02, -0.03),
                 'hammer': (0, 0.03, 0.05)},
     'rifle': {'bolt': (0, 0.06, 0.16), 'magazine': (0, -0.09, -0.035), 'trigger': (0, -0.05, 0.0)},
+    'bazooka': {'rocket': (0, 0, -0.3)},
     'source': {},
 }[KIND]
 MAGOUT = {
     'handgun': {'slide': (0, 0, 0.03), 'magazine': (0, -0.11, 0.0)},
     'rifle': {'bolt': (0, 0, 0.07), 'magazine': (0, -0.20, -0.03)},
+    'bazooka': {'rocket': (0, 0, -0.3)},
     'source': {},
 }[KIND]
 

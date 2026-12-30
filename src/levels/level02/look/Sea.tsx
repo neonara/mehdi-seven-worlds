@@ -4,7 +4,7 @@
  */
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
-import { Color, DoubleSide, Matrix4, Mesh, Path, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, type Texture } from 'three';
+import { Color, DoubleSide, Matrix4, Mesh, Path, PlaneGeometry, ShaderMaterial, Shape, ShapeGeometry, type Texture, Vector2 } from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { BOUNDS, LIGHTING, POOL, WRECK } from '../harbour.config';
 import { livePool } from '../pool';
@@ -22,7 +22,7 @@ uniform mat4 textureMatrix; varying vec4 vUv4; varying vec3 vW;
 void main(){ vUv4 = textureMatrix * vec4(position, 1.); vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`;
 
 const fragment = (mirror: boolean, open: boolean) => /* glsl */ `
-uniform sampler2D tDiffuse, tRipple; uniform vec3 color, uMoon, uDeep, uHaze, uMoonColor; uniform float uTime;
+uniform sampler2D tDiffuse, tRipple; uniform vec3 color, uMoon, uDeep, uHaze, uMoonColor; uniform float uTime; uniform vec2 uRush;
 varying vec4 vUv4; varying vec3 vW;
 ${NOISE}
 ${SKY_GLSL}
@@ -40,6 +40,17 @@ vec3 glow(vec2 w){
   vec2 sp = q * 3.4, c = floor(sp), o = h22(c + 9.); float id = h21(c + 3.);
   float spark = step(.62, id) * pow(max(0., sin(uTime * (.8 + id * 1.8) + id * 40.)), 5.) * smoothstep(.085 + fwidth(sp.x) * .5, 0., length(fract(sp) - .2 - .6 * o));
   return color * (line * where * where * 3. + spark * where * 7.);
+}
+/* The sea coming back into the cannery: a front that crosses the floor from the sea wall, streaks of foam behind it, a line of it where the water meets stone. */
+float foam(vec2 p){
+  float t = uRush.y, front = ${n(POOL.z0)} + t * 11.;
+  vec2 q = vec2(p.x * 1.5, p.y * .5 - uTime * 1.1) + .6 * (fbm(p * .7 + uTime * .12, vec2(4096.), 3) - .5);
+  float f = fbm(q * 1.5 + 200., vec2(4096.), 4), fine = fbm(vec2(p.x * 9., p.y * 6. - uTime * 8.) + 90., vec2(4096.), 4);
+  float streak = smoothstep(.5, .7, f) * smoothstep(.3, .68, fine);
+  float lead = exp(-abs(p.y - front) * 1.6) * (.5 + fine);
+  float shore = min(min(p.x - ${n(POOL.x0)}, ${n(POOL.x1)} - p.x), min(p.y - ${n(POOL.z0)}, ${n(-4)} + (vW.y + 1.3) * 1.6 - p.y));
+  float edge = smoothstep(.55, 0., shore + (fine - .5) * .5) * .8;
+  return clamp(max(max(streak, lead), edge), 0., 1.) * smoothstep(front + .6, front - .2, p.y) * uRush.x;
 }
 void main(){
   vec3 view = cameraPosition - vW; float dist = length(view); view /= dist;
@@ -64,7 +75,7 @@ void main(){
         ? `float glint = pow(max(dot(back, uMoon), 0.), 260.); col += uMoonColor * min(glint, 1.) * .5 / alpha;
     vec3 g = glow(vW.xz + rip * .12); alpha = max(alpha, clamp(g.b, 0., 1.)); col += g / alpha;
     float far = ${n(LIGHTING.fogDensity)} * dist; far = 1. - exp(-far * far); col = mix(col, uHaze, far); alpha = mix(alpha, 1., far);`
-        : ''
+        : `if (uRush.x > 0.) { float w = foam(vW.xz + rip * .2) * (.25 + .75 * exp(-dist * .13)); col = mix(col, vec3(.17, .215, .23), w); alpha = max(alpha, w * .85); }`
     }
     gl_FragColor = vec4(col, alpha);
   }
@@ -98,6 +109,8 @@ const uniforms = (ripple: Texture) => ({
   textureMatrix: { value: null as unknown },
   tRipple: { value: ripple },
   uMoonColor: { value: new Color(LIGHTING.moon.color) },
+  /** How much foam, 0 to 1, and seconds since the sea broke in. */
+  uRush: { value: new Vector2() },
 });
 
 /** Stands in for the mirror's own matrix where there is no mirror. */
@@ -153,9 +166,14 @@ export function Sea({ look, ripple }: { look: Look; ripple: Texture }) {
   }, [sea, size.width, size.height, dpr, look.mirror]);
 
   // The one place that moves the water: the surfaces and everything that is darkened by being under them.
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     seaUniforms.uTime.value = clock.elapsedTime;
     sea.position.y = seaUniforms.uSea.value = levelAt(harbourClock.played);
+    const rush = (pool.material as ShaderMaterial).uniforms.uRush.value as Vector2;
+    // A new run or a new breach begins with none; it dies away once the water is level with the sea.
+    if (!livePool.p.rush) rush.x = Math.max(0, rush.x - dt / 3);
+    else if (rush.x === 0) rush.set(1, 0);
+    rush.y += dt;
     pool.position.y = seaUniforms.uPool.value = livePool.p.level;
   });
 

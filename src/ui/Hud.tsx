@@ -5,6 +5,7 @@ import { inEnding, inIntro, useGame } from '../levels/level01/story/store';
 import { useBell } from '../levels/level01/bell';
 import { componentsFound, componentStatus, objective, prompt, type LineId } from '../levels/level01/story/story';
 import { labelOf, FINDS, useFindOffer } from '../levels/level01/finds';
+import { useArsenal } from '../levels/level01/arsenal';
 import { usePipeItem } from '../levels/level01/melee';
 import { Ammo } from './Ammo';
 import { Countdown } from './Countdown';
@@ -86,6 +87,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
   const notice = useGame((s) => s.notice?.text);
   const pipeHere = usePipeItem((s) => s.offered);
   const find = useFindOffer((s) => s.offered);
+  const hasBazooka = useArsenal((s) => s.a.bazooka.owned);
   if (!playing) return null;
   if (intro) return <Cinematic isTouch={isTouch} />;
   if (ending) return <EndingCards />;
@@ -126,7 +128,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
         <p className="hint">
           E interact · F flashlight · Shift run · Space jump · C crouch · V dodge · H bandage · M map · J journal · Esc pause
           {PIPE_ENABLED && story.weapon && ' · Click swing · Right click swing hard'}
-          {PIPE_ENABLED && ' · 1-3 weapons · R reload'}
+          {PIPE_ENABLED && ` · 1-${hasBazooka ? 4 : 3} weapons · R reload`}
         </p>
       )}
     </>

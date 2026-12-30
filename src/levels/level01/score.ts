@@ -38,6 +38,8 @@ interface Store {
   last: number;
   load: (score?: Score) => void;
   add: (kind: Award, id: string) => void;
+  /** Takes points away, for something bought. What they were given for stays counted. */
+  spend: (points: number) => void;
   tick: (dt: number) => void;
   /** Keeps the total if it is the best yet. */
   finish: () => void;
@@ -51,6 +53,7 @@ export const useScore = create<Store>((set, get) => ({
     const out = award(get().score, kind, id);
     if (out.points) set({ score: out.score, last: out.points });
   },
+  spend: (points) => set((s) => ({ score: { ...s.score, total: Math.max(0, s.score.total - points) }, last: 0 })),
   tick: (dt) => {
     const score = tickScore(get().score, dt);
     if (score !== get().score) set({ score });

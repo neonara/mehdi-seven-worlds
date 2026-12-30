@@ -51,7 +51,11 @@ export type Happening =
   /** A pipe blow reached it: what it did, for the view and the camera. */
   | { kind: 'blow'; blow: BlowRecord }
   /** Its Resolve ran out. */
-  | { kind: 'driven'; id: string };
+  | { kind: 'driven'; id: string }
+  /** The player's power took hold of it. */
+  | { kind: 'frozen' }
+  /** It is dead, and does not come back. */
+  | { kind: 'killed'; id: string };
 
 export function createEncounter(seed = 1) {
   return {
@@ -87,6 +91,8 @@ export function stepEncounter(
   dt: number,
   /** What the player has done to it since the last frame. */
   stimuli: readonly Stimulus[] = [],
+  /** Every bug is dead, so it can be killed. */
+  mortal = false,
 ): Happening[] {
   const out: Happening[] = [];
   const w = e.watcher;
@@ -124,7 +130,7 @@ export function stepEncounter(
   // The story's own hunt, or the bell, takes over from a provoked one.
   if (e.provoked && natural !== 'glimpse') e.provoked = false;
   const stage = e.grace > 0 ? 'absent' : e.provoked ? 'hunting' : natural;
-  for (const event of updateWatcher(w, { player, stage, noises, stimuli }, world, dt)) {
+  for (const event of updateWatcher(w, { player, stage, noises, stimuli, mortal }, world, dt)) {
     if (watcherSignal.events.length < 32) watcherSignal.events.push(event);
     // A stagger does not score. Breaking a segment of its Resolve does, and driving it off scores more.
     if (event === 'blow') {
@@ -133,6 +139,10 @@ export function stepEncounter(
       out.push({ kind: 'stunned', id: `watcher-${e.seed}-stun-${++e.stuns}` });
     } else if (event === 'driven') {
       out.push({ kind: 'driven', id: `watcher-${e.seed}-driven-${++e.drives}` });
+    } else if (event === 'frozen') {
+      out.push({ kind: 'frozen' });
+    } else if (event === 'killed') {
+      out.push({ kind: 'killed', id: `watcher-${e.seed}-killed` });
     } else if (event === 'windup') {
       e.swing++;
       e.dodgedSwing = false;
@@ -198,10 +208,14 @@ export type Threat =
   /** Out of Resolve (or shoved off): pulling back and out of the fight. */
   | 'driven'
   /** Back from a drive-off and not yet on to you. */
-  | 'returning';
+  | 'returning'
+  /** Held still by the player's power. */
+  | 'frozen'
+  /** Killed, and going down. */
+  | 'dead';
 
 /** Levels that show its Resolve: the ones in which a blow can matter. */
-export const SHOWS_RESOLVE: ReadonlySet<Threat> = new Set<Threat>(['seen', 'striking', 'staggered', 'recovering', 'driven', 'returning']);
+export const SHOWS_RESOLVE: ReadonlySet<Threat> = new Set<Threat>(['seen', 'striking', 'staggered', 'recovering', 'driven', 'returning', 'frozen']);
 
 /**
  * What the player is warned of. The game has no sound yet, so this is the only warning from behind,
@@ -223,7 +237,9 @@ export function threat(
   let level: Threat = 'calm';
   if (w.present && w.stage === 'hunting') {
     const near = distance(w, player) <= 20;
-    if (w.state === 'withdraw') level = near ? 'driven' : 'calm';
+    if (w.dying > 0) level = 'dead';
+    else if (w.frozen > 0) level = 'frozen';
+    else if (w.state === 'withdraw') level = near ? 'driven' : 'calm';
     else if (w.state === 'stunned') level = 'staggered';
     else if (w.state === 'attack' && !w.struck) level = 'striking';
     else if (w.open > 0) level = 'recovering';

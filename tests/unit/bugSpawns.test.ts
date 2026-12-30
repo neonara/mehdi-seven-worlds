@@ -6,6 +6,8 @@ import { FINDS, spotOf } from '../../src/levels/level01/finds';
 import { SPOTS } from '../../src/levels/level01/interactables';
 import { collidersFor, wallsFor } from '../../src/levels/level01/level01.colliders';
 import { BOUNDS, SPAWN } from '../../src/levels/level01/level01.config';
+import { award, newScore } from '../../src/core/combat/score';
+import { hasPower } from '../../src/levels/level01/watcher/power';
 import { PIPE_SPOT } from '../../src/levels/level01/pipeSpot';
 
 describe('bug spawn points', () => {
@@ -17,6 +19,13 @@ describe('bug spawn points', () => {
       expect(BUG_SPAWNS.filter((s) => s.kind === kind).length).toBeLessThanOrEqual(BUG_CAPS[kind]);
       expect(BUGS[kind].points).toBeGreaterThan(0);
     }
+  });
+
+  it('number ten, every one of which can score, or the freeze power could never be earned', () => {
+    expect(BUG_SPAWNS).toHaveLength(10);
+    let score = newScore();
+    for (const s of BUG_SPAWNS) score = award(score, s.kind, s.id).score;
+    expect(hasPower(score.given)).toBe(true);
   });
 
   it('stand clear of every wall and prop, inside the village, with room to move', () => {

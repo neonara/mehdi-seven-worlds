@@ -127,7 +127,32 @@ export const FIREARMS = {
     recoil: { pitch: 0.012, roll: 0.004 },
     ammoFind: 30,
   },
+  /** Bought, not found (BAZOOKA.price). One rocket in the tube; what it does is its blast, below. */
+  bazooka: {
+    name: 'Bazooka',
+    magazine: 1,
+    spare: 3,
+    carry: 3,
+    interval: 0.6,
+    auto: false,
+    reload: 2.2,
+    dry: 0.3,
+    damage: 0,
+    range: 60,
+    spread: 0,
+    bloom: 0,
+    settle: 4,
+    recoil: { pitch: 0.06, roll: 0.012 },
+    ammoFind: 0,
+  },
 } as const;
+
+/**
+ * The bazooka. `price` is in points, spent when it is bought. The rocket flies at `speed` metres a second. The blast
+ * does `damage` to a bug or a breakable within `core` metres, down to `edge` of it at `radius`; walls stop it, and it
+ * never hurts the player. The Watcher loses `resolve` to it, and a strike under way is stopped.
+ */
+export const BAZOOKA = { price: 600, speed: 32, blast: { damage: 320, core: 1, radius: 3.5, edge: 0.35, resolve: 40 } } as const;
 
 /** What a bullet that finds nothing alive still does: how far a dry-fire click reaches the player's ears and so on is audio. */
 export const BULLET = {
@@ -197,4 +222,4 @@ export const BREAKABLES = {
 } as const;
 
 /** How many of each may be alive at once. */
-export const BUG_CAPS = { crawler: 4, shellback: 1 } as const;
+export const BUG_CAPS = { crawler: 8, shellback: 2 } as const;

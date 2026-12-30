@@ -101,7 +101,7 @@ export function createPlaceSound() {
       if (now.target === 'wheel' && now.hold > 0 && was.hold === 0) out.play.push({ id: 'harbour.wheel' });
       // Let go before it locked.
       if (was.hold > 0 && now.hold === 0 && was.target === 'wheel' && !turned) out.stop.push('harbour.wheel');
-      if (turned && trapped(now.pool)) out.play.push({ id: 'harbour.flood', position: CANNERY });
+      if ((turned && trapped(now.pool)) || (now.pool.rush && !was.pool.rush)) out.play.push({ id: 'harbour.flood', position: CANNERY });
 
       // A valve turned out of its order turns all the same: they all go back.
       if (now.q.valves !== was.q.valves && VALVES.includes(was.target)) {

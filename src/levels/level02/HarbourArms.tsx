@@ -1,5 +1,6 @@
 /**
- * Mehdi's arms in World 2: the arms World 1 uses, with the storm lantern in the right hand and the paraffin can in the left.
+ * Mehdi's arms in World 2: the arms World 1 uses, with the storm lantern in the right hand, and in the left the paraffin can and,
+ * at the end, the key fragment.
  * What they do is chosen by player/arms/animator; this draws it, hangs what is carried from the hands, and lights them by
  * the lantern's own flame.
  */
@@ -18,6 +19,7 @@ import { createSway } from '../../player/arms/sway';
 import { body } from '../../player/body';
 import { createGait } from '../../player/gait';
 import { useVitals } from '../../player/vitals';
+import { FRAGMENT_URL, keyFragment } from './look/keyFragment';
 import { paraffinCan } from './look/paraffin';
 import { LANTERN_HOLD, stormLantern } from './look/stormLantern';
 import { useQuest } from './quest/store';
@@ -35,6 +37,11 @@ const CLOTH_TINT = new Color(7, 3, 0.85);
 /** Both as posed (scripts/assets/lantern/carry.py). */
 const LANTERN_SCALE = 0.8;
 const CAN_SCALE = 0.8;
+/** The key fragment is held by its stem: its size, and how far its middle stands above the fist's. */
+const PIECE_SCALE = 0.55;
+const PIECE_UP = 0.068;
+/** Turned about its stem until its ring faces the eye. */
+const PIECE_FACE = 1.45;
 /** The top of the can's handle, in its own metres. */
 const CAN_HOLD = 0.333;
 /** The flame, in the lantern's own metres. */
@@ -144,19 +151,26 @@ function createHung(hold: Object3D, length: number) {
 }
 
 export function HarbourArms() {
-  const [gltf, carry] = useLoader(GLTFLoader, [ARMS_URL, CARRY_URL]);
+  const [gltf, carry, found] = useLoader(GLTFLoader, [ARMS_URL, CARRY_URL, FRAGMENT_URL]);
   const arms = useMemo(() => prepare(gltf, carry), [gltf, carry]);
   const things = useMemo(() => {
-    const [lantern, can] = [stormLantern(), paraffinCan(true)];
+    const [lantern, can, piece] = [stormLantern(), paraffinCan(true), keyFragment(found.scene)];
     lantern.group.scale.setScalar(LANTERN_SCALE);
     can.group.scale.setScalar(CAN_SCALE);
     const hung = { right: createHung(arms.holds.right, LANTERN_HOLD * LANTERN_SCALE), left: createHung(arms.holds.left, CAN_HOLD * CAN_SCALE) };
     hung.right.group.add(lantern.group);
     hung.left.group.add(can.group);
-    [lantern.group, can.group].forEach((g) => g.traverse(inFront));
-    return { lantern, can, hung };
-  }, [arms]);
-  useEffect(() => () => void (arms.dispose(), things.lantern.dispose(), things.can.dispose()), [arms, things]);
+    // Held, not hung: its stem lies along the grip and its face is turned to the eye.
+    const held = new Group();
+    held.position.x = PIECE_UP;
+    held.rotation.set(0, PIECE_FACE, -Math.PI / 2, 'ZYX');
+    held.scale.setScalar(PIECE_SCALE);
+    held.add(piece.model);
+    arms.holds.left.add(held);
+    [lantern.group, can.group, held].forEach((g) => g.traverse(inFront));
+    return { lantern, can, hung, held, piece };
+  }, [arms, found]);
+  useEffect(() => () => void (arms.dispose(), things.lantern.dispose(), things.can.dispose(), things.piece.dispose()), [arms, things]);
   const animator = useMemo(createArmsAnimator, []);
   const gait = useMemo(createGait, []);
   const sway = useMemo(createSway, []);
@@ -172,7 +186,7 @@ export function HarbourArms() {
       useQuest.subscribe((s, was) => {
         // A run begun or continued has not just picked anything up.
         if (s.checkpoint !== was.checkpoint && s.q === s.checkpoint?.q) return;
-        if ((s.q.lantern && !was.q.lantern) || (s.q.paraffin && !was.q.paraffin)) animator.play('pickup');
+        if ((s.q.lantern && !was.q.lantern) || (s.q.paraffin && !was.q.paraffin) || (s.q.fragment && !was.q.fragment)) animator.play('pickup');
         else if ((s.q !== was.q && s.q.office === was.q.office && s.q.cottage === was.q.cottage) || (s.hold > 0 && was.hold === 0)) animator.play('interact');
       }),
     [animator],
@@ -214,7 +228,8 @@ export function HarbourArms() {
         {
           moving: stride.moving && !still.matches, running: stride.running, phase: stride.phase, footfall: stride.footfall, grounded,
           crouched: body.crouch > 0.5, torchOn: false,
-          carry: { right: q.lantern, left: q.paraffin && !q.valves.includes('feed') && !q.lamp },
+          carry: { right: q.lantern, left: q.fragment || (q.paraffin && !q.valves.includes('feed') && !q.lamp) },
+          piece: q.fragment,
         },
         dt,
       );
@@ -248,7 +263,8 @@ export function HarbourArms() {
     const t = clock.elapsedTime;
     now.up.set(Math.sin(now.swing + (still.matches ? 0 : Math.sin(t * 1.7) * 0.02)), 1, 0).applyAxisAngle(X, -body.pitch * (1 - TILT)).normalize();
     things.hung.right.group.visible = shown.current.carry.right;
-    things.hung.left.group.visible = shown.current.carry.left;
+    things.hung.left.group.visible = shown.current.carry.left && !q.fragment;
+    things.held.visible = shown.current.carry.left && q.fragment;
     things.hung.right.hang(now.space, now.up, 0.2);
     things.hung.left.hang(now.space, now.up, Math.PI / 2);
     things.lantern.burn(t, shown.current.carry.right ? 1 : 0);

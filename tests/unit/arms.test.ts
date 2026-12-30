@@ -32,6 +32,8 @@ describe('arms with full hands', () => {
     expect([top(one.left), top(one.right), one.carry]).toEqual([`free_${how}`, `carry_${how}`, { left: false, right: true }]);
     const two = hold(createArmsAnimator(), { ...input, ...both });
     expect([top(two.left), top(two.right), two.carry]).toEqual([`carry_${how}`, `carry_${how}`, { left: true, right: true }]);
+    const piece = hold(createArmsAnimator(), { ...input, ...both, piece: true });
+    expect([top(piece.left), top(piece.right), piece.carry]).toEqual([`piece_${how}`, `carry_${how}`, { left: true, right: true }]);
   });
 
   it('takes the lantern with the right hand, and has it only once the fingers have closed', () => {

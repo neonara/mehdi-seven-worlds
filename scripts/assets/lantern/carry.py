@@ -1,4 +1,5 @@
-"""The arms' poses for World 2: the storm lantern in the right hand, the paraffin can in the left.
+"""The arms' poses for World 2: the storm lantern in the right hand, the paraffin can in the left, and later the
+key fragment.
 
   blender -b --factory-startup --disable-autoexec --python carry.py -- <arms.glb> <build_arms.py> <out.glb> [stills dir]
 
@@ -131,6 +132,12 @@ def free(px=330, py=668):
     return [P3(px, py, 0.50), Vector((20, 900, 0)), V(0.30, 0.52, 0.80), V(-0.30, 0.78, -0.55), curls, 2]
 
 
+
+def piece(px=395, py=530):
+    """The key fragment held up by its stem, thumb uppermost, its ring clear of the fist."""
+    return carried('L', px, py, 0.50, (60, 900), (0.10, 0.97, -0.18), (-0.88, 0.05, -0.42), HOOK_L, 40)
+
+
 CLIPS = {
     'carry_idle': (90, both(lambda t: breath(lantern(), t), lambda t: breath(can(), t))),
     'carry_walk': (30, both(lambda t: stepped(lantern(), t, 0.010, 0.018, 0.012), lambda t: stepped(can(), t, 0.010, 0.016, -0.026))),
@@ -139,6 +146,9 @@ CLIPS = {
     'free_idle': (90, both(lambda t: lantern(), lambda t: breath(free(), t))),
     'free_walk': (30, both(lambda t: lantern(), lambda t: stepped(free(), t, 0.010, 0.016, -0.040))),
     'free_run': (20, both(lambda t: lantern(), lambda t: stepped(free(350, 640), t, 0.020, 0.040, -0.070))),
+    'piece_idle': (90, both(lambda t: lantern(), lambda t: breath(piece(), t))),
+    'piece_walk': (30, both(lambda t: lantern(), lambda t: stepped(piece(), t, 0.010, 0.016, -0.026))),
+    'piece_run': (20, both(lambda t: lantern(), lambda t: stepped(piece(385, 555), t, 0.018, 0.040, -0.050))),
 }
 
 

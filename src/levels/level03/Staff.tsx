@@ -1,7 +1,7 @@
 /** Draws the staff from live.ts and moves their limbs. Orderlies and the Matron are original geometry made here in code. */
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial, type Material } from 'three';
+import { CanvasTexture, Color, DoubleSide, Euler, Group, Mesh, MeshStandardMaterial, RepeatWrapping, SphereGeometry, Vector3, type Material } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useApp } from '../../core/appStore';
@@ -18,40 +18,166 @@ const pivot = (y: number, x: number, mesh: Mesh) => { const g = new Group(); g.p
 
 interface Body { root: Group; torso: Group; arms: [Group, Group]; fore: [Group, Group]; legs: [Group, Group]; head: Group; material: MeshStandardMaterial; flash: number; gait: number; last: { x: number; z: number } }
 
+type Profile = readonly (readonly [number, number])[];
+const near = (d: number, wide: number) => Math.exp(-(d * d) / (2 * wide * wide));
+const mix = (to: string) => { const c = new Color(to); return (into: Color, k: number) => into.lerp(c, clamp(k)); };
+
+/** Weave and creases, as height only: the colour stays on the vertices. One small canvas for everyone. */
+function clothTexture() {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const x = c.getContext('2d')!;
+  let seed = 11;
+  const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  x.fillStyle = '#808080';
+  x.fillRect(0, 0, size, size);
+  // Long soft creases, then the threads.
+  for (let i = 0; i < 90; i++) {
+    const [a, b, turn, long] = [random() * size, random() * size, random() * 0.9 - 0.45 + (random() > 0.75 ? 1.4 : 0), 50 + random() * 150];
+    x.strokeStyle = random() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.13)';
+    x.lineCap = 'round';
+    for (const w of [15, 8, 3]) for (const ox of [-size, 0, size]) for (const oy of [-size, 0, size]) {
+      x.lineWidth = w;
+      x.beginPath();
+      x.moveTo(a + ox, b + oy);
+      x.quadraticCurveTo(a + ox + Math.sin(turn) * long * 0.5 + 9, b + oy + long * 0.5, a + ox + Math.sin(turn) * long, b + oy + Math.cos(turn) * long);
+      x.stroke();
+    }
+  }
+  for (let i = 0; i < size; i += 4) { x.fillStyle = `rgba(0,0,0,${0.05 + random() * 0.06})`; x.fillRect(i, 0, 2, size); x.fillRect(0, i, size, 2); }
+  const t = new CanvasTexture(c);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.repeat.set(1.7, 1.7);
+  t.anisotropy = 4;
+  return t;
+}
+
+const TUNIC: Profile = [[0.34, -0.66], [0.3, -0.36], [0.235, -0.02], [0.25, 0.16], [0.268, 0.33], [0.238, 0.46], [0.16, 0.54], [0.115, 0.6], [0.128, 0.67]];
 function orderlyForms() {
   // A buttoned tunic standing up with nobody in it: dark inside the collar and the cuffs.
-  const torso = new Forms().turned(CLOTH, [[0.33, -0.66], [0.29, -0.34], [0.245, -0.02], [0.27, 0.2], [0.29, 0.36], [0.25, 0.47], [0.15, 0.55], [0.115, 0.61], [0.125, 0.66]], 0.1, 8, 48, 0.72)
-    .tube(HOLLOW, 0, 0.6, 0, 0.1, 0.03).turned(LEATHER, [[0.262, -0.04], [0.268, 0], [0.262, 0.04]], 0, 0, 40, 0.74)
-    // The placket, a breast pocket, and an armband with nothing on it.
-    .box(SHADE, 0.045, 0.16, -0.2, 0.05, 0.62, 0.012, [0.03, 0, 0]).box(SHADE, -0.13, 0.24, -0.19, 0.1, 0.11, 0.012, [0.03, 0.3, 0]);
-  for (let i = 0; i < 5; i++) torso.ball('#8b8a78', 0.045, -0.08 + i * 0.13, -0.209, 0.009);
+  const stain = mix('#1d1712');
+  const torso = new Forms().turned(CLOTH, TUNIC, 0.1, 8, 72, 0.72, { torn: 0.05, tint: (x, y, z, c) => stain(c, near(y + 0.62, 0.1) * 0.7 + near(Math.hypot(x + 0.1, y - 0.02), 0.09) * (z < 0 ? 0.85 : 0)) })
+    .add(new Forms().turned(HOLLOW, [[0.01, 0.5], [0.09, 0.53], [0.108, 0.62]], 0, 0, 24, 0.72).build(), HOLLOW)
+    // Belt and buckle, the placket, a collar standing open, one pocket.
+    .turned(LEATHER, TUNIC, 0.1, 8, 72, 0.72, { low: -0.055, high: 0.03, out: 0.012 }).ring('#6d6650', 0, -0.012, -0.196, 0.026, 0.006)
+    .turned(SHADE, TUNIC, 0.1, 8, 10, 0.72, { low: 0.05, high: 0.55, out: 0.008, arc: 0.24, facing: -0.1 })
+    .turned(SHADE, TUNIC, 0.1, 8, 40, 0.72, { low: 0.575, high: 0.68, out: 0.012, arc: 5.6, facing: Math.PI })
+    .turned(SHADE, TUNIC, 0.1, 8, 10, 0.72, { low: 0.2, high: 0.31, out: 0.009, arc: 0.42, facing: 0.62 });
+  for (let i = 0; i < 5; i++) torso.blob('#8b8a78', 0.02, 0.09 + i * 0.09, -0.212 - (i === 2 || i === 3 ? 0.004 : 0) + (i === 4 ? 0.012 : 0), 0.011, 0.011, 0.006);
+  // Restraint straps, undone, hang from the belt.
+  for (const [x, z, l] of [[-0.2, -0.11, 0.36], [0.22, 0.06, 0.44]] as const) torso.box(LEATHER, x * 1.13, -0.04 - l / 2, z * 1.2, 0.034, l, 0.007, [0.05, 0.6 * Math.sign(x), x * 0.35]).ring('#6d6650', x * 1.13 + x * 0.35 * l * 0.5, -0.05 - l, z * 1.2, 0.022, 0.004);
   // The cap floats where a head would be.
-  const head = new Forms().tube(SHADE, 0, 0.29, 0, 0.13, 0.1, undefined, 0.15, 18).tube(CLOTH, 0, 0.35, 0, 0.155, 0.03, undefined, 0.15, 18).box(LEATHER, 0, 0.245, -0.13, 0.18, 0.015, 0.1);
-  const upper = new Forms().turned(CLOTH, [[0.07, -0.35], [0.082, -0.2], [0.098, -0.03], [0.07, 0.07], [0.01, 0.1]], 0.12, 5, 20);
-  const lower = new Forms().turned(CLOTH, [[0.088, -0.33], [0.078, -0.2], [0.072, 0.02]], 0.12, 5, 20).tube(HOLLOW, 0, -0.332, 0, 0.066, 0.01).tube(LEATHER, 0, -0.42, 0, 0.02, 0.26);
-  const leg = new Forms().turned(SHADE, [[0.105, -0.82], [0.085, -0.5], [0.1, -0.2], [0.125, 0.04]], 0.12, 5, 20).box(LEATHER, 0, -0.84, -0.05, 0.12, 0.09, 0.28);
+  const head = new Forms().turned(SHADE, [[0.122, 0.235], [0.128, 0.3], [0.17, 0.345], [0.165, 0.375], [0.09, 0.388], [0.005, 0.385]], 0.03, 5, 40, 1.08)
+    .turned(LEATHER, [[0.124, 0.24], [0.129, 0.262], [0.13, 0.275]], 0, 0, 40, 1.1, { out: 0.003 })
+    .turned(HOLLOW, [[0.12, 0.24], [0.1, 0.29], [0.005, 0.3]], 0, 0, 28, 1.06)
+    .add(new SphereGeometry(0.14, 24, 4, 0, Math.PI, 1.2, 0.35).scale(1, 0.55, 1.05).rotateY(Math.PI).toNonIndexed(), LEATHER, [0, 0.213, -0.05]).blob('#8b8a78', 0, 0.305, -0.148, 0.014, 0.018, 0.006);
+  const upper = new Forms().turned(CLOTH, [[0.066, -0.36], [0.08, -0.22], [0.1, -0.05], [0.094, 0.04], [0.05, 0.1], [0.005, 0.115]], 0.13, 5, 28);
+  const lower = new Forms().turned(CLOTH, [[0.092, -0.33], [0.08, -0.22], [0.074, -0.08], [0.068, 0.03]], 0.13, 5, 28, 1, { torn: 0.03 })
+    .turned(SHADE, [[0.092, -0.33], [0.088, -0.28], [0.082, -0.24]], 0.05, 5, 28, 1, { out: 0.006 }).turned(HOLLOW, [[0.005, -0.27], [0.06, -0.275], [0.086, -0.318]], 0, 0, 20)
+    // What it carries, held by nothing.
+    .tube(LEATHER, 0, -0.45, 0, 0.021, 0.3, undefined, 0.016, 14).ring('#6d6650', 0, -0.34, 0, 0.019, 0.005, [Math.PI / 2, 0, 0]).blob(LEATHER, 0, -0.6, 0, 0.025, 0.03, 0.025);
+  const leg = new Forms().turned(SHADE, [[0.108, -0.79], [0.088, -0.56], [0.092, -0.4], [0.112, -0.16], [0.125, 0.04]], 0.12, 5, 28, 1, { torn: 0.03 })
+    .turned(LEATHER, [[0.062, -0.875], [0.06, -0.8], [0.068, -0.7]], 0.03, 5, 20).blob(LEATHER, 0, -0.855, -0.075, 0.056, 0.042, 0.13).box('#0f0b09', 0, -0.885, -0.055, 0.1, 0.02, 0.25);
   return { torso: torso.build(), head: head.build(), upper: upper.build(), lower: lower.build(), leg: leg.build() };
 }
+
+const GOWN: Profile = [[0.6, -1.5], [0.5, -1.15], [0.36, -0.55], [0.205, -0.02], [0.235, 0.18], [0.265, 0.34], [0.235, 0.47], [0.11, 0.58], [0.066, 0.68], [0.06, 0.84]];
+const SKIN = '#4c483f', WRAP = '#5f5a4a';
+/** A gaunt face, eyes under a bandage: a ball with everything pushed in or drawn out of it. Front is -z. */
+function face(f: Forms) {
+  const dark = mix('#130807'), hollow = mix('#3d3a35'), wrap = mix(WRAP), hair = mix('#26241f'), seep = mix('#3a1a12');
+  const band = (y: number) => clamp((0.047 - Math.abs(y - 0.04)) * 160);
+  const scalp = (y: number, z: number) => clamp((y - 0.085 + z * 0.75) * 60) * (1 - band(y));
+  f.sculpt(SKIN, (d) => {
+    const { x, y, z } = d;
+    const side = Math.abs(x);
+    const front = clamp(-z * 1.6);
+    const wrapped = clamp((0.3 - Math.abs(y - 0.24)) * 12);
+    let out = 0.07 * near(y - 0.45, 0.3) * front;                                           // brow
+    out += (0.055 * near(side - 0.56, 0.16) * near(y + 0.02, 0.14)) * front;                // cheekbones
+    out -= (0.15 * near(side - 0.5, 0.17) * near(y + 0.42, 0.2)) * front;                   // hollow cheeks
+    out -= 0.05 * near(side - 0.95, 0.16) * near(y - 0.35, 0.25);                           // temples
+    out += (0.07 * near(x, 0.2) * near(y + 0.93, 0.16) + 0.03 * near(side - 0.42, 0.16) * near(y + 0.78, 0.14)) * front; // jaw
+    const nose = near(x, 0.075 + 0.05 * near(y + 0.14, 0.1)) * clamp((y + 0.22) * 14) * clamp((0.42 - y) * 2.2) * front;
+    out += 0.27 * nose * (1 - wrapped * 0.45);
+    out -= 0.12 * near(side - 0.33, 0.13) * near(y - 0.2, 0.12) * front * (1 - wrapped);     // sockets
+    out += 0.03 * near(x, 0.17) * near(y + 0.68, 0.05) * front;                              // lower lip
+    out -= 0.26 * near(x, 0.2) * near(y + 0.54 + x * x * 1.3, 0.095) * front;                // the mouth, open and turned down
+    d.set(x * 0.1 * (1 - 0.2 * clamp(-y)), y * 0.175, z * (z < 0 ? 0.118 : 0.128)).multiplyScalar(1 + out);
+    const b = band(d.y);
+    // Strips laid over one another, not quite level; and hair scraped back.
+    const strip = 0.5 + 0.5 * Math.sin((d.y + d.x * 0.18) * 260 + Math.sin(d.z * 30));
+    d.multiplyScalar(1 + b * (0.05 + 0.035 * strip) + scalp(d.y, d.z) * (0.05 + 0.014 * Math.sin(d.x * 420)));
+    return d;
+  }, (x, y, z, c) => {
+    const front = z < -0.04 ? 1 : 0;
+    hollow(c, 0.75 * near(Math.abs(x) - 0.052, 0.018) * near(y + 0.07, 0.03) * front);
+    dark(c, 1.7 * near(x, 0.019) * near(y + 0.093 + x * x * 26, 0.0135) * front);
+    hair(c, scalp(y, z));
+    wrap(c, band(y));
+    // The edge of each strip is grey; and where the eyes were, it has come through, and run.
+    dark(c, 0.5 * band(y) * clamp(Math.sin((y + x * 0.18) * 260 + Math.sin(z * 30)) * -4 - 2.6));
+    seep(c, 0.85 * front * near(Math.abs(x) - 0.038, 0.0035) * clamp((0.02 - y) * 60) * clamp((y + 0.075) * 40));
+    seep(c, 1.15 * front * near(Math.abs(x) - 0.036, 0.013) * near(y - 0.034 + Math.max(0, 0.02 - y) * 0.6, 0.016));
+  }, 128, 96);
+}
+/** A long hand hanging from y: palm, thumb, four jointed fingers a little curled. */
+function hand(f: Forms, y: number) {
+  const NAIL = '#4d4433';
+  f.blob(SKIN, 0, y - 0.05, -0.004, 0.036, 0.066, 0.018);
+  for (let k = 0; k < 5; k++) {
+    const thumb = k === 4;
+    const long = thumb ? 0.075 : [0.1, 0.115, 0.108, 0.088][k];
+    const lean = thumb ? 0.6 : (k - 1.5) * 0.09;
+    const p = new Vector3(thumb ? 0.03 : (k - 1.5) * 0.019, y - (thumb ? 0.035 : 0.1), -0.006);
+    let curl = thumb ? 0.3 : 0.12;
+    for (let j = 0; j < 3; j++) {
+      const l = long * [1, 0.8, 0.62][j], r = [0.0088, 0.0074, 0.006][j];
+      const step = new Vector3(0, -l, 0).applyEuler(new Euler(curl, 0, lean));
+      const mid = p.clone().addScaledVector(step, 0.5);
+      f.blob(SKIN, p.x, p.y, p.z, r * 1.35, r * 1.35, r * 1.35, undefined, 8).tube(j === 2 ? NAIL : SKIN, mid.x, mid.y, mid.z, r * (j === 2 ? 0.25 : 0.82), l, [curl, 0, lean], r, 8);
+      p.add(step);
+      curl += 0.24;
+    }
+  }
+}
 function matronForms() {
-  const DRESS = '#1b2120', APRON = '#59605a', SKIN = '#77756a', WRAP = '#8b8878';
-  const torso = new Forms().turned(DRESS, [[0.62, -1.5], [0.5, -1.1], [0.36, -0.5], [0.22, 0], [0.28, 0.35], [0.26, 0.5], [0.1, 0.62], [0.075, 0.82]], 0.13, 11, 64, 0.8)
-    .box(APRON, 0, -0.62, -0.31, 0.5, 1.15, 0.02, [-0.17, 0, 0]).box(APRON, 0, 0.24, -0.235, 0.32, 0.5, 0.02, [0.03, 0, 0]).ring(APRON, 0, 0, 0, 0.23, 0.03, [Math.PI / 2, 0, 0]);
+  const DRESS = '#1c2221', APRON = '#625f52';
+  const old = mix('#2a1710'), damp = mix('#0c0f0e');
+  const stained = (x: number, y: number, z: number, c: Color) => { old(c, 0.9 * near(Math.hypot(x - 0.06, (y + 0.42) * 0.6), 0.1) + 0.8 * near(Math.hypot(x + 0.13, (y + 0.8) * 0.5), 0.07) + 0.55 * near(Math.hypot(x + 0.05, y - 0.22), 0.06) + 0.4 * clamp((-1.05 - y) * 4) * (0.6 + 0.4 * Math.sin(x * 40 + z * 9))); };
+  const cut = [0.085, 11, 96, 0.8] as const;
+  const torso = new Forms().turned(DRESS, GOWN, ...cut, { high: 0.69, torn: 0.09, tint: (_x, y, _z, c) => damp(c, clamp((-0.9 - y) * 1.4)) })
+    // The apron goes round her with the dress, skirt and bib, and is tied behind.
+    .turned(APRON, GOWN, ...cut, { low: -1.3, high: -0.01, out: 0.014, arc: 2.3, torn: 0.06, tint: stained })
+    .turned(APRON, GOWN, ...cut, { low: 0, high: 0.4, out: 0.012, arc: 1.25, tint: stained })
+    .turned(APRON, GOWN, ...cut, { low: -0.045, high: 0.04, out: 0.02 })
+    .turned(WRAP, GOWN, 0, 0, 40, 0.8, { low: 0.63, high: 0.72, out: 0.012 })
+    .turned(SKIN, [[0.064, 0.66], [0.052, 0.74], [0.056, 0.86]], 0.05, 5, 28);
+  for (const s of [-1, 1]) torso.box(APRON, s * 0.14, 0.44, -0.12, 0.045, 0.2, 0.01, [0.65, 0, s * 0.25]).box(APRON, s * 0.05, -0.3, 0.22 + 0.03, 0.05, 0.5, 0.008, [-0.12, 0, s * 0.12]);
+  for (let i = 0; i < 3; i++) torso.blob('#8f8a72', 0, 0.44 + i * 0.05, -0.19 + i * 0.043, 0.009, 0.009, 0.006);
   // Keys, scissors and a stopped watch hang from her belt.
-  torso.ring('#b9a05a', 0.24, -0.12, -0.1, 0.05, 0.008).tube('#b9a05a', 0.24, -0.24, -0.1, 0.01, 0.16).tube('#a7adaa', -0.24, -0.2, -0.12, 0.012, 0.26);
-  // A bandage where her eyes would be, and large ears bared to listen.
-  const head = new Forms().add(new Forms().turned(SKIN, [[0.02, -0.17], [0.075, -0.13], [0.115, 0], [0.12, 0.09], [0.08, 0.19], [0.01, 0.225]], 0, 0, 26).build(), SKIN)
-    .ring(WRAP, 0, 0.045, 0, 0.115, 0.032, [Math.PI / 2, 0, 0]).ring(WRAP, 0, 0.02, 0, 0.117, 0.018, [Math.PI / 2 + 0.12, 0, 0]);
-  for (const s of [-1, 1]) head.ring(SKIN, s * 0.135, 0.03, 0.01, 0.045, 0.014, [0, Math.PI / 2, 0]);
-  head.box('#2a1210', 0, -0.085, -0.098, 0.075, 0.012, 0.02).tube(APRON, 0, 0.23, 0.03, 0.13, 0.08, [0.2, 0, 0], 0.17, 20).box(APRON, 0, 0.02, 0.15, 0.3, 0.5, 0.02, [-0.12, 0, 0]);
-  const upper = new Forms().tube(DRESS, 0, -0.26, 0, 0.055, 0.56, undefined, 0.085, 12);
-  const lower = new Forms().tube(SKIN, 0, -0.32, 0, 0.028, 0.64, undefined, 0.04, 10).ring(WRAP, 0, -0.03, 0, 0.05, 0.018, [Math.PI / 2, 0, 0]);
-  for (let k = 0; k < 4; k++) lower.tube(SKIN, -0.036 + k * 0.024, -0.78, -0.015, 0.005, 0.3, [0.12, 0, (k - 1.5) * -0.07], 0.01, 6);
+  torso.ring('#8a7746', 0.2, -0.1, -0.16, 0.036, 0.005, [0, 0.5, 0]);
+  for (const k of [-1, 0, 1]) torso.tube('#8a7746', 0.2 + k * 0.018, -0.19, -0.17, 0.005, 0.12, [0, 0, k * 0.16], 0.005, 8).box('#8a7746', 0.211 + k * 0.028, -0.24, -0.17, 0.022, 0.022, 0.004);
+  for (const s of [-1, 1]) torso.tube('#7d8380', -0.2 + s * 0.012, -0.21, -0.17, 0.003, 0.2, [0, 0, s * 0.09], 0.009, 8).ring('#7d8380', -0.2 - s * 0.018, -0.1, -0.165, 0.018, 0.004);
+  torso.blob('#8f8a72', -0.11, 0.3, -0.225, 0.024, 0.024, 0.008);
+  const head = new Forms();
+  face(head);
+  // Large ears, bared to listen.
+  for (const s of [-1, 1]) head.blob(SKIN, s * 0.108, 0.02, 0.012, 0.01, 0.05, 0.03, [0.15, s * 0.45, 0]).ring(SKIN, s * 0.119, 0.026, 0.014, 0.031, 0.0075, [0.15, Math.PI / 2 + s * 0.45, 0]).blob('#2b2521', s * 0.118, 0.015, 0.008, 0.005, 0.016, 0.011, [0.15, s * 0.45, 0]);
+  // A folded cap, and its veil down her back.
+  head.turned(APRON, [[0.1, 0.105], [0.106, 0.14], [0.1, 0.185], [0.075, 0.208], [0.005, 0.214]], 0.03, 7, 48, 1.12).turned(APRON, [[0.107, 0.112], [0.113, 0.145], [0.119, 0.175], [0.13, 0.208]], 0.02, 5, 48, 1.1, { arc: 3, torn: 0.004 }).turned(DRESS, [[0.11, 0.125], [0.114, 0.14], [0.117, 0.152]], 0, 0, 48, 1.1, { out: 0.003, arc: 3 })
+    .turned(APRON, [[0.22, -0.5], [0.175, -0.3], [0.142, -0.08], [0.124, 0.1], [0.108, 0.18]], 0.1, 9, 48, 1, { arc: 1.9, facing: Math.PI, torn: 0.08, tint: (_x, y, _z, c) => old(c, 0.6 * clamp((-0.25 - y) * 4)) });
+  const upper = new Forms().turned(DRESS, [[0.056, -0.55], [0.062, -0.38], [0.075, -0.2], [0.115, -0.03], [0.1, 0.07], [0.05, 0.13], [0.005, 0.14]], 0.12, 6, 32);
+  const lower = new Forms().turned(DRESS, [[0.066, -0.14], [0.062, -0.05], [0.052, 0.04]], 0.1, 6, 28).turned(WRAP, [[0.07, -0.15], [0.071, -0.12], [0.068, -0.085]], 0.05, 5, 28, 1, { out: 0.004 })
+    .turned(SKIN, [[0.022, -0.67], [0.021, -0.6], [0.027, -0.42], [0.037, -0.22], [0.034, -0.08]], 0.05, 3, 20, 0.85).turned(WRAP, [[0.027, -0.6], [0.03, -0.55], [0.032, -0.47]], 0.09, 4, 20, 0.9, { out: 0.003 });
+  hand(lower, -0.65);
   return { torso: torso.build(), head: head.build(), upper: upper.build(), lower: lower.build(), leg: new Forms().tube(DRESS, 0, -0.5, 0, 0.05, 0.1).build() };
 }
 
 type Set3 = ReturnType<typeof orderlyForms>;
-function assemble(g: Set3, hip: number, shoulder: number, wide: number, elbow: number, neck: number): Body {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide });
+function assemble(g: Set3, cloth: CanvasTexture, hip: number, shoulder: number, wide: number, elbow: number, neck: number): Body {
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide, bumpMap: cloth, bumpScale: 2.2 });
   const mesh = (geometry: Set3['torso']) => new Mesh(geometry, material);
   const root = new Group();
   const torso = new Group();
@@ -80,8 +206,9 @@ export function Staff() {
   const ring = useRef<Mesh>(null);
   const crawler = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}assets/enemies/crawler.glb`);
   const forms = useMemo(() => ({ o: orderlyForms(), m: matronForms() }), []);
-  const orderlies = useMemo(() => new Map(ORDERLIES.map((o) => [o.id, assemble(forms.o, 0.92, 0.42, 0.31, 0.32, 0.6)])), [forms]);
-  const matron = useMemo(() => assemble(forms.m, 1.5, 0.46, 0.3, 0.52, 0.93), [forms]);
+  const cloth = useMemo(clothTexture, []);
+  const orderlies = useMemo(() => new Map(ORDERLIES.map((o) => [o.id, assemble(forms.o, cloth, 0.92, 0.42, 0.29, 0.32, 0.6)])), [forms, cloth]);
+  const matron = useMemo(() => assemble(forms.m, cloth, 1.5, 0.44, 0.255, 0.52, 0.93), [forms, cloth]);
   const sutures = useMemo(() => new Map(SUTURES.map((s) => {
     const group = new Group();
     const model = clone(crawler.scene);
@@ -118,9 +245,10 @@ export function Staff() {
       at.clear();
       for (const b of [...orderlies.values(), matron]) b.material.dispose();
       for (const s of sutures.values()) s.materials.forEach((m) => m.dispose());
+      cloth.dispose();
       for (const g of [...Object.values(forms.o), ...Object.values(forms.m)]) g.dispose();
     };
-  }, [orderlies, matron, sutures, forms]);
+  }, [orderlies, matron, sutures, forms, cloth]);
 
   useFrame(({ clock, camera }, delta) => {
     const dt = useApp.getState().phase === 'playing' ? Math.min(delta, 0.1) : 0;

@@ -363,7 +363,7 @@ test.describe('World 2 Step A, bandages', () => {
   });
 });
 
-/** Mean brightness (0-255) of the middle of the picture: clear of the HUD and of the lantern held in the corner. */
+/** Mean brightness (0-255) of the middle of the picture: clear of the HUD, and above Mehdi's hands and what they hold. */
 async function brightness(page: Page): Promise<number> {
   const png = (await page.screenshot()).toString('base64');
   return page.evaluate(async (data) => {
@@ -376,9 +376,9 @@ async function brightness(page: Page): Promise<number> {
     const g = c.getContext('2d')!;
     g.drawImage(img, 0, 0);
     const x = Math.floor(img.width * 0.2);
-    const y = Math.floor(img.height * 0.3);
+    const y = Math.floor(img.height * 0.2);
     const w = Math.floor(img.width * 0.5);
-    const h = Math.floor(img.height * 0.5);
+    const h = Math.floor(img.height * 0.25);
     const px = g.getImageData(x, y, w, h).data;
     let sum = 0;
     for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
@@ -544,7 +544,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
   });
 }
 
-test("Mehdi's hands: empty, the lantern taken, the wheel, the can and the can poured out", async ({ page }, info) => {
+test("Mehdi's hands: empty, the lantern taken, the wheel, the can, the can poured out and the fragment", async ({ page }, info) => {
   test.setTimeout(120_000);
   const problems = watch(page);
   await finishedWorld1(page);
@@ -553,7 +553,8 @@ test("Mehdi's hands: empty, the lantern taken, the wheel, the can and the can po
   await expect.poll(async () => (await hands()).right).toBe('idle');
   expect((await hands()).holds).toEqual({ left: false, right: false });
 
-  // The lantern: the right hand goes out for it, and it stays in that hand.
+  // The lantern: the right hand goes out for it, and it stays in that hand. The first message has to be read before it.
+  await page.evaluate(() => window.__harbour!.quest.setState((s) => ({ q: { ...s.q, bottles: ['b1'] } })));
   await standAt(page, 'lantern');
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await hands()).right, { intervals: [30] }).toBe('pickup');
@@ -596,5 +597,14 @@ test("Mehdi's hands: empty, the lantern taken, the wheel, the can and the can po
   // Poured: the hand is empty again.
   await page.evaluate(() => window.__harbour!.quest.setState((s) => ({ q: { ...s.q, valves: ['air', 'feed'] } })));
   await expect.poll(async () => (await hands()).holds).toEqual({ left: false, right: true });
+
+  // The fragment, held up in the left hand.
+  await page.evaluate(() => window.__harbour!.quest.setState((s) => ({ q: { ...s.q, lamp: true, taken: 6, fragment: true } })));
+  await expect.poll(async () => (await hands()).left).toBe('piece_idle');
+  const found = await hands();
+  expect(found.holds).toEqual({ left: true, right: true });
+  expect(found.hands.left[0]).toBeGreaterThan(0.2);
+  expect(found.hands.left[0]).toBeLessThan(0.45);
+  await page.screenshot({ path: info.outputPath('arms-3-fragment.png') });
   expect(problems).toEqual([]);
 });

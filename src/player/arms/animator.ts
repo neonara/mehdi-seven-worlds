@@ -36,7 +36,7 @@ export const PIPE_CLIP_SECONDS = {
   pipe_heavy: 27 / 30,
 } as const;
 
-/** World 2's: the storm lantern in the right hand, the paraffin can in the left (scripts/assets/lantern/carry.py). */
+/** World 2's: the storm lantern in the right hand, the paraffin can or the key fragment in the left (scripts/assets/lantern/carry.py). */
 export const CARRY_CLIP_SECONDS = {
   carry_idle: 3,
   carry_walk: 1,
@@ -45,6 +45,9 @@ export const CARRY_CLIP_SECONDS = {
   free_idle: 3,
   free_walk: 1,
   free_run: 20 / 30,
+  piece_idle: 3,
+  piece_walk: 1,
+  piece_run: 20 / 30,
 } as const;
 
 export type ClipName = keyof typeof CLIP_SECONDS | keyof typeof PIPE_CLIP_SECONDS | keyof typeof CARRY_CLIP_SECONDS;
@@ -68,6 +71,8 @@ export interface ArmsInput {
   pipe?: boolean;
   /** Which hands are full: a lantern in the right, a can in the left. */
   carry?: Record<Side, boolean>;
+  /** What the left hand carries is the key fragment, held up by its stem. */
+  piece?: boolean;
 }
 
 export interface Layer {
@@ -94,7 +99,7 @@ const BLEND = 12;
 const EASE_IN = 0.08;
 const EASE_OUT = 0.14;
 /** These share a stride, so their place in it comes from the feet. */
-const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run', 'pipe_walk', 'pipe_run', 'carry_walk', 'carry_run', 'free_walk', 'free_run'];
+const IN_STEP: readonly ClipName[] = ['walk', 'run', 'crouch_walk', 'torch_walk', 'torch_run', 'pipe_walk', 'pipe_run', 'carry_walk', 'carry_run', 'free_walk', 'free_run', 'piece_walk', 'piece_run'];
 /** How far through picking something up the fingers have closed on it (build_arms.py). */
 const CLOSED = 0.46;
 /** While the left hand does one of these, the pipe is put out of the way. */
@@ -118,6 +123,7 @@ export function createArmsAnimator() {
     if (input.pipe && side === 'left') {
       return !input.moving || !input.grounded ? 'pipe_idle' : input.running ? 'pipe_run' : 'pipe_walk';
     }
+    if (side === 'left' && input.carry?.left && input.piece) return !input.moving || !input.grounded ? 'piece_idle' : input.running ? 'piece_run' : 'piece_walk';
     if (input.carry?.[side]) return !input.moving || !input.grounded ? 'carry_idle' : input.running ? 'carry_run' : 'carry_walk';
     // Beside a lantern the empty hand stays low, out of its light.
     if (side === 'left' && input.carry?.right) return !input.moving || !input.grounded ? 'free_idle' : input.running ? 'free_run' : 'free_walk';

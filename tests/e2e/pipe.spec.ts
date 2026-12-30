@@ -187,32 +187,58 @@ test('a heavy blow breaks a segment of its Resolve, shows it, and scores', async
 
 test('every blow has a visible result: it is bent back, lit, and knocked away, and your view kicks', async ({ page }) => {
   const problems = watch(page);
-  await arena(page, 2.3);
-  const before = await gapTo(page);
+  await page.clock.install();
+  await arena(page, 9);
+  // From here the game's time moves only when the test says, a sixtieth of a second a frame. The flash lasts an
+  // eighth of a second: on a busy computer one slow frame would hide it, or let the Watcher walk in unseen.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
+  await page.evaluate(() => window.__watcher!.place(8.3, 2, Math.PI / 2));
   await click(page);
-  await expect.poll(async () => (await watcher(page)).blow.n, { intervals: [10] }).toBe(1);
-  const seen = await page.evaluate(async () => {
-    let lean = 0;
-    let flash = 0;
-    let dip = 0;
-    const until = performance.now() + 400;
-    while (performance.now() < until) {
-      const r = window.__watcher!.get().react;
-      lean = Math.max(lean, Math.abs(r.lean));
-      flash = Math.max(flash, r.flash);
+  const look = () =>
+    page.evaluate(() => {
+      const { blow, react, resolve, x, z } = window.__watcher!.get();
+      const p = window.__game!.getState();
       // The view dips below where the player is looking.
-      dip = Math.min(dip, window.__three!().camera.rotation.x - window.__game!.getState().pitch);
-      await new Promise((done) => requestAnimationFrame(done));
-    }
-    return { lean, flash, dip };
-  });
-  expect(seen.lean).toBeGreaterThan(0.1);
-  expect(seen.flash).toBeGreaterThan(0.3);
-  expect(seen.dip).toBeLessThan(-0.003);
+      const dip = window.__three!().camera.rotation.x - p.pitch;
+      return { n: blow.n, gap: Math.hypot(x - p.x, z - p.z), lean: Math.abs(react.lean), flash: react.flash, dip, resolve };
+    });
+  // To the frame the blow lands. It notices you and steps in before that, so the push is counted from there.
+  let met = await look();
+  let now = met;
+  for (let frame = 0; now.n === 0 && frame < 60; frame++) {
+    met = now;
+    await page.clock.runFor(1000 / 60);
+    now = await look();
+  }
+  expect(now.n).toBe(1);
+  const seen = [now];
+  for (let frame = 0; frame < 24; frame++) {
+    await page.clock.runFor(1000 / 60);
+    seen.push(await look());
+  }
+  expect(Math.max(...seen.map((s) => s.lean))).toBeGreaterThan(0.1);
+  expect(Math.max(...seen.map((s) => s.flash))).toBeGreaterThan(0.3);
+  expect(Math.min(...seen.map((s) => s.dip))).toBeLessThan(-0.003);
   // Pushed back by its blow.
-  await expect.poll(() => gapTo(page), { intervals: [50] }).toBeGreaterThan(before + 0.2);
-  expect((await watcher(page)).resolve).toBe(90);
+  expect(Math.max(...seen.map((s) => s.gap))).toBeGreaterThan(met.gap + 0.2);
+  expect(now.resolve).toBe(90);
   await expect(page.locator('.threat.staggered p')).toHaveText('Staggered');
+  expect(problems).toEqual([]);
+});
+
+test('one slow frame does not carry a swing through it: the blow still lands', async ({ page }) => {
+  const problems = watch(page);
+  await page.clock.install();
+  await arena(page, 9);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
+  await page.evaluate(() => window.__watcher!.place(8.3, 2, Math.PI / 2));
+  await click(page);
+  // Into the swing, short of its mark; then a single frame of a fifth of a second, past the end of its window.
+  for (let frame = 0; frame < 13; frame++) await page.clock.runFor(1000 / 60);
+  expect((await watcher(page)).blow.n).toBe(0);
+  await page.clock.fastForward(200);
+  for (let frame = 0; frame < 6; frame++) await page.clock.runFor(1000 / 60);
+  expect((await watcher(page)).blow.n).toBe(1);
   expect(problems).toEqual([]);
 });
 
@@ -447,6 +473,7 @@ test('a found firearm can be chosen with its key; the pipe is put away, cannot b
 
 test('switching works while walking, and a change asked for during a swing is made when the swing ends', async ({ page }) => {
   const problems = watch(page);
+  await page.clock.install();
   await arena(page, 30);
   const slots = slotsRow(page);
   await found(page, 'handgun');
@@ -464,10 +491,16 @@ test('switching works while walking, and a change asked for during a swing is ma
   // A swing needs the pipe, so go back to it; then ask for slot 2 in the middle of a swing.
   await page.keyboard.press('Digit1');
   await expect.poll(() => page.evaluate(() => window.__loadout!.getState().l), { timeout: 3000 }).toMatchObject({ active: 0, to: null, left: 0 });
+  // A change is kept for 0.4 s and a light swing lasts 0.57 s: asked too early it would be dropped, so the game's
+  // time is stopped, and the swing taken to 0.3 s, before the key.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
   await click(page);
+  for (let frame = 0; frame < 19; frame++) await page.clock.runFor(1000 / 60);
+  expect((await arms(page)).left).toBe('pipe_light');
   await page.keyboard.press('Digit2');
   // The swing is not interrupted: slot 1 is still the one in hand at once; then the change is made.
   expect(await page.evaluate(() => window.__loadout!.getState().l.active)).toBe(0);
+  await page.clock.resume();
   await expect(slots.locator('.slot[data-slot="2"]')).toHaveClass(/on/, { timeout: 3000 });
   expect(problems).toEqual([]);
 });

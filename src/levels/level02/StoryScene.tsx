@@ -86,7 +86,7 @@ function LanternRope() {
   );
 }
 
-/** The second key fragment, over the lamp and then in the hand. */
+/** The second key fragment, over the lamp. Taken, it is in Mehdi's hand (HarbourArms). */
 function Fragment() {
   const gltf = useLoader(GLTFLoader, FRAGMENT_URL);
   const piece = useMemo(() => keyFragment(gltf.scene), [gltf]);
@@ -99,15 +99,11 @@ const OVER_THE_LAMP = 1.98;
 
 function Lantern() {
   const taken = useQuest((s) => s.q.lantern);
-  const hasFragment = useQuest((s) => s.q.fragment && !s.q.ended);
   const lanternUp = useRise(taken, 0.8);
-  const fragmentUp = useRise(hasFragment, 0.9);
   const light = useRef<PointLight>(null);
-  const hand = useRef<Group>(null);
-  const fragMesh = useRef<Group>(null);
   const camera = useThree((s) => s.camera);
-  // Carried: a warm light that goes where the player goes, coming up with a brief flare as the lantern is taken, and the
-  // fragment, held low in front of the view. The lantern and the can themselves hang from Mehdi's hands (HarbourArms).
+  // Carried: a warm light that goes where the player goes, coming up with a brief flare as the lantern is taken. The
+  // lantern itself is in Mehdi's hand (HarbourArms).
   useFrame(({ clock }) => {
     const eye = camera.position;
     const t = clock.elapsedTime;
@@ -117,17 +113,6 @@ function Lantern() {
       // A flame never burns quite steadily.
       const flicker = 1 + LIGHTING.lantern.flicker * (Math.sin(t * 9.1) * 0.6 + Math.sin(t * 15.7) * 0.4);
       light.current.intensity = LIGHTING.lantern.intensity * flicker * up * (1 + 0.3 * (1 - lanternUp.current));
-    }
-    if (hand.current) {
-      hand.current.position.copy(eye);
-      hand.current.quaternion.copy(camera.quaternion);
-    }
-    const frag = ease(fragmentUp.current);
-    if (fragMesh.current) {
-      fragMesh.current.visible = fragmentUp.current > 0;
-      fragMesh.current.position.set(0, -0.14 - (1 - frag) * 0.5, -0.6);
-      fragMesh.current.rotation.y = t * 1.2;
-      fragMesh.current.scale.setScalar(0.3 + 0.25 * frag);
     }
   });
   return (
@@ -139,11 +124,6 @@ function Lantern() {
         </group>
       )}
       {taken && <pointLight ref={light} color={LIGHTING.lantern.color} intensity={0} distance={LIGHTING.lantern.distance} decay={LIGHTING.lantern.decay} />}
-      <group ref={hand}>
-        <group ref={fragMesh} visible={false} name="held-fragment">
-          <Fragment />
-        </group>
-      </group>
     </>
   );
 }

@@ -49,6 +49,18 @@ describe('a swing of the pipe', () => {
     expect(swings({ 0: 'light' }, 2, true, true).landed).toHaveLength(1);
   });
 
+  it('is asked about once even when one slow frame passes over the whole window', () => {
+    for (const kind of ['light', 'heavy'] as const) {
+      const { contact: mark } = MELEE[kind];
+      let melee = stepMelee(newMelee(), DT, kind, () => true).melee;
+      melee = stepMelee(melee, mark - 0.01, null, () => true).melee;
+      const slow = stepMelee(melee, MELEE.window + 0.1, null, () => true);
+      expect(slow.contact).toBe(kind);
+      // Met nothing: the window is over, so it is not asked about again.
+      expect(stepMelee(slow.melee, DT, null, () => true).contact).toBeNull();
+    }
+  });
+
   it('is not restarted by clicking again, except near its end', () => {
     expect(swings({ 0: 'light', 5: 'light' }, 2).started).toHaveLength(1);
     const late = Math.round((MELEE.light.seconds - MELEE.buffer / 2) / DT);

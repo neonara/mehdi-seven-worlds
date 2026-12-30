@@ -41,6 +41,7 @@ import { createHeldGuns, HOLD } from './heldGuns';
 import { useLoadout } from './loadout';
 import { pipe, useSwing } from './melee';
 import { kick } from '../../player/kick';
+import { scoped } from '../../player/scope';
 import { closeReach, reachOf, torchBeam } from './torchBeam';
 
 /** The field of view the arms were posed for; they keep this size as the world's view widens. */
@@ -309,6 +310,8 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     give.current!.rotation.set(given.pitch, given.yaw, 0, 'YXZ');
     give.current!.position.y = given.lift * SCALE;
     const widen = Math.tan(((camera as PerspectiveCamera).fov * Math.PI) / 360) / Math.tan((ARMS_FOV * Math.PI) / 360);
+    // With the eye at a scope there is only what is in the glass.
+    lens.current!.visible = !scoped();
     lens.current!.scale.set(widen * SCALE, widen * SCALE, SCALE);
 
     torchBeam.held = held.current!.visible && model.torch.visible && host.torchOn();

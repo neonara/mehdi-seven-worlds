@@ -218,10 +218,10 @@ test.describe('World 2 movement sounds', () => {
     const played = await page.evaluate(() => (window as unknown as { __played: string[] }).__played);
     expect(played.length).toBeGreaterThan(5);
     expect(new Set(played)).toEqual(new Set(['step.cobble']));
-    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) the Choir's 3 notes, the Undertow's 13 and the harbour's own 19 loaded, nothing else.
+    // Movement (20 files) and the reused World 1 recordings (wind, 4 creaks, drip, 2 pickups, 2 journal, 3 hurt, 2 death) the Choir's 3 notes, the Undertow's 13 the harbour's own 19 and the pipe's 6 loaded, nothing else.
     const stats = await page.evaluate(() => window.__audio!.stats());
     expect(stats.failed).toEqual([]);
-    expect(stats.loaded).toBe(70);
+    expect(stats.loaded).toBe(76);
     expect(Object.values(stats.loops)).toContain('amb.wind');
     // Standing still adds nothing.
     const n = played.length;

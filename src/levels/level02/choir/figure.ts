@@ -17,22 +17,34 @@ const RUNS: Record<Outfit, readonly [number, number, number][]> = {
 };
 const DROPS = 3;
 
+/** The stride is the one the figures were built with (figures.glsl), here at any point of it. */
+const WARP = `
+{ float up = position.y;
+  transformed.z += uWalk * tanh(position.x / .07) * .21 * clamp(1. - up / .95, 0., 1.) + abs(uWalk) * .1 * max(up - .9, 0.);
+  transformed.x += uWalk * .02 * max(up - .9, 0.);
+  float back = max(up - .45, 0.); transformed.z -= uReel * (.34 * back + .2 * back * back); transformed.y -= uReel * .16 * back * back;
+  // The pipe comes from the player's left: they are thrown to the right of it.
+  transformed.x += uReel * (.3 * back + .28 * back * back); }`;
+
 /** Soaked cloth and skin. Given the two textures, the fine shape comes from the baked view of the figure, front or back. */
 export interface SoakedOptions {
   /** How deep the figure is, front to back: the span its detail texture was baked over (scripts/assets/field-figure.mjs). */
   depth?: readonly [number, number];
   /** A strong light on it, 0 to 1, and where from: the lighthouse's lamp, which is no light of the scene's own. */
   lamp?: { on: { value: number }; from: Vector3 };
+  /** The standing figure bent: into a stride (-1 to 1) and thrown back (0 to 1). */
+  warp?: { walk: { value: number }; reel: { value: number } };
 }
-export function soaked(colour: Texture | null, detail: Texture | null, { depth = [-0.42, 0.5], lamp }: SoakedOptions = {}) {
+export function soaked(colour: Texture | null, detail: Texture | null, { depth = [-0.42, 0.5], lamp, warp }: SoakedOptions = {}) {
   const fine = !!colour && !!detail;
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0 });
   m.onBeforeCompile = (s) => {
     if (fine) Object.assign(s.uniforms, { uColour: { value: colour }, uDetail: { value: detail } });
     if (lamp) Object.assign(s.uniforms, { uLamp: lamp.on, uFrom: { value: lamp.from } });
+    if (warp) Object.assign(s.uniforms, { uWalk: warp.walk, uReel: warp.reel });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 view; varying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvView = view; vBody = position; vShape = normal; vTurn = normalMatrix;');
+      .replace('#include <common>', '#include <common>\nattribute vec2 view; varying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn;' + (warp ? '\nuniform float uWalk, uReel;' : ''))
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvView = view; vBody = position; vShape = normal; vTurn = normalMatrix;' + (warp ? WARP : ''));
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vView; varying vec3 vBody, vShape; varying mat3 vTurn; ${fine ? 'uniform sampler2D uColour, uDetail;' : ''} ${lamp ? 'uniform float uLamp; uniform vec3 uFrom;' : ''}\n${NOISE}`)
       .replace(
@@ -65,7 +77,7 @@ export function soaked(colour: Texture | null, detail: Texture | null, { depth =
       ))
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vTurn * shape);');
   };
-  m.customProgramCacheKey = () => `choir-${fine}-${depth}-${!!lamp}`;
+  m.customProgramCacheKey = () => `choir-${fine}-${depth}-${!!lamp}-${!!warp}`;
   return m;
 }
 
@@ -84,7 +96,7 @@ function shade() {
 export function figureBodies(models: Object3D) {
   const made = new Map<string, BufferGeometry>();
   return {
-    of(outfit: Outfit, stance: Stance) {
+    of(outfit: Outfit, stance: Stance | 'reach' | 'kneel') {
       const name = `${outfit}-${stance}`;
       let g = made.get(name);
       if (!g) {
@@ -114,6 +126,7 @@ export function drownedFigure(bodies: ReturnType<typeof figureBodies>, outfit: O
     stances[stance] = mesh;
     group.add(mesh);
   }
+  const more: Mesh[] = [];
   const ground = shade();
   group.add(ground);
   const runs = RUNS[outfit];
@@ -124,6 +137,18 @@ export function drownedFigure(bodies: ReturnType<typeof figureBodies>, outfit: O
 
   return {
     group,
+    /** Another shape of the same figure, and the only one seen while it is shown. */
+    add(g: BufferGeometry, m: MeshStandardMaterial) {
+      const mesh = new Mesh(g, m);
+      mesh.visible = false;
+      more.push(mesh);
+      group.add(mesh);
+      return mesh;
+    },
+    show(one: Mesh | null) {
+      for (const m of more) m.visible = m === one;
+      if (one) for (const s of STANCES) stances[s].visible = false;
+    },
     pose(stance: Stance) {
       for (const s of STANCES) stances[s].visible = s === stance;
     },

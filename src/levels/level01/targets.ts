@@ -29,5 +29,5 @@ export function register(id: string, hittable: Hittable) {
   return () => void (hittables.get(id) === hittable && hittables.delete(id));
 }
 
-/** What the Watcher is told: bullets and blasts that reached it since the brain last looked. */
-export const bullets = { hits: 0, blasts: 0 };
+/** What the Watcher is told: bullets, blasts and rockets to the head that reached it since the brain last looked. */
+export const bullets = { hits: 0, blasts: 0, headshots: 0 };

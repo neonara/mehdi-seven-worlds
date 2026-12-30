@@ -19,12 +19,14 @@ OUT = sys.argv[sys.argv.index('--') + 1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 BORE = 0.105  # above the grip
+SIGHT = BORE + 0.082  # the middle of the telescopic sight
 MATS = {
     'olive': ((0.105, 0.115, 0.055), 0.62, 0.25),
     'steel': ((0.10, 0.10, 0.105), 0.42, 0.85),
     'dark': ((0.022, 0.022, 0.024), 0.7, 0.3),
     'wood': ((0.17, 0.075, 0.03), 0.6, 0.0),
     'brass': ((0.42, 0.27, 0.08), 0.38, 0.9),
+    'glass': ((0.03, 0.055, 0.11), 0.08, 0.6),
     'red': ((0.34, 0.03, 0.02), 0.55, 0.1),
 }
 materials = {}
@@ -130,13 +132,18 @@ pieces = [
     # shoulder rest
     block((0, -0.15, 0.04), (0.034, 0.085, 0.05), 'dark', bevel=0.01),
     block((0, -0.15, 0.07), (0.022, 0.05, 0.03), 'steel'),
-    # sights: a folding frame at the front, a notch at the back
-    block((-0.012, 0.395, BORE + 0.06), (0.004, 0.006, 0.045), 'steel', bevel=0.001),
-    block((0.012, 0.395, BORE + 0.06), (0.004, 0.006, 0.045), 'steel', bevel=0.001),
-    block((0, 0.395, BORE + 0.082), (0.028, 0.006, 0.004), 'steel', bevel=0.001),
-    block((0, 0.395, BORE + 0.06), (0.028, 0.004, 0.002), 'steel', bevel=0.0005),
-    block((0, 0.03, BORE + 0.052), (0.02, 0.05, 0.016), 'steel', bevel=0.003),
-    block((0, 0.03, BORE + 0.063), (0.003, 0.006, 0.012), 'dark', bevel=0.0008),
+    # telescopic sight on two rings: objective bell in front, eyepiece behind, two turrets
+    lathe([(-0.075, 0.0165), (-0.075, 0.021), (-0.04, 0.0215), (-0.03, 0.016), (-0.022, 0.0135), (0.105, 0.0135), (0.135, 0.022), (0.185, 0.0245), (0.19, 0.0245), (0.19, 0.0205)], 'dark', sides=24, axis=(0, SIGHT)),
+    lathe([(-0.072, 0.0168), (-0.071, 0.0005)], 'glass', sides=24, axis=(0, SIGHT)),
+    lathe([(0.184, 0.0208), (0.186, 0.012), (0.187, 0.0005)], 'glass', sides=24, axis=(0, SIGHT)),
+    lathe([(-0.066, 0.0212), (-0.065, 0.0222), (-0.055, 0.0222), (-0.054, 0.0212)], 'steel', sides=24, axis=(0, SIGHT)),
+    lathe([(-0.006, 0.0135), (-0.005, 0.0165), (0.009, 0.0165), (0.01, 0.0135)], 'steel', sides=20, axis=(0, SIGHT)),
+    lathe([(0.074, 0.0135), (0.075, 0.0165), (0.089, 0.0165), (0.09, 0.0135)], 'steel', sides=20, axis=(0, SIGHT)),
+    block((0, 0.002, BORE + 0.054), (0.014, 0.015, 0.03), 'steel', bevel=0.002),
+    block((0, 0.082, BORE + 0.054), (0.014, 0.015, 0.03), 'steel', bevel=0.002),
+    block((0, 0.042, BORE + 0.044), (0.02, 0.13, 0.008), 'steel', bevel=0.002),
+    block((0, 0.042, SIGHT + 0.017), (0.014, 0.014, 0.014), 'steel', bevel=0.003),
+    block((0.017, 0.042, SIGHT), (0.014, 0.014, 0.014), 'steel', bevel=0.003),
     # firing cable from the grip to the back
     loop([(0.03, -0.02, 0.062), (0.038, -0.07, 0.07), (0.044, -0.13, 0.088), (0.047, -0.2, 0.1)], 0.003, 'dark'),
 ]

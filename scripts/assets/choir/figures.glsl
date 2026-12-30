@@ -1,5 +1,5 @@
 // The Drowned Choir: the approved figures (28 December 2026) as distance fields, in metres, y up, facing +z.
-// id 0 the man in the long coat, 1 the woman in the Sunday dress, 2 the youth in the cap. pose 0 stands, 1 and 2 are strides.
+// id 0 the man in the long coat, 1 the woman in the Sunday dress, 2 the youth in the cap. pose 0 stands, 1 and 2 are strides, 3 reaches out, 4 is on its knees.
 uniform int pose;
 uniform bool drops;
 float h1(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -31,10 +31,15 @@ vec2 head(vec3 q,int id){
  d=smax(d,-(length((q-vec3(0,-.066,.09))/vec3(3.,.6,1.))-.008),.022);
  vec2 r=vec2(d,2.);
  return r;}
+// a hand held out, palm down, the fingers forward and hanging a little: the hanging hand, turned
+vec3 out_(vec3 p,float s){p.yz=vec2(-p.z,p.y);p.yz*=rt(-.3);p.xz*=rt(-s*1.35);return p;}
 vec2 fig(vec3 p,int id){
  vec2 r=vec2(9.);float s=sign(p.x);vec3 o=p;
  float sc=id==2?.93:1.;p/=sc;
- float k=pose==0?0.:pose==1?1.:-1.;
+ float k=pose==1?1.:pose==2?-1.:pose==3?.55:0.;
+ bool reach=pose==3,kneel=pose==4;
+ if(kneel){p.y+=.44;p.z-=.34*max(p.y-.86,0.);}
+ if(reach)p.z-=.12*max(p.y-.9,0.);
  p.z-=k*tanh(p.x/.07)*.21*clamp(1.-p.y/.95,0.,1.);
  p.z-=abs(k)*.16*max(p.y-.9,0.);
  float bend=max(p.y-1.02,0.);p.z-=.3*bend*bend+.02;
@@ -58,10 +63,11 @@ vec2 fig(vec3 p,int id){
   for(float s=-1.;s<2.;s+=2.){
    r=U(r,vec2(rc(p,vec3(s*.085,.5,0),vec3(s*.09,.08,0),.075,.06)+cl*.6,6.));
    r=U(r,vec2(el(p-vec3(s*.095,.04,.05),vec3(.05,.045,.125)),3.));
-   float ar=smin(rc(p,vec3(s*.165,1.345,0),vec3(s*.235,1.08,-.015),.066,.054),rc(p,vec3(s*.235,1.08,-.015),vec3(s*.262,.82,.045),.054,.057),.05)+cl*.75;
-   ar=max(ar,.815-p.y);r.x=smin(r.x,ar,.035);if(ar<r.x+.004)r.y=1.;
-   r=U(r,vec2(rc(p,vec3(s*.262,.85,.04),vec3(s*.262,.8,.047),.041,.04),4.));
-   r=U(r,vec2(hand(p-vec3(s*.262,.8,.047),s,.008),2.));}
+   vec3 e=reach?vec3(s*.225,1.2,.2):vec3(s*.235,1.08,-.015),w=reach?vec3(s*.15,1.3,.43):vec3(s*.262,.8,.047);
+   float ar=smin(rc(p,vec3(s*.165,1.345,0),e,.066,.054),rc(p,e,mix(e,w,.95),.054,.057),.05)+cl*.75;
+   ar=reach?max(ar,dot(p-w,normalize(w-e))+.015):max(ar,.815-p.y);r.x=smin(r.x,ar,.035);if(ar<r.x+.004)r.y=1.;
+   r=U(r,vec2(rc(p,mix(e,w,.82),w,.041,.04),4.));
+   vec3 hp=p-w;if(reach)hp=out_(hp,s);r=U(r,vec2(hand(hp,s,reach?.02:.008),2.));}
   r=U(r,vec2(rc(p,vec3(0,1.44,-.01),vec3(0,1.56,.02),.052,.05),2.));
   r=U(r,vec2(max(st(p-vec3(0,0,.0),vec3(1.44,.075,.068),vec3(1.46,.074,.067),vec3(1.48,.07,.064),vec3(1.49,.068,.062),vec3(1.5,.066,.061),vec3(1.52,.064,.06)),v+.03>0.&&p.z>0.?p.y-1.5+abs(p.x)*.0:-1.),4.));
  }else if(id==1){
@@ -73,10 +79,11 @@ vec2 fig(vec3 p,int id){
   r=vec2(c,p.y>1.445?4.:8.);
   for(int i=0;i<6;i++)r=U(r,vec2(length(p-vec3(0,1.39-float(i)*.055,.105+.0125*float(i>1?1:0)+.004))-.0065,4.));
   for(float s=-1.;s<2.;s+=2.){
-   float ar=smin(rc(p,vec3(s*.128,1.335,0),vec3(s*.195,1.09,-.005),.055,.043),rc(p,vec3(s*.195,1.09,-.005),vec3(s*.05,.94,.168),.043,.034),.025)+cl*.45;
+   vec3 e=reach?vec3(s*.19,1.2,.19):vec3(s*.195,1.09,-.005),w=reach?vec3(s*.12,1.29,.41):vec3(s*.05,.94,.168);
+   float ar=smin(rc(p,vec3(s*.128,1.335,0),e,.055,.043),rc(p,e,w,.043,.034),.025)+cl*.45;
    r.x=smin(r.x,ar,.02);if(ar<r.x+.004)r.y=8.;
-   vec3 hp=p-vec3(s*.05,.94,.168);hp.xy*=rt(s*.75);hp.yz*=rt(.25);r=U(r,vec2(hand(hp,s,.012),2.));
-   r=U(r,vec2(rc(p,vec3(s*.06,.947,.16),vec3(s*.052,.941,.166),.037,.036),4.));}
+   vec3 hp=p-w;if(reach)hp=out_(hp,s);else{hp.xy*=rt(s*.75);hp.yz*=rt(.25);}r=U(r,vec2(hand(hp,s,.012),2.));
+   r=U(r,vec2(rc(p,mix(e,w,.95),w,.037,.036),4.));}
   r=U(r,vec2(rc(p,vec3(0,1.44,-.005),vec3(0,1.58,.02),.043,.043),2.));
  }else{
   float c=st(p,vec3(.76,.19,.135),vec3(.9,.182,.13),vec3(1.05,.165,.115),vec3(1.25,.185,.122),vec3(1.375,.155,.098),vec3(1.5,.05,.052));
@@ -88,14 +95,21 @@ vec2 fig(vec3 p,int id){
   for(float s=-1.;s<2.;s+=2.){
    r=U(r,vec2(rc(p,vec3(s*.085,.84,0),vec3(s*.1,.07,.0),.088,.07)+cl*1.1,6.));
    r=U(r,vec2(el(p-vec3(s*.105,.04,.05),vec3(.048,.045,.12)),3.));
-   bool reach=false;vec3 e=reach?vec3(.235,1.13,.05):vec3(s*.22,1.09,-.02),w=reach?vec3(.2,1.07,.30):vec3(s*.238,.84,.05);
+   vec3 e=reach?vec3(s*.21,1.21,.19):vec3(s*.22,1.09,-.02),w=reach?vec3(s*.14,1.32,.41):vec3(s*.238,.84,.05);
    float ar=smin(rc(p,vec3(s*.152,1.35,0),e,.06,.05),rc(p,e,w,.05,.052),.05)+cl*.7;
    r.x=smin(r.x,ar,.018);if(ar<r.x+.004)r.y=1.;
-   vec3 hp=p-w;if(reach){hp.yz*=rt(-1.05);hp.xz*=rt(1.3);}r=U(r,vec2(hand(hp,s,.012),2.));}
+   vec3 hp=p-w;if(reach)hp=out_(hp,s);r=U(r,vec2(hand(hp,s,.012),2.));}
   r=U(r,vec2(rc(p,vec3(0,1.44,-.01),vec3(0,1.56,.02),.046,.045),2.));
  }
+ // on its knees: what is below them is gone, the shins lie behind, and the wet hem spreads on the ground
+ if(kneel){
+  r.x=max(r.x,.447-p.y);
+  if(id!=1)for(float s=-1.;s<2.;s+=2.){r=U(r,vec2(rc(p,vec3(s*.09,.51,.02),vec3(s*.1,.49,-.33),.07,.05)+cl*.6,6.));r=U(r,vec2(el(p-vec3(s*.1,.5,-.4),vec3(.046,.055,.075)),3.));}
+  if(id==0)r=U(r,vec2(smin(r.x,el(p-vec3(0,.455,-.07),vec3(.3,.055,.27))+cl*1.6,.1),r.y>5.5?r.y:1.));
+  if(id==1)r=U(r,vec2(smin(r.x,el(p-vec3(0,.455,-.1),vec3(.33,.06,.32))+cl*1.6+sin(a*13.)*.008,.12),8.));
+  r.x=max(r.x,.442-p.y);}
  // the head, bowed
- vec3 q=p-vec3(id==1?-.012:.008,1.592,.062);q.xy*=rt((id==0?-.13:id==1?.17:-.07)+k*.34);q.yz*=rt(id==0?-.36:id==1?-.4:-.3);
+ vec3 q=p-vec3(id==1?-.012:.008,1.592,.062);q.xy*=rt((id==0?-.13:id==1?.17:-.07)+k*.34);q.yz*=rt((id==0?-.36:id==1?-.4:-.3)-(kneel?.35:0.)+(reach?.3:0.));
  if(length(q)<.4){
   r=U(r,head(q,id));
   float str=ns(vec3(q.x*95.,q.y*9.,q.z*95.)),sw=ns(vec3(q.x*30.,q.y*5.,q.z*30.));

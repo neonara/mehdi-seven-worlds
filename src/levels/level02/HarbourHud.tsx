@@ -13,12 +13,13 @@ import { useMap } from '../../ui/mapStore';
 import { Bar } from '../../ui/Vitals';
 import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
 import { useChoir } from './choir/live';
+import { pipeHeld, pointsOf, useStreet } from './choir/streetLive';
 import { harbourClock, useHarbour } from './store';
 import { skipClosing } from './undertow/live';
 import { useUndertow } from './undertow/state';
 import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
 import { useQuest } from './quest/store';
-import { cardOf, CHOIR_HINT, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT, WHEEL_HINTS } from './quest/text';
+import { cardOf, CHOIR_HINT, FIGHT_HINTS, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT, WHEEL_HINTS } from './quest/text';
 import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
@@ -179,7 +180,8 @@ function BottleCard({ isTouch }: { isTouch: boolean }) {
 function ChoirSigns() {
   const { under, ...near } = useChoir();
   const attack = useUndertow();
-  const [left, right, behind] = (['left', 'right', 'behind'] as const).map((k) => near[k] || attack[k]);
+  const street = useStreet();
+  const [left, right, behind] = (['left', 'right', 'behind'] as const).map((k) => near[k] || attack[k] || street[k]);
   return (
     <>
       {left && <div className="choir-near left" aria-hidden="true" />}
@@ -205,6 +207,10 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const above = useChoir((s) => s.above);
   const told = useChoir((s) => s.told);
   const wheel = useQuest((s) => s.wheel);
+  const fight = useStreet((s) => s.hint);
+  const points = useQuest((s) => pointsOf(s.q));
+  const armed = useQuest((s) => pipeHeld(s.q));
+  const light = useStreet((s) => s.light);
   const scene = useUndertow((s) => s.scene);
   const skips = useUndertow((s) => s.skips);
   if (!playing) return null;
@@ -229,6 +235,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
               Bandages {kits}
               {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
             </span>
+            {(armed || points > 0) && <span className="points"> · Points {points}</span>}
           </p>
         </div>
         {objective && <p className="objective">{objective}</p>}
@@ -236,12 +243,19 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
       <TideDial />
       <div className="crosshair" />
       {/* Nothing is written over the map. */}
-      {mapOpen ? null : notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : told ? <p className="notice help">{CHOIR_HINT}</p> : wheel ? <p className="notice help">{WHEEL_HINTS[wheel]}</p> : null}
+      {mapOpen ? null : notice ? <p className="notice">{notice}</p> : wet === 'deep' ? <p className="notice deep">{LINES.deepWater}</p> : wet === 'wading' ? <p className="notice quiet">{LINES.wading}</p> : fight ? <p className="notice help">{FIGHT_HINTS[fight][isTouch ? 'touch' : 'keys']}</p> : hint ? <p className="notice help">{HINTS[hint]}</p> : above ? <p className="notice help">{STAIR_HINT}</p> : told ? <p className="notice help">{CHOIR_HINT}</p> : wheel ? <p className="notice help">{WHEEL_HINTS[wheel]}</p> : null}
       {flare && <div className="lamp-flare" aria-hidden="true" />}
       <ChoirSigns />
+      {light > 0 && (
+        <div className="bell-bar" style={{ top: '47%' }} role="progressbar" aria-label="Freeing" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(light * 100)}>
+          <i>
+            <b style={{ width: `${light * 100}%` }} />
+          </i>
+        </div>
+      )}
       <UsePrompt isTouch={isTouch} />
       <BottleCard isTouch={isTouch} />
-      {!isTouch && <p className="hint">Shift run · Space jump · C crouch · V dodge · E use · H bandage · M map · Esc pause</p>}
+      {!isTouch && <p className="hint">{armed && 'Click hit · Right click hit hard · '}Shift run · Space jump · C crouch · V dodge · E use · H bandage · M map · Esc pause</p>}
     </>
   );
 }

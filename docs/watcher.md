@@ -26,7 +26,9 @@ Review material for the approval: `game_media/review/watcher-approval-12-14/`.
 **Changed 30 Dec 2026, at the user's request.** Once all ten bugs are dead the player can freeze it for 5 s (G, or
 Freeze on touch; 15 m, no wall between, 25 s to recharge; `WATCHER.freeze`), and running out of Resolve then kills it
 for good (`StoryState.foesDown`). Frozen, it takes every blow in full. The HUD counts the hits left. A bazooka rocket
-(600 points, `BAZOOKA`) takes 40 Resolve. Until the last bug is dead, what follows holds as written.
+(600 points, `BAZOOKA`) takes 40 Resolve, or all of it if it meets the head (`BAZOOKA.headshot`, `watcherHead`). Until the last bug is dead, what follows holds as written.
+The third weapon gained, whichever it is, brings it back at full Resolve, even from the dead, and sends it to the player
+(`StoryState.watcherBack`, `WATCHER.back`). The bell still drives it off.
 
 It is never killed in World 1. It has **Resolve** (100, cut into four segments of 25), and the pipe wears it
 down until it is **driven off**. Every blow that reaches it (reach 2.5 m centre to centre, the swing's 2 m plus

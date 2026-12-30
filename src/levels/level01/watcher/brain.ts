@@ -49,7 +49,7 @@ export type Stimulus =
   /** The player's power: holds it still. */
   | { kind: 'freeze' }
   /** A rocket went off beside it. The caller has checked the distance. */
-  | { kind: 'blast' }
+  | { kind: 'blast'; head?: boolean }
   | { kind: 'melee'; heavy?: boolean }
   | { kind: 'thrown'; from: Vec2 }
   /** A bullet reached it. It only shows: the flinch, and nothing else (no Resolve, stagger, interruption or drive-off). */
@@ -91,6 +91,8 @@ export interface BlowRecord {
   dz: number;
   /** It was a bullet, which only flinches it. */
   bullet?: true;
+  /** It was a rocket to the head. */
+  head?: true;
 }
 
 export interface HidingSpot {
@@ -507,6 +509,17 @@ function sightRate(w: Watcher, player: PlayerSense) {
   return rate;
 }
 
+/** Sent for the player: whole again, and on its way to where they are now. False while it is busy with something else. */
+export function summon(w: Watcher, player: Vec2): boolean {
+  if (!w.present || w.stage !== 'hunting' || w.dying > 0 || w.frozen > 0 || w.state === 'stunned' || w.state === 'withdraw') return false;
+  w.resolve = WATCHER.resolve.max;
+  if (w.state === 'chase' || w.state === 'attack') return true;
+  w.lastKnown = { x: player.x, z: player.z };
+  w.goal = w.lastKnown;
+  enter(w, 'investigate');
+  return true;
+}
+
 /** The player's power: whatever it was doing, it stops where it stands. */
 function hold(w: Watcher, player: PlayerSense, lines: Sightlines, events: WatcherEvent[]) {
   if (w.state === 'withdraw' || w.resolve <= 0 || w.frozen > 0) return;
@@ -535,7 +548,7 @@ function react(w: Watcher, stimulus: Exclude<Stimulus, { kind: 'freeze' }>, play
     return;
   }
   if (stimulus.kind === 'blast') {
-    if (feelsBlow(w)) strike(w, true, player, events, mortal, true);
+    if (feelsBlow(w)) strike(w, true, player, events, mortal, stimulus.head ? 'head' : 'body');
     return;
   }
   if (stimulus.kind === 'push') {
@@ -571,7 +584,7 @@ const segmentOf = (resolve: number) => Math.ceil(resolve / WATCHER.resolve.segme
  * - taking the Resolve past a segment line breaks it for a while; taking the last drives it off, or kills it if `mortal`;
  * - frozen, it takes every blow in full and stays where it is until the last.
  */
-function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[], mortal: boolean, blast = false) {
+function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[], mortal: boolean, blast: false | 'body' | 'head' = false) {
   const { resolve, blow, melee } = WATCHER;
   const winding = w.state === 'attack' && !w.struck;
   // A heavy blow stops a strike once; its next one is braced against it, and only a light blow's worth gets through.
@@ -580,7 +593,7 @@ function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[], 
   const counter = !blast && w.open > 0 && !winding;
   // A blow that shakes it is worth all of its damage; one it shrugs off (it was braced, held, or in a lock) glances.
   const glancing = !counter && w.frozen <= 0 && (hardStun || (winding && !stops) || (!heavy && (w.state === 'stunned' || w.staggerLock > 0)));
-  const damage = blast ? BAZOOKA.blast.resolve : (heavy ? blow.heavy : blow.light) * (counter ? blow.counter : glancing ? blow.glancing : 1);
+  const damage = blast === 'head' ? BAZOOKA.headshot : blast ? BAZOOKA.blast.resolve : (heavy ? blow.heavy : blow.light) * (counter ? blow.counter : glancing ? blow.glancing : 1);
   const before = w.resolve;
   let after = Math.max(0, before - damage);
   if (((winding && !stops) || hardStun) && after < before) {
@@ -601,7 +614,7 @@ function strike(w: Watcher, heavy: boolean, from: Vec2, events: WatcherEvent[], 
   const dx = w.x - from.x;
   const dz = w.z - from.z;
   const len = Math.hypot(dx, dz) || 1;
-  w.blow = { n: w.blow.n + 1, kind, heavy, counter, damage: before - after, dx: dx / len, dz: dz / len };
+  w.blow = { n: w.blow.n + 1, kind, heavy, counter, damage: before - after, dx: dx / len, dz: dz / len, ...(blast === 'head' && { head: true as const }) };
   events.push('blow');
   if (kind === 'flinch') return;
 

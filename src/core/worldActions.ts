@@ -13,4 +13,6 @@ export const worldActions: {
   torch: (() => void) | null;
   /** Any other key while something on screen wants it (a keypad). True when it was used up. */
   key: ((code: string) => boolean) | null;
-} = { use: null, dismiss: null, heal: null, torch: null, key: null };
+  /** Whether a click swings the pipe now, in a world that has no other fighting in it. */
+  strikes: (() => boolean) | null;
+} = { use: null, dismiss: null, heal: null, torch: null, key: null, strikes: null };

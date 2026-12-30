@@ -4,30 +4,36 @@ import { useEffect } from 'react';
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
 import { WEAPON_ORDER, type Firearm } from '../../core/combat/arsenal';
-import { BULLET, FIREARMS } from '../../core/combat/config';
+import { BAZOOKA, FIREARMS } from '../../core/combat/config';
 import { stepGun } from '../../core/combat/firearm';
-import { aim, shoot, type Target } from '../../core/combat/hitscan';
+import { aim } from '../../core/combat/hitscan';
 import { ready } from '../../core/combat/loadout';
 import { input } from '../../core/input';
 import { body } from '../../player/body';
 import { kick } from '../../player/kick';
+import { scope, scoped, showScope } from '../../player/scope';
 import { combatEvents } from './combatEvents';
 import { gunLive, resetGun, useGunHud } from './firearm';
 import { offerFor, useFindOffer } from './finds';
-import { wallsFor } from './level01.colliders';
 import { useArsenal } from './arsenal';
 import { useLoadout } from './loadout';
 import { hittables, bullets } from './targets';
+import { trace } from './aiming';
 import { launch, rockets, stepRockets } from './rockets';
-import { coverNow, COVER_PREFIX } from './cover';
+import { COVER_PREFIX } from './cover';
 import { inIntro, useGame } from './story/store';
-import { watcherBody } from './watcher/encounter';
 
 export default function FirearmControl() {
   const run = useGame((s) => s.run);
-  useEffect(() => () => resetGun(), []);
+  useEffect(
+    () => () => {
+      resetGun();
+      lower();
+    },
+    [],
+  );
   // Nothing in the air is carried into another run.
-  useEffect(() => void ((rockets.length = 0), (bullets.blasts = 0)), [run]);
+  useEffect(() => void ((rockets.length = 0), (bullets.blasts = bullets.headshots = 0)), [run]);
 
   useFrame(({ camera }, delta) => {
     const asked = input.reload;
@@ -35,7 +41,7 @@ export default function FirearmControl() {
     const pulled = input.fire || input.pulled;
     input.pulled = false;
     const { dialogue, story, target } = useGame.getState();
-    if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return;
+    if (useApp.getState().phase !== 'playing' || inIntro(dialogue) || story.complete) return lower();
     const dt = Math.min(delta, MAX_FRAME);
     stepRockets(dt);
     // A gun or ammunition within reach. What the story offers comes first, as with the pipe.
@@ -50,6 +56,7 @@ export default function FirearmControl() {
       gunLive.id = id;
       useGunHud.setState({ reload: 0 });
     }
+    if (id !== 'bazooka') lower();
     if (!id) return;
     const spec = FIREARMS[id];
     const arsenal = useArsenal.getState();
@@ -61,6 +68,14 @@ export default function FirearmControl() {
     if (step.kit !== kit && (step.kit.mag !== kit.mag || step.kit.reserve !== kit.reserve)) arsenal.setKit(id, step.kit);
     const reload = step.gun.reload > 0 ? 1 - step.gun.reload / spec.reload : 0;
     if (reload !== useGunHud.getState().reload) useGunHud.setState({ reload });
+
+    if (id === 'bazooka') {
+      scope.wanted = usable && step.gun.reload <= 0 && (input.scope || input.touchScope);
+      if (scoped()) {
+        const seen = trace({ x: body.x, y: camera.position.y, z: body.z }, aim(body.yaw, body.pitch), spec.range);
+        showScope(true, seen.kind === 'none' ? null : Math.round(seen.distance), seen.head);
+      } else showScope(false);
+    }
 
     for (const event of step.events) {
       switch (event) {
@@ -90,28 +105,27 @@ export default function FirearmControl() {
   return null;
 }
 
+/** Takes the eye from the scope, and does not raise it again by itself. */
+function lower() {
+  scope.wanted = false;
+  input.touchScope = false;
+  showScope(false);
+}
+
 /** One bullet: from the eye along the aim, strayed by the gun's spread and the burst so far. */
 function fire(id: Firearm, spec: (typeof FIREARMS)[typeof id], eyeY: number, bloom: number) {
   const radius = (spec.spread + bloom) * Math.sqrt(Math.random());
   const angle = Math.random() * Math.PI * 2;
   const direction = aim(body.yaw, body.pitch, radius * Math.cos(angle), radius * Math.sin(angle));
   const origin = { x: body.x, y: eyeY, z: body.z };
-  const targets: Target[] = [...coverNow()];
-  if (watcherBody.radius > 0) {
-    targets.push({ id: 'watcher', shape: 'cylinder', x: watcherBody.x, z: watcherBody.z, radius: watcherBody.radius, y0: 0, y1: BULLET.watcherHeight });
-  }
-  for (const [key, h] of hittables) {
-    const t = h.target();
-    if (t) targets.push({ ...t, id: key });
-  }
-  const walls = wallsFor({ churchOpen: useGame.getState().story.churchOpen });
-  const result = shoot(origin, direction, spec.range, targets, walls);
+  const result = trace(origin, direction, spec.range);
   if (id === 'bazooka') {
-    const end = result.kind === 'none' ? null : result.point;
-    const far = end ? Math.hypot(end.x - origin.x, end.y - origin.y, end.z - origin.z) : spec.range;
-    // It leaves the tube a little ahead of the eye, unless what it hits is nearer than that.
-    const lead = Math.min(0.7, far * 0.5);
-    launch({ x: origin.x + direction.x * lead, y: origin.y + direction.y * lead - 0.06, z: origin.z + direction.z * lead }, direction, far - lead);
+    // It leaves the tube a little ahead of the eye, unless what it hits is nearer than that; through the scope, along
+    // the very line of sight.
+    const lead = Math.min(0.7, result.distance * 0.5);
+    const drop = scoped() ? 0 : 0.06;
+    const from = { x: origin.x + direction.x * lead, y: origin.y + direction.y * lead - drop, z: origin.z + direction.z * lead };
+    launch(from, direction, spec.range - lead, scoped() ? BAZOOKA.scope.speed : BAZOOKA.speed);
     return;
   }
   if (result.kind === 'none') return;

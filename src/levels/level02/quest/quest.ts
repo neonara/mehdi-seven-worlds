@@ -31,6 +31,8 @@ export interface Quest {
   /** Shelves searched (a bandage each), and how many bandages have been used. */
   shelves: ShelfId[];
   healsUsed: number;
+  /** Who has been freed on the harbour street (choir/street.config.ts). */
+  freed: string[];
   /** The last message is read: the ending plays. */
   ended: boolean;
 }
@@ -48,6 +50,7 @@ export const newQuest = (): Quest => ({
   fragment: false,
   shelves: [],
   healsUsed: 0,
+  freed: [],
   ended: false,
 });
 

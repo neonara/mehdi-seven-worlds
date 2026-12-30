@@ -23,6 +23,9 @@ export const HARBOUR_SOUNDS: readonly (SoundId | HumId | UndertowSoundId | Place
   'item.pickup',
   'journal.open',
   'journal.close',
+  // The pipe's two sounds from World 1, with the fight on the street, 31 December 2026.
+  'action.swing',
+  'action.impact',
   'player.hurt',
   'player.death',
   // The Drowned Choir's hum, asked for by the owner on 28 December 2026.

@@ -150,9 +150,19 @@ export const FIREARMS = {
 /**
  * The bazooka. `price` is in points, spent when it is bought. The rocket flies at `speed` metres a second. The blast
  * does `damage` to a bug or a breakable within `core` metres, down to `edge` of it at `radius`; walls stop it, and it
- * never hurts the player. The Watcher loses `resolve` to it, and a strike under way is stopped.
+ * never hurts the player. The Watcher loses `resolve` to it, and a strike under way is stopped. A rocket that meets
+ * its head takes `headshot` instead: all it has.
+ *
+ * `scope`: magnified `zoom` times after `seconds`, walking at `walk` of the usual pace. A rocket aimed through it flies
+ * at `speed`, exactly where the reticle is.
  */
-export const BAZOOKA = { price: 600, speed: 32, blast: { damage: 320, core: 1, radius: 3.5, edge: 0.35, resolve: 40 } } as const;
+export const BAZOOKA = {
+  price: 600,
+  speed: 32,
+  blast: { damage: 320, core: 1, radius: 3.5, edge: 0.35, resolve: 40 },
+  headshot: 100,
+  scope: { zoom: 4, seconds: 0.16, walk: 0.5, speed: 90 },
+} as const;
 
 /** What a bullet that finds nothing alive still does: how far a dry-fire click reaches the player's ears and so on is audio. */
 export const BULLET = {

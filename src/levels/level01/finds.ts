@@ -88,6 +88,7 @@ export function takeFind() {
       : `Found ${FIREARMS[s.gun].name.toLowerCase()} ammunition: +${FIREARMS[s.gun].ammoFind}`;
   useGame.setState({ notice: { text, left: 4 } });
   combatEvents.emit({ kind: 'found', what: s.kind });
+  if (s.kind === 'gun') useGame.getState().armed();
   // The pickup is part of the run: a retry does not take it back.
   useGame.getState().checkpoint();
   return true;

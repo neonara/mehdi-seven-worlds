@@ -58,6 +58,8 @@ interface QuestStore {
   dismiss: () => void;
   /** Uses a bandage, if there is one and something to heal. */
   heal: () => void;
+  /** One of those on the street is free, for good: a checkpoint, back in the office. */
+  free: (id: string) => void;
   /** The Undertow comes up: a checkpoint, once. */
   faceIt: () => void;
   /** A blow landed: whatever was being held has to be started again. */
@@ -189,6 +191,13 @@ export const useQuest = create<QuestStore>((set, get) => {
       if (useApp.getState().phase !== 'playing' || card || bandages(q) < 1 || !useVitals.getState().heal()) return;
       set({ q: { ...q, healsUsed: q.healsUsed + 1 } });
       say(LINES.bandaged);
+    },
+
+    free: (id) => {
+      const { q } = get();
+      if (q.freed.includes(id)) return;
+      set({ q: { ...q, freed: [...q.freed, id] } });
+      checkpoint('C2');
     },
 
     faceIt: () => {

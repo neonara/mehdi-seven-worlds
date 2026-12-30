@@ -18,6 +18,9 @@ import { breathVolume, createExertion, createMoves, createOccasional } from '../
 import { SOUNDS } from '../../level01/audio/sounds';
 import { HUMS, humLoops } from '../choir/hum';
 import { liveChoir, useChoir } from '../choir/live';
+import { stands } from '../choir/street';
+import { liveStreet } from '../choir/streetLive';
+import { combatEvents } from '../../level01/combatEvents';
 import { underRoof } from '../harbour.config';
 import { useQuest } from '../quest/store';
 import { useHarbour } from '../store';
@@ -32,6 +35,18 @@ import { creakNear, createHurt, harbourLoops, pickedUp } from './scene';
 const allowed = (id: string) => (HARBOUR_SOUNDS as readonly string[]).includes(id);
 /** The rustle of clothes, as in World 1. */
 const RUSTLE = { jump: { volume: 1 }, crouch: { volume: 0.6 }, stand: { volume: 0.6 }, dodge: { volume: 1, rate: 1.15 } };
+
+/** The people of the street hum too. As one reaches, its note swells and climbs: that is the warning. */
+function streetHum() {
+  const ear = { x: body.x, z: body.z, yaw: body.yaw, roof: underRoof(body.x, body.z) };
+  const loops = humLoops(liveStreet.st.people.map((f) => ({ id: f.id, outfit: f.outfit, x: f.x, z: f.z, y: f.y, state: stands(f) ? 'here' : 'gone' })), ear);
+  for (const f of liveStreet.st.people) {
+    const loop = Object.entries(loops).find(([k]) => k.includes(f.id))?.[1];
+    if (loop && f.doing === 'reaching') Object.assign(loop, { rate: (loop.rate ?? 1) * 1.19, volume: Math.min(1.6, (loop.volume ?? 1) * 1.6), fade: 0.12 });
+    else if (loop && f.doing === 'down') Object.assign(loop, { volume: (loop.volume ?? 1) * 0.5 });
+  }
+  return loops;
+}
 
 export function createHarbourAudio(context: AudioContext) {
   const engine = createEngine({ context, sounds: { ...SOUNDS, ...HUMS, ...UNDERTOW_SOUNDS, ...PLACE_SOUNDS }, allows: allowed });
@@ -65,7 +80,14 @@ export function createHarbourAudio(context: AudioContext) {
   };
   onPhase(useApp.getState().phase, null);
 
+  const onStreet = (e: Parameters<Parameters<typeof liveStreet.listeners.add>[0]>[0]) => {
+    if (e.kind === 'blow') engine.play('action.impact', { volume: e.heavy ? 1 : 0.75, rate: e.heavy ? 0.85 : 1 });
+    else if (e.kind === 'freed') engine.play('harbour.lantern', { volume: 0.8 });
+  };
+  liveStreet.listeners.add(onStreet);
   const unsubscribe = [
+    () => void liveStreet.listeners.delete(onStreet),
+    combatEvents.on((e) => e.kind === 'swing' && engine.play('action.swing', { volume: e.heavy ? 1 : 0.8, rate: e.heavy ? 0.85 : 1 })),
     useVolumes.subscribe((v) => engine.setVolumes(v)),
     useApp.subscribe((now, then) => now.phase !== then.phase && onPhase(now.phase, then.phase)),
     // Only what is done in play: a retry or a continued run also changes these, and is not heard.
@@ -113,6 +135,7 @@ export function createHarbourAudio(context: AudioContext) {
       engine.setLoops({
         ...harbourLoops({ x: body.x, z: body.z, y: body.ground + body.y + PLAYER.eyeHeight, time, breath }),
         ...humLoops(liveChoir.c.members, { x: body.x, z: body.z, yaw: body.yaw, roof: underRoof(body.x, body.z) }),
+        ...streetHum(),
         ...undertowLoops(f, q.lamp),
         ...placeLoops(now, body.x, body.z),
       });

@@ -6,11 +6,13 @@ import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
 import { body } from '../../player/body';
 import { kick } from '../../player/kick';
+import { magnification } from '../../player/scope';
 import { combatEvents } from './combatEvents';
 import { rockets } from './rockets';
 
 const POOL = 48;
 const SHOWN = 3;
+const SMOKE_EVERY = 1;
 
 interface Puff {
   sprite: Sprite;
@@ -127,7 +129,13 @@ export default function RocketsView() {
       shell.position.set(r.at.x, r.at.y, r.at.z);
       // A Group looks along +Z, and the rocket is built along -Z.
       shell.lookAt(ahead.set(r.at.x - r.direction.x, r.at.y - r.direction.y, r.at.z - r.direction.z));
-      puff(r.at.x - r.direction.x * 0.4, r.at.y - r.direction.y * 0.4, r.at.z - r.direction.z * 0.4, '#8d8a84', false, 0.7, 0.12, 0.6, 0.35);
+      // A puff a metre, however fast it flies; none so close to the eye that it hides where the rocket is going.
+      for (; r.trail >= SMOKE_EVERY; r.trail -= SMOKE_EVERY) {
+        const back = 0.4 + r.trail - SMOKE_EVERY;
+        const at = { x: r.at.x - r.direction.x * back, z: r.at.z - r.direction.z * back };
+        if (Math.hypot(at.x - body.x, at.z - body.z) < 1.5 * magnification()) continue;
+        puff(at.x, r.at.y - r.direction.y * back, at.z, '#8d8a84', false, 0.7, 0.12, 0.6, 0.35);
+      }
     });
     for (const p of puffs) {
       p.age += dt;

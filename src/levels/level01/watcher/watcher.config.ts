@@ -72,6 +72,8 @@ export const WATCHER = {
   freeze: { seconds: 5, cooldown: 25, range: 15 },
   /** Killed (only once every bug is dead): it reels for `reel` seconds, then goes down into the ground for `sink`. */
   death: { reel: 1, sink: 1.5 },
+  /** Brought back by the third weapon: `after` this many seconds it comes for you, from wherever it is. */
+  back: { after: 4 },
   flinch: 0.5,
   /**
    * What a blow looks like on it. `lean` is the most it is bent back (radians, shared out along the

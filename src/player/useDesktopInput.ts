@@ -114,13 +114,16 @@ export function useDesktopInput() {
     const mouseDown = (e: MouseEvent) => {
       if (!playing() || e.target !== gameCanvas()) return;
       dragging = true;
-      // Nothing to swing or fire in World 2 yet: a click only takes the mouse.
+      // World 2 has the pipe alone, and only for a part of it: any other click there just takes the mouse.
       if (!hasCombat(activeWorld())) {
         if (!document.pointerLockElement) requestPointerLock();
+        else if ((e.button === 0 || e.button === 2) && worldActions.strikes?.()) input.attack = e.button === 0 ? 'light' : 'heavy';
         return;
       }
       // A held left button is the trigger of a firearm; the pipe takes the same press as a swing.
       if (e.button === 0 && document.pointerLockElement) input.fire = input.pulled = true;
+      // The right button held is the scope, for a weapon that has one.
+      if (e.button === 2 && document.pointerLockElement) input.scope = true;
       // Left swings, right swings hard.
       const swing = PIPE_ENABLED && (e.button === 0 || e.button === 2) ? (e.button === 0 ? 'light' : 'heavy') : null;
       if (document.pointerLockElement) {
@@ -138,6 +141,7 @@ export function useDesktopInput() {
     const mouseUp = (e: MouseEvent) => {
       dragging = false;
       if (e.button === 0) input.fire = false;
+      if (e.button === 2) input.scope = false;
     };
     const mouseMove = (e: MouseEvent) => {
       if (!playing()) return;

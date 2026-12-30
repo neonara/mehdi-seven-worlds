@@ -29,7 +29,9 @@ export function Ammo({ isTouch }: { isTouch: boolean }) {
           ? isTouch
             ? 'Low'
             : 'Low: R reloads'
-          : '';
+          : id === 'bazooka' && !isTouch
+            ? 'Hold right click: scope'
+            : '';
   return (
     <div
       className={`ammo${kit.mag === 0 ? ' dry' : ''}${reloading ? ' reloading' : ''}`}

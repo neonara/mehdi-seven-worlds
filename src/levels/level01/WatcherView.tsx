@@ -25,7 +25,7 @@ import { clipFor, createAnimator } from './watcher/animator';
 import { feelsBlow, type BlowRecord, type Stimulus, type World } from './watcher/brain';
 import { applyLook, flashLook } from './watcher/look';
 import * as reaction from './watcher/reaction';
-import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, watcherSignal, type Happening } from './watcher/encounter';
+import { createEncounter, stepEncounter, threat, watcherBody, watcherGuard, watcherHead, watcherSignal, type Happening } from './watcher/encounter';
 import { COVER, WAYPOINTS } from './watcher/posts';
 import { WATCHER_FOE } from './watcher/power';
 import { WATCHER_URL } from './watcher/preview';
@@ -43,7 +43,8 @@ function apply(happening: Happening) {
   else if (happening.kind === 'killed') {
     useScore.getState().add('driven', happening.id);
     game.fell(WATCHER_FOE);
-  } else if (happening.kind === 'blow') return;
+  } else if (happening.kind === 'back') game.tell('The Watcher is back');
+  else if (happening.kind === 'blow') return;
   else useScore.getState().add('dodge', happening.id);
 }
 
@@ -70,6 +71,7 @@ function bend(bones: readonly (Object3D | undefined)[], angle: number, dx: numbe
 
 function calm() {
   Object.assign(watcherBody, { x: 1e6, z: 1e6, radius: 0 });
+  watcherHead.radius = 0;
   Object.assign(watcherGuard, { light: false, heavy: false });
   watcherSignal.present = false;
   watcherSignal.speed = 0;
@@ -170,6 +172,7 @@ export default function WatcherView() {
       },
       reach: () => measure(gltf.scene, gltf.animations),
       face: () => useThreat.getState().face,
+      head: () => ({ ...watcherHead }),
     };
     return () => {
       delete window.__watcher;
@@ -209,6 +212,7 @@ export default function WatcherView() {
       if (bullets.hits > 0) blows.push({ kind: 'bullet' });
       bullets.hits = 0;
       for (; bullets.blasts > 0; bullets.blasts--) blows.push({ kind: 'blast' });
+      for (; bullets.headshots > 0; bullets.headshots--) blows.push({ kind: 'blast', head: true });
       const casting = freeze.tick(dt);
       if (casting) blows.push({ kind: 'freeze' });
       const swings = e.swing;
@@ -258,7 +262,12 @@ export default function WatcherView() {
     Object.assign(watcherSignal, { present: active, state: w.state, speed: last.speed });
     const warning = playing ? threat(e, body) : { level: 'calm' as const, bearing: 0, resolve: 1 };
     const shown = useThreat.getState();
-    const head = gltf.scene.getObjectByName('head');
+    const head = bones[BENDS.indexOf('head')];
+    if (head) {
+      head.updateWorldMatrix(true, false);
+      head.localToWorld(point.set(0, FACE_UP, 0));
+      Object.assign(watcherHead, { x: point.x, y: point.y, z: point.z, radius: FACE_RADIUS });
+    }
     const face = warning.level !== 'calm' && head ? faceOnScreen(head, camera as PerspectiveCamera, size.width, size.height) : null;
     const moved =
       !face || !shown.face

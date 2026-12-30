@@ -13,6 +13,8 @@ import { HitMarker } from './HitMarker';
 import { MapOverlay } from './MapView';
 import { ThreatWarning } from './Threat';
 import { Vitals } from './Vitals';
+import { ScopeView } from './ScopeView';
+import { useScope } from '../player/scope';
 
 const PART_LABEL = { missing: '○', carried: '◐', installed: '●' } as const;
 
@@ -88,6 +90,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
   const pipeHere = usePipeItem((s) => s.offered);
   const find = useFindOffer((s) => s.offered);
   const hasBazooka = useArsenal((s) => s.a.bazooka.owned);
+  const scopeUp = useScope((s) => s.on);
   if (!playing) return null;
   if (intro) return <Cinematic isTouch={isTouch} />;
   if (ending) return <EndingCards />;
@@ -96,6 +99,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
   const line = current ? script[current] : null;
   return (
     <>
+      <ScopeView />
       <MapOverlay />
       <div className="hud-left">
         {!story.complete && <Vitals isTouch={isTouch} />}
@@ -107,7 +111,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
         )}
       </div>
       {!story.complete && <Countdown />}
-      {!story.complete && <div className="crosshair" />}
+      {!story.complete && !scopeUp && <div className="crosshair" />}
       {!story.complete && <HitMarker />}
       <ThreatWarning />
       {!story.complete && <Ammo isTouch={isTouch} />}
@@ -128,7 +132,7 @@ export function Hud({ isTouch }: { isTouch: boolean }) {
         <p className="hint">
           E interact · F flashlight · Shift run · Space jump · C crouch · V dodge · H bandage · M map · J journal · Esc pause
           {PIPE_ENABLED && story.weapon && ' · Click swing · Right click swing hard'}
-          {PIPE_ENABLED && ` · 1-${hasBazooka ? 4 : 3} weapons · R reload`}
+          {PIPE_ENABLED && ` · 1-${hasBazooka ? 4 : 3} weapons · R reload${hasBazooka ? ' · Hold right click scope (bazooka)' : ''}`}
         </p>
       )}
     </>

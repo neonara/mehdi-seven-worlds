@@ -12,6 +12,7 @@ import { body, placePlayer } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
 import { COMBAT } from '../../../core/combat/config';
 import { useScore, storyAwards } from '../score';
+import { owns, WEAPON_ORDER } from '../../../core/combat/arsenal';
 import { useArsenal } from '../arsenal';
 import { VOICE_LINES } from '../audio/sounds';
 import { SPAWN } from '../level01.config';
@@ -19,6 +20,8 @@ import { liveSave, resumeLive, startLive } from '../director/live';
 import { parseSave, SAVE_KEY, type Save } from './save';
 import {
   bandages,
+  bringBack,
+  COMEBACK_WEAPONS,
   COMPONENT_NAMES,
   interact,
   newStory,
@@ -167,6 +170,8 @@ interface Game {
   spotted: () => void;
   /** Something that is killed for good. */
   fell: (foe: string) => void;
+  /** A weapon was just gained: the third brings the Watcher back. Called once for each. */
+  armed: () => void;
   /** A short message on the screen. */
   tell: (text: string) => void;
   newGame: () => void;
@@ -215,6 +220,16 @@ export const useGame = create<Game>((set, get) => ({
     const story = { ...get().story, foesDown: [...get().story.foesDown, foe] };
     set({ story });
     writeSave(story);
+  },
+
+  armed: () => {
+    const { story } = get();
+    const a = useArsenal.getState().a;
+    const owned = WEAPON_ORDER.filter((id) => owns(a, id, story.weapon)).length;
+    if (owned !== COMEBACK_WEAPONS || story.complete) return;
+    const next = bringBack(story);
+    set({ story: next });
+    writeSave(next);
   },
 
   tell: (text) => set({ notice: { text, left: NOTICE_SECONDS } }),
@@ -313,6 +328,7 @@ export const useGame = create<Game>((set, get) => ({
     set({ story: next });
     for (const [kind, id] of storyAwards(story, next)) useScore.getState().add(kind, id);
     writeSave(next);
+    get().armed();
   },
 
   setBell: (progress) => {

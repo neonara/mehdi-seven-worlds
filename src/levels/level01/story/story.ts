@@ -64,6 +64,8 @@ export interface StoryState {
   explored: readonly string[];
   /** Monsters brought down, by id. Nothing in the game adds to it yet. */
   foesDown: readonly string[];
+  /** The third weapon brought the Watcher back for a fight: it hunts wherever the story has got to, until it is killed or the bell rings. */
+  watcherBack: boolean;
 }
 
 export const newStory = (): StoryState => ({
@@ -85,6 +87,7 @@ export const newStory = (): StoryState => ({
   timesSpotted: 0,
   explored: [],
   foesDown: [],
+  watcherBack: false,
 });
 
 export interface Outcome {
@@ -211,7 +214,7 @@ export const ENDING: LineId[] = ['end.1', 'end.2', 'end.3', 'end.4'];
 export function ringBell(s: StoryState, progress: number): Outcome {
   if (prompt(s, 'bell') === null) return { state: s, lines: [], events: [] };
   const bellProgress = Math.min(1, Math.max(s.bellProgress, progress));
-  if (bellProgress >= 1) return { state: { ...s, bellProgress, bellRung: true }, lines: [], events: ['bell-rung'] };
+  if (bellProgress >= 1) return { state: { ...s, bellProgress, bellRung: true, watcherBack: false }, lines: [], events: ['bell-rung'] };
   return { state: { ...s, bellProgress }, lines: [], events: [] };
 }
 
@@ -264,8 +267,15 @@ export function objective(s: StoryState): string | null {
  */
 export type WatcherStage = 'absent' | 'glimpse' | 'hunting' | 'repelled' | 'farewell';
 
+/** How many weapons bring the Watcher back. */
+export const COMEBACK_WEAPONS = 3;
+
+/** The third weapon is in hand: the Watcher returns for a fight, even from the dead. */
+export const bringBack = (s: StoryState): StoryState => ({ ...s, foesDown: s.foesDown.filter((f) => f !== 'watcher'), watcherBack: true });
+
 export function watcherStage(s: StoryState): WatcherStage {
   if (s.foesDown.includes('watcher')) return 'absent';
+  if (s.watcherBack) return 'hunting';
   // The bell drives it away, and nothing else does.
   if (s.bellRung) return 'repelled';
   const found = componentsFound(s);

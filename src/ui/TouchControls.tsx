@@ -17,6 +17,8 @@ import { COMBAT } from '../core/combat/config';
 import { bandages } from '../levels/level01/story/story';
 import { PLAYER } from '../player/player.config';
 import { openJournal, pause } from '../player/session';
+import { pipeHeld } from '../levels/level02/choir/streetLive';
+import { useScope } from '../player/scope';
 import { useVitals } from '../player/vitals';
 import { useMap } from './mapStore';
 import { WEAPON_ORDER } from '../core/combat/arsenal';
@@ -37,6 +39,7 @@ export function TouchControls() {
   const wardKits = useWard((s) => wardBandages(s.q));
   const wardTorch = useWard((s) => s.torch);
   const wardPipe = useWard((s) => s.q.pipe);
+  const harbourPipe = useQuest((s) => pipeHeld(s.q));
   const harbourTarget = useQuest((s) => s.target !== null);
   const harbourKits = useQuest((s) => harbourBandages(s.q));
   const locked = useGame((s) => !basic && (inIntro(s.dialogue) || s.story.complete));
@@ -55,6 +58,8 @@ export function TouchControls() {
     const id = WEAPON_ORDER[s.l.to ?? s.l.active];
     return id !== 'pipe' && useArsenal.getState().a[id].owned;
   });
+  const bazookaInHand = useLoadout((s) => WEAPON_ORDER[s.l.to ?? s.l.active] === 'bazooka');
+  const scopeUp = useScope((s) => s.on);
   const forSale = useScore((s) => s.score.total);
   const hasBazooka = useArsenal((s) => s.a.bazooka.owned);
   const canFreeze = useScore((s) => hasPower(s.score.given));
@@ -146,7 +151,7 @@ export function TouchControls() {
         onPointerDown={() => setCrouch((input.touchCrouch = !input.touchCrouch))}>
         Crouch
       </button>
-      {(ward ? PIPE_ENABLED && wardPipe : !basic && armed) && pipeInHand && (
+      {(ward ? PIPE_ENABLED && wardPipe : harbour ? harbourPipe : !basic && armed) && (harbour || pipeInHand) && (
         <>
           <button className="touch-button strike" onPointerDown={() => (input.attack = 'light')}>
             Strike
@@ -179,6 +184,11 @@ export function TouchControls() {
       {(ward || !basic) && SLOTS_ENABLED && canSwitch && (
         <button className="touch-button switch" onPointerDown={() => useLoadout.getState().cycle()}>
           Switch
+        </button>
+      )}
+      {!basic && SLOTS_ENABLED && gunInHand && bazookaInHand && (
+        <button className="touch-button scope-button" aria-pressed={scopeUp} onPointerDown={() => (input.touchScope = !input.touchScope)}>
+          Scope
         </button>
       )}
       {!basic && SLOTS_ENABLED && canBuy(forSale, hasBazooka) && (

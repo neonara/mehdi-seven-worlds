@@ -12,6 +12,8 @@ import { body, placePlayer } from './body';
 import { kick } from './kick';
 import { approach, crouchAmount, eyeAt, fall, jumpSpeed, targetVelocity } from './movement';
 import { PLAYER } from './player.config';
+import { magnification, scope, stepScope, zoomedFov } from './scope';
+import { BAZOOKA } from '../core/combat/config';
 import { createViewMotion } from './viewMotion';
 import { useVitals } from './vitals';
 
@@ -62,12 +64,15 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
     if (useApp.getState().phase === 'playing') {
       const dt = Math.min(delta, MAX_FRAME);
       const locked = onFrame(body, dt);
+      stepScope(dt, still.matches);
       let target = { x: 0, z: 0 };
       if (locked) {
         body.vx = body.vz = 0;
       } else {
-        body.yaw += input.yawDelta;
-        body.pitch = Math.max(-PLAYER.maxPitch, Math.min(PLAYER.maxPitch, body.pitch + input.pitchDelta));
+        // Through a scope the aim slows by as much as things look larger, so the reticle moves as the crosshair did.
+        const fine = 1 / magnification();
+        body.yaw += input.yawDelta * fine;
+        body.pitch = Math.max(-PLAYER.maxPitch, Math.min(PLAYER.maxPitch, body.pitch + input.pitchDelta * fine));
 
         const { right, forward } = moveAxes();
         const moving = right !== 0 || forward !== 0;
@@ -88,9 +93,9 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
           const reach = ground?.dodge ?? 1;
           body.dash = { left: COMBAT.dodgeTime, x: way.x * reach, z: way.z * reach };
         }
-        const running = sprintHeld() && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
+        const running = sprintHeld() && !scope.wanted && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
         useVitals.getState().tick(dt, running);
-        const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1);
+        const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1) * (1 - (1 - BAZOOKA.scope.walk) * scope.amount);
         target = targetVelocity(right, forward, body.yaw, speed);
         // Only from the ground, so there is no double jump. A press in the air is dropped.
         if (input.jump && body.y === 0 && !crouching && body.dash.left <= 0) {
@@ -135,13 +140,13 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
 
     // While paused there is no motion, and the view keeps the width it had.
     const lens = camera as PerspectiveCamera;
-    const offset = motion && !still.matches ? motion.offset : 0;
+    const offset = motion && !still.matches ? motion.offset * (1 - scope.amount) : 0;
     const calm = !motion || still.matches;
     camera.position.set(body.x, body.ground + eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
     // A blow landed or taken jolts the view, unless the player asked for less motion.
     const jolt = calm ? { pitch: 0, roll: 0, yaw: 0, fov: 0 } : kick.step(Math.min(delta, MAX_FRAME));
     kick.mute(calm);
-    const fov = PLAYER.fov + (motion && !still.matches ? motion.fov : 0) + jolt.fov;
+    const fov = zoomedFov(PLAYER.fov + (motion && !still.matches ? motion.fov : 0) + jolt.fov, magnification());
     camera.rotation.set(body.pitch + jolt.pitch, body.yaw + jolt.yaw, jolt.roll, 'YXZ');
     if (motion && Math.abs(lens.fov - fov) > 0.01) {
       lens.fov = fov;

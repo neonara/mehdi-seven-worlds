@@ -22,6 +22,7 @@ export function buyBazooka(): boolean {
   useArsenal.getState().collect('bazooka');
   useLoadout.getState().choose(WEAPON_ORDER.indexOf('bazooka'));
   game.tell('Bazooka bought: 4 rockets');
+  game.armed();
   game.checkpoint();
   return true;
 }

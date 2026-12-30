@@ -157,3 +157,12 @@ export const READINGS = {
 
 /** What a card shows: the heading (where it was found) and the words. */
 export const cardOf = (id: CardId): { where: string; text: string } => (id === 'page' || id === 'plate' ? READINGS[id] : BOTTLES[id]);
+
+/** The street fight's help lines, approved with it on 31 December 2026. */
+const same = (line: string) => ({ keys: line, touch: line });
+export const FIGHT_HINTS = {
+  pipe: { keys: 'Hit them with the pipe: left click. Right click hits harder.', touch: 'Hit them with the pipe: Strike. Heavy hits harder.' },
+  kneels: same('On their knees. Hold the lantern light on them to free them.'),
+  freed: same('Free. +100 points'),
+  all: same('All three are free.'),
+} as const;

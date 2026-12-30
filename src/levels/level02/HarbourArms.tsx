@@ -1,6 +1,6 @@
 /**
  * Mehdi's arms in World 2: the arms World 1 uses, with the storm lantern in the right hand, and in the left the paraffin can and,
- * at the end, the key fragment.
+ * at the end, the key fragment. Between the beacon and the paraffin the left has World 1's pipe.
  * What they do is chosen by player/arms/animator; this draws it, hangs what is carried from the hands, and lights them by
  * the lantern's own flame.
  */
@@ -14,20 +14,23 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { useApp } from '../../core/appStore';
 import { MAX_FRAME } from '../../core/clock';
-import { CARRY_CLIP_SECONDS, CLIP_SECONDS, createArmsAnimator, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
+import { CARRY_CLIP_SECONDS, CLIP_SECONDS, PIPE_CLIP_SECONDS, createArmsAnimator, type ArmsFrame, type ClipName, type Side } from '../../player/arms/animator';
 import { createSway } from '../../player/arms/sway';
 import { body } from '../../player/body';
 import { createGait } from '../../player/gait';
+import { kick } from '../../player/kick';
 import { useVitals } from '../../player/vitals';
+import { pipe, useSwing } from '../level01/melee';
 import { burning } from './choir/flame';
 import { liveChoir } from './choir/live';
+import { pipeHeld } from './choir/streetLive';
 import { FRAGMENT_URL, keyFragment } from './look/keyFragment';
 import { paraffinCan } from './look/paraffin';
 import { LANTERN_HOLD, stormLantern } from './look/stormLantern';
 import { useQuest } from './quest/store';
 
 const FOLDER = `${import.meta.env.BASE_URL}assets/characters/`;
-const ARMS_URL = `${FOLDER}mehdi-arms.glb`;
+const ARMS_URL = `${FOLDER}mehdi-arms-pipe.glb`;
 const CARRY_URL = `${FOLDER}mehdi-arms-carry.glb`;
 
 /** As in World 1's ArmsView: the view the arms were posed for, clear of the near plane, in front of every wall. */
@@ -58,7 +61,7 @@ const MOST = 1.6;
 const GLOW = 0.9;
 const X = new Vector3(1, 0, 0);
 
-const LENGTHS = { ...CLIP_SECONDS, ...CARRY_CLIP_SECONDS } as Partial<Record<ClipName, number>>;
+const LENGTHS = { ...CLIP_SECONDS, ...CARRY_CLIP_SECONDS, ...PIPE_CLIP_SECONDS } as Partial<Record<ClipName, number>>;
 const SUFFIX: Record<Side, string> = { left: 'L', right: 'R' };
 const narrow = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, IN_FRONT);
 const restore = (renderer: WebGLRenderer) => renderer.getContext().depthRange(0, 1);
@@ -99,6 +102,8 @@ function prepare(gltf: GLTF, carry: GLTF) {
   const marks = { left: carry.scene.getObjectByName('CanHold'), right: carry.scene.getObjectByName('LanternHold') };
   if (!torch || !hands.left || !hands.right || !marks.left || !marks.right) throw new Error(`Arms model ${ARMS_URL} or ${CARRY_URL} is missing a part`);
   torch.visible = false;
+  const steel = model.getObjectByName('Pipe');
+  if (!steel) throw new Error(`Arms model ${ARMS_URL} has no pipe`);
   const holds = { left: marks.left.clone(), right: marks.right.clone() };
   hands.left.add(holds.left);
   hands.right.add(holds.right);
@@ -126,7 +131,7 @@ function prepare(gltf: GLTF, carry: GLTF) {
       actions[side][name] = action;
     }
   }
-  return { model, holds, lit, mixer, actions, dispose: () => materials.forEach((m) => m.dispose()) };
+  return { model, steel, holds, lit, mixer, actions, dispose: () => materials.forEach((m) => m.dispose()) };
 }
 
 /** What hangs from a hand: along the handle, and down. */
@@ -189,7 +194,15 @@ export function HarbourArms() {
         // A run begun or continued has not just picked anything up.
         if (s.checkpoint !== was.checkpoint && s.q === s.checkpoint?.q) return;
         if ((s.q.lantern && !was.q.lantern) || (s.q.paraffin && !was.q.paraffin) || (s.q.fragment && !was.q.fragment)) animator.play('pickup');
-        else if ((s.q !== was.q && s.q.office === was.q.office && s.q.cottage === was.q.cottage) || (s.hold > 0 && was.hold === 0)) animator.play('interact');
+        else if ((s.q !== was.q && s.q.office === was.q.office && s.q.cottage === was.q.cottage && s.q.freed === was.q.freed) || (s.hold > 0 && was.hold === 0)) animator.play('interact');
+      }),
+    [animator],
+  );
+  useEffect(
+    () =>
+      useSwing.subscribe(({ count, kind, cut }, was) => {
+        if (count !== was.count) animator.play(kind === 'light' ? 'pipe-light' : 'pipe-heavy');
+        if (cut !== was.cut) animator.play('pipe-cut');
       }),
     [animator],
   );
@@ -232,8 +245,10 @@ export function HarbourArms() {
           crouched: body.crouch > 0.5, torchOn: false,
           carry: { right: q.lantern, left: q.fragment || (q.paraffin && !q.valves.includes('feed') && !q.lamp) },
           piece: q.fragment,
+          pipe: pipeHeld(q),
         },
-        dt,
+        // Where the pipe meets something the arms stop for an instant.
+        (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),
       );
       for (const side of ['left', 'right'] as const) {
         for (const action of Object.values(arms.actions[side])) action.weight = 0;
@@ -243,6 +258,7 @@ export function HarbourArms() {
           action.time = Math.min(time, LENGTHS[clip]! - 1e-3);
         }
       }
+      arms.steel.visible = shown.current.pipe;
       arms.mixer.update(0);
     }
     held.current!.position.copy(camera.position);

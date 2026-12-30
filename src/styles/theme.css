@@ -107,7 +107,8 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .touch-button.strike { bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 64px; }
 .touch-button.heavy { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 72px); min-height: 52px; }
 .touch-button.switch { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 132px); padding: 0.3rem 0.4rem; border-width: 2px; background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
-.touch-button.buy { right: calc(max(1rem, env(safe-area-inset-right)) + 186px); top: max(0.75rem, env(safe-area-inset-top)); min-width: 64px; min-height: 48px; background: rgb(10 14 22 / 60%); border-color: #ffe08a; }
+.touch-button.buy, .touch-button.scope-button { right: calc(max(1rem, env(safe-area-inset-right)) + 186px); top: max(0.75rem, env(safe-area-inset-top)); min-width: 64px; min-height: 48px; background: rgb(10 14 22 / 60%); border-color: #ffe08a; }
+.touch-button.scope-button[aria-pressed='true'] { background: #ffe08a; color: #14100a; }
 .shop { color: #ffe08a; }
 .touch-button.freeze { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 188px); padding: 0.3rem 0.4rem; border-width: 2px; border-color: rgb(150 205 240 / 80%); background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
 .touch-button.strike:active, .touch-button.heavy:active { background: rgb(226 164 90 / 55%); }
@@ -381,8 +382,8 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .touch-ui .ammo { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 200px); max-width: 9.5rem; padding: 0.25rem 0.5rem; }
 .touch-ui .ammo .mag { font-size: 1.4rem; }
 /* Buy has the ammunition's place while it is offered. */
-.touch-ui:has(.touch-button.buy) .ammo { top: calc(max(0.75rem, env(safe-area-inset-top)) + 52px); }
-.touch-ui:has(.touch-button.buy) .ammo em { display: none; }
+.touch-ui:has(.touch-button.buy, .touch-button.scope-button) .ammo { top: calc(max(0.75rem, env(safe-area-inset-top)) + 52px); }
+.touch-ui:has(.touch-button.buy, .touch-button.scope-button) .ammo em { display: none; }
 
 /* --- Hit marker: four short ticks round the crosshair, gone in a fifth of a second --- */
 .hitmarker { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; opacity: 0; animation: hit-mark 0.22s ease-out; }
@@ -393,6 +394,20 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .hitmarker.kill { color: #e0553f; width: 30px; height: 30px; margin: -15px; animation-duration: 0.4s; }
 @keyframes hit-mark { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(1.25); } }
 @media (prefers-reduced-motion: reduce) { .hitmarker { animation: hit-mark-still 0.2s linear; } @keyframes hit-mark-still { 0% { opacity: 1; } 100% { opacity: 0; } } }
+.headshot { position: absolute; left: 50%; top: calc(50% + 2.2rem); margin: 0; transform: translateX(-50%); color: #ff6d5e; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 1px 4px #000, 0 0 10px #000; pointer-events: none; opacity: 0; animation: headshot 1.6s ease-out; }
+@keyframes headshot { 0% { opacity: 0; } 8%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* --- The scope: one round window in the dark, and a reticle that says when it is on the head --- */
+.scope { --r: 45vmin; position: absolute; inset: 0; pointer-events: none; color: #e8e2d4;
+  background: radial-gradient(circle at center, transparent calc(var(--r) * 0.86), rgb(0 0 0 / 55%) calc(var(--r) * 0.97), #000 var(--r)); }
+.scope svg { position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); transform: translate(-50%, -50%); fill: none; stroke: currentColor; }
+.scope .rim { stroke: #000; stroke-width: 2; }
+.scope .post { stroke: #05070b; stroke-width: 2.2; }
+.scope .line { stroke-width: 0.35; opacity: 0.8; }
+.scope .dot { fill: currentColor; stroke: none; }
+.scope .lock { stroke-width: 1; }
+.scope.on-head { color: #ff5a48; }
+.scope p { position: absolute; left: 50%; top: calc(50% + var(--r) * 0.6); transform: translateX(calc(-100% - var(--r) * 0.12)); display: flex; gap: 0.8rem; margin: 0; font-size: 0.95rem; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; }
 .campaign { margin: 0.25rem 0 0; opacity: 0.75; font-size: 0.9rem; }
 /* --- World 2 (Stage 2 greybox): tide dial, review tag, harbour map --- */
 .tide { position: absolute; top: max(0.75rem, env(safe-area-inset-top)); right: max(5.5rem, calc(env(safe-area-inset-right) + 5rem)); display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.6rem; border-left: 2px solid #6fb3c8; background: rgb(8 11 18 / 60%); font-size: clamp(0.75rem, 1.9vw, 0.9rem); pointer-events: none; }

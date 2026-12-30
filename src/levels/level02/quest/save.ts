@@ -4,6 +4,7 @@
  */
 import type { Pool } from '../pool';
 import { SHELVES } from '../harbour.config';
+import { PEOPLE } from '../choir/street.config';
 import { UNDERTOW } from '../undertow/undertow.config';
 import { newQuest, type CheckpointId, type Quest } from './quest';
 
@@ -43,6 +44,8 @@ export function isSave(value: unknown): value is Save {
   if (!Number.isInteger(used) || (used as number) < 0 || (used as number) > shelves.length) return false;
   const taken: unknown = q.taken ?? 0;
   if (!Number.isInteger(taken) || (taken as number) < 0 || (taken as number) > UNDERTOW.lamps) return false;
+  const freed: unknown = q.freed ?? [];
+  if (!Array.isArray(freed) || new Set(freed).size !== freed.length || !freed.every((id) => PEOPLE.some((k) => k.id === id))) return false;
   const p = c.pool as Partial<Pool> | undefined;
   return !!p && typeof p.shut === 'boolean' && isNum(p.level) && isNum(p.drain);
 }

@@ -3,6 +3,8 @@ import { SHOWS_RESOLVE } from '../levels/level01/watcher/encounter';
 import { WATCHER } from '../levels/level01/watcher/watcher.config';
 import { hasPower, hitsLeft } from '../levels/level01/watcher/power';
 import { useScore } from '../levels/level01/score';
+import { WEAPON_ORDER } from '../core/combat/arsenal';
+import { useLoadout } from '../levels/level01/loadout';
 import { useThreat } from '../levels/level01/threat';
 import { placeWarning, type Slot } from './placeWarning';
 
@@ -54,7 +56,14 @@ export function ThreatWarning() {
 
 /** How many more pipe blows kill it, once it can be killed. */
 function HitsLeft({ value }: { value: number }) {
-  const { light, heavy } = hitsLeft(value * WATCHER.resolve.max);
+  const { light, heavy, rockets } = hitsLeft(value * WATCHER.resolve.max);
+  const bazooka = useLoadout((s) => WEAPON_ORDER[s.l.to ?? s.l.active] === 'bazooka');
+  if (bazooka)
+    return (
+      <small className="hits-left" data-testid="hits-left">
+        Dies in 1 headshot{rockets > 1 && ` or ${rockets} rockets`}
+      </small>
+    );
   return (
     <small className="hits-left" data-testid="hits-left">
       Dies in {light} {light === 1 ? 'hit' : 'hits'} or {heavy} heavy

@@ -5,7 +5,7 @@
 import type { Collider } from '../../../core/collision';
 import { createGait, RUNNING } from '../../../player/gait';
 import { watcherStage, type LineId, type StoryState } from '../story/story';
-import { createWatcher, updateWatcher, type BlowRecord, type Stimulus, type WatcherEvent, type WatcherState, type World } from './brain';
+import { createWatcher, summon, updateWatcher, type BlowRecord, type Stimulus, type WatcherEvent, type WatcherState, type World } from './brain';
 import { angleTo, blocked, distance, footstepNoise, type Noise, type PlayerSense } from './senses';
 import { NOISE, WATCHER } from './watcher.config';
 
@@ -14,6 +14,8 @@ import { NOISE, WATCHER } from './watcher.config';
  * far off and without size, it blocks nothing.
  */
 export const watcherBody: Extract<Collider, { kind: 'circle' }> = { kind: 'circle', x: 1e6, z: 1e6, radius: 0 };
+/** Where its head is as drawn, for a shot to the head: the hood and what is in it. No radius while there is none to hit. */
+export const watcherHead = { x: 0, y: 0, z: 0, radius: 0 };
 
 /**
  * What the Watcher is doing, for the sound only: its state and speed, and the brain events since the sound last
@@ -55,7 +57,9 @@ export type Happening =
   /** The player's power took hold of it. */
   | { kind: 'frozen' }
   /** It is dead, and does not come back. */
-  | { kind: 'killed'; id: string };
+  | { kind: 'killed'; id: string }
+  /** The third weapon has brought it back, and it is on its way. */
+  | { kind: 'back' };
 
 export function createEncounter(seed = 1) {
   return {
@@ -66,6 +70,10 @@ export function createEncounter(seed = 1) {
     swing: 0,
     stuns: 0,
     drives: 0,
+    kills: 0,
+    /** Seconds until it is sent for the player, once the third weapon has called it. Null: not called, or already sent. */
+    call: null as number | null,
+    called: false,
     dodgedSwing: false,
     sighted: false,
     unseenFor: 0,
@@ -95,7 +103,14 @@ export function stepEncounter(
   mortal = false,
 ): Happening[] {
   const out: Happening[] = [];
+  const natural = watcherStage(story);
+  // Killed, and called back: a new one, with nothing of the old fight in it.
+  if (e.watcher.dead && natural !== 'absent') e.watcher = createWatcher((e.seed % 2147483646) + 2 + e.kills);
   const w = e.watcher;
+  if (story.watcherBack !== e.called) {
+    e.called = story.watcherBack;
+    e.call = e.called ? WATCHER.back.after : null;
+  }
 
   const speed = e.last && dt > 0 ? Math.hypot(body.x - e.last.x, body.z - e.last.z) / dt : 0;
   e.last = { x: body.x, z: body.z };
@@ -119,7 +134,6 @@ export function stepEncounter(
   e.airborne = body.y > 0;
 
   e.grace = Math.max(0, e.grace - dt);
-  const natural = watcherStage(story);
   // The first close encounter is a fight: walk up to the glimpse (nothing between you) and it hunts you.
   if (
     !e.provoked && !e.fought && natural === 'glimpse' && e.grace === 0 && w.present && w.stage === 'glimpse' &&
@@ -142,7 +156,7 @@ export function stepEncounter(
     } else if (event === 'frozen') {
       out.push({ kind: 'frozen' });
     } else if (event === 'killed') {
-      out.push({ kind: 'killed', id: `watcher-${e.seed}-killed` });
+      out.push({ kind: 'killed', id: `watcher-${e.seed}-killed-${++e.kills}` });
     } else if (event === 'windup') {
       e.swing++;
       e.dodgedSwing = false;
@@ -174,6 +188,14 @@ export function stepEncounter(
   if (e.chased && w.present && w.stage === 'hunting' && w.state === 'return') {
     e.chased = false;
     out.push({ kind: 'escaped' }, { kind: 'say', lines: ['watcher.escaped'] });
+  }
+
+  if (e.call !== null) {
+    e.call = Math.max(0, e.call - dt);
+    if (e.call === 0 && summon(w, player)) {
+      e.call = null;
+      out.push({ kind: 'back' });
+    }
   }
 
   // It showed itself to nobody: later it tries again.

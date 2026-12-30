@@ -17,6 +17,10 @@ export const input = {
   fire: false,
   /** The trigger was pulled since the last frame, even if let go again before it: a quick tap at a low frame rate still fires. */
   pulled: false,
+  /** The scope button (the right mouse button) is held, for a weapon that has one. */
+  scope: false,
+  /** The touch Scope button is on. */
+  touchScope: false,
   /** A reload asked for since the last frame. */
   reload: false,
   /** The freeze power asked for since the last frame. */
@@ -34,6 +38,8 @@ export function resetInput() {
   input.dodge = false;
   input.attack = null;
   input.fire = false;
+  input.scope = false;
+  input.touchScope = false;
   input.reload = false;
   input.freeze = false;
   input.pulled = false;

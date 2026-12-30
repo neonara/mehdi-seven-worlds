@@ -1,6 +1,8 @@
 interface Window {
   /** Present only with ?debug in World 2: its clock (seconds played, settable) and live state. */
   __harbour?: {
+    street: typeof import('./levels/level02/choir/streetLive').liveStreet;
+    body: typeof import('./player/body').body;
     clock: { played: number };
     state: typeof import('./levels/level02/store').useHarbour;
     choir: typeof import('./levels/level02/choir/live').liveChoir;
@@ -71,6 +73,8 @@ interface Window {
     reach: () => Record<string, { halfWidth: number; height: number }>;
     /** Where its face is drawn while a warning is up. */
     face: () => import('./ui/placeWarning').Face | null;
+    /** Where its head is to be shot at. */
+    head: () => { x: number; y: number; z: number; radius: number };
   };
   /** Present only with ?debug in the URL. */
   __game?: {

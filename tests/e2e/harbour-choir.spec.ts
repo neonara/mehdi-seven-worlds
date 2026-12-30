@@ -254,7 +254,7 @@ test.describe('the Drowned Choir, desktop', () => {
     page.on('request', (r) => r.url().includes('characters/choir') && asked.push(r.url().split('/').pop()!));
     await enter(page, '&quality=low');
     await page.waitForTimeout(500);
-    expect(asked).toEqual(['choir.glb']);
+    expect(asked.sort()).toEqual(['choir-fight.glb', 'choir.glb']);
     expect(problems).toEqual([]);
   });
 });

@@ -53,6 +53,19 @@ function intoCylinder(o: Vec3, d: Vec3, c: { x: number; z: number; radius: numbe
   return t;
 }
 
+/** Distance along the ray (a unit direction) at which it enters a sphere, or null. */
+export function intoSphere(o: Vec3, d: Vec3, c: Vec3 & { radius: number }, max: number) {
+  if (c.radius <= 0) return null;
+  const f = { x: o.x - c.x, y: o.y - c.y, z: o.z - c.z };
+  const b = f.x * d.x + f.y * d.y + f.z * d.z;
+  const k = f.x * f.x + f.y * f.y + f.z * f.z - c.radius * c.radius;
+  if (k <= 0) return 0;
+  const disc = b * b - k;
+  if (disc < 0) return null;
+  const t = -b - Math.sqrt(disc);
+  return t < 0 || t > max ? null : t;
+}
+
 /** Into a box's own frame, the way `core/collision` does (rotation follows three.js rotation.y). */
 const rotate = (x: number, z: number, rotation: number) => {
   const cos = Math.cos(rotation);

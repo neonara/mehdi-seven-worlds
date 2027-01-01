@@ -80,45 +80,77 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .touch-zone.left { left: 0; width: 45%; }
 .touch-zone.right { right: 0; width: 55%; }
 
-/* Buttons sit on the right so subtitles keep the middle. Jump is beside Run, under the thumb. */
-.touch-button { position: absolute; z-index: 6; touch-action: none; min-width: 84px; padding: 0.4rem 0.6rem; }
-.touch-button.sprint, .touch-button.use, .touch-button.light { right: max(1rem, env(safe-area-inset-right)); }
-.touch-button.sprint { bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 56px; }
-.touch-button.jump { right: calc(max(1rem, env(safe-area-inset-right)) + 96px); bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 72px; border-width: 2px; }
-.touch-button.dodge { right: calc(max(1rem, env(safe-area-inset-right)) + 96px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 80px); min-height: 56px; border-width: 2px; }
-.touch-button.crouch { right: calc(max(1rem, env(safe-area-inset-right)) + 96px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 144px); min-height: 56px; }
-.touch-button.heal { right: calc(max(1rem, env(safe-area-inset-right)) + 96px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 208px); min-height: 56px; }
-.touch-button.use { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 68px); min-height: 72px; border-width: 2px; }
-.touch-button.light { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 152px); min-height: 56px; }
 /*
- * With the pipe in hand, a third column: Strike under the right thumb, Heavy above it. They are
- * mostly see-through, so that a Watcher close in front of you still shows through them, and a
- * little narrower and closer to Jump and Dodge than the others. Targets stay 64 x 64 and 64 x 52.
+ * The buttons stand in a grid on the right: columns counted from the edge (--c) and rows up from the bottom (--r), with
+ * one more row hung from the top. The rows share whatever height the browser's own bars leave (a phone in Safari, with
+ * its address and tab bars, has under 300 px), so no button can lie on another. What is pressed in a fight is lowest.
+ *
+ *            4            3         2        1
+ *   top      Buy, Scope   Journal   Map      Pause
+ *   2        Freeze       Heal      Crouch   Light
+ *   1        Switch       Heavy     Dodge    Use
+ *   0        (bullets)    Strike    Jump     Run
  */
-.touch-button.strike, .touch-button.heavy {
-  min-width: 64px;
-  padding: 0.3rem 0.4rem;
+.touch-ui {
+  --gap: 8px;
+  --bw: 72px;
+  --safe-l: max(0.75rem, env(safe-area-inset-left));
+  --safe-r: max(0.75rem, env(safe-area-inset-right));
+  --safe-t: max(0.6rem, env(safe-area-inset-top));
+  --safe-b: max(0.6rem, env(safe-area-inset-bottom));
+  --rh: clamp(44px, calc((100dvh - var(--safe-t) - var(--safe-b) - 3 * var(--gap)) / 4), 66px);
+  /* How much of the right side the columns in use take; what is said and asked keeps to the left of it. */
+  --cols: 2;
+  --taken: calc(var(--safe-r) + var(--cols) * (var(--bw) + var(--gap)));
+  --middle: calc((100vw + var(--safe-l) - var(--taken)) / 2);
+  --room: calc(100vw - var(--safe-l) - var(--taken));
+}
+@media (max-width: 760px) { .touch-ui { --bw: 64px; --gap: 6px; } }
+.touch-ui:has(.touch-button.strike) { --cols: 3; }
+.touch-ui:has(.touch-button.switch, .ammo) { --cols: 4; }
+.touch-button {
+  position: absolute;
+  z-index: 6;
+  touch-action: none;
+  right: calc(var(--safe-r) + (var(--c) - 1) * (var(--bw) + var(--gap)));
+  bottom: calc(var(--safe-b) + var(--r) * (var(--rh) + var(--gap)));
+  width: var(--bw);
+  height: var(--rh);
+  min-height: 0;
+  padding: 0;
+  font-size: 0.95rem;
+  text-shadow: 0 1px 3px #000;
+}
+.touch-button[aria-pressed='true'] { text-shadow: none; }
+.touch-button.sprint { --c: 1; --r: 0; }
+.touch-button.use { --c: 1; --r: 1; border-width: 2px; }
+.touch-button.light { --c: 1; --r: 2; }
+.touch-button.jump { --c: 2; --r: 0; border-width: 2px; }
+.touch-button.dodge { --c: 2; --r: 1; border-width: 2px; }
+.touch-button.crouch { --c: 2; --r: 2; }
+.touch-button.strike { --c: 3; --r: 0; }
+.touch-button.heavy { --c: 3; --r: 1; }
+.touch-button.heal { --c: 3; --r: 2; }
+.touch-button.switch { --c: 4; --r: 1; }
+.touch-button.freeze { --c: 4; --r: 2; }
+.touch-button.pause, .touch-button.map-button, .touch-button.journal-button, .touch-button.buy, .touch-button.scope-button { top: var(--safe-t); bottom: auto; }
+.touch-button.pause { --c: 1; }
+.touch-button.map-button { --c: 2; }
+.touch-button.journal-button { --c: 3; }
+.touch-button.buy, .touch-button.scope-button { --c: 4; border-color: #ffe08a; }
+.touch-button.scope-button[aria-pressed='true'] { background: #ffe08a; color: #14100a; }
+.shop { color: #ffe08a; }
+/* The two inner columns are mostly see-through: a Watcher close in front of you still shows through them. */
+.touch-button.strike, .touch-button.heavy, .touch-button.heal, .touch-button.switch, .touch-button.freeze {
   border-width: 2px;
   border-color: rgb(226 164 90 / 70%);
   background: rgb(10 14 22 / 28%);
   text-shadow: 0 1px 3px #000, 0 0 6px #000;
-  right: calc(max(1rem, env(safe-area-inset-right)) + 186px);
 }
-.touch-button.strike { bottom: max(1rem, env(safe-area-inset-bottom)); min-height: 64px; }
-.touch-button.heavy { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 72px); min-height: 52px; }
-.touch-button.switch { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 132px); padding: 0.3rem 0.4rem; border-width: 2px; background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
-.touch-button.buy, .touch-button.scope-button { right: calc(max(1rem, env(safe-area-inset-right)) + 186px); top: max(0.75rem, env(safe-area-inset-top)); min-width: 64px; min-height: 48px; background: rgb(10 14 22 / 60%); border-color: #ffe08a; }
-.touch-button.scope-button[aria-pressed='true'] { background: #ffe08a; color: #14100a; }
-.shop { color: #ffe08a; }
-.touch-button.freeze { min-width: 64px; min-height: 48px; right: calc(max(1rem, env(safe-area-inset-right)) + 186px); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 188px); padding: 0.3rem 0.4rem; border-width: 2px; border-color: rgb(150 205 240 / 80%); background: rgb(10 14 22 / 28%); text-shadow: 0 1px 3px #000; }
+.touch-button.freeze { border-color: rgb(150 205 240 / 80%); }
 .touch-button.strike:active, .touch-button.heavy:active { background: rgb(226 164 90 / 55%); }
-.touch-ui:has(.touch-button.strike) .prompt { left: calc(50% - 142px); max-width: calc(100vw - 316px); }
-.touch-ui:has(.touch-button.strike) .subtitle {
-  left: calc(50% - 142px);
-  max-width: calc(100vw - 316px - env(safe-area-inset-left) - env(safe-area-inset-right));
-}
-.touch-button.pause { right: max(0.75rem, env(safe-area-inset-right)); top: max(0.75rem, env(safe-area-inset-top)); }
-.touch-button.journal-button { right: calc(max(0.75rem, env(safe-area-inset-right)) + 96px); top: max(0.75rem, env(safe-area-inset-top)); }
+/* While the map is up its own ground is kept clear. */
+.touch-ui:has(.map) :is(.touch-button.switch, .touch-button.freeze, .touch-button.buy, .touch-button.scope-button) { display: none; }
 
 .stick {
   position: fixed;
@@ -169,15 +201,16 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .subtitle { bottom: max(2.4rem, env(safe-area-inset-bottom)); font-size: clamp(0.95rem, 2.4vw, 1.3rem); }
 .prompt { top: 58%; font-size: 1rem; }
 .notice { top: 24%; color: var(--amber); }
-.touch-ui .subtitle {
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  max-width: calc(100vw - 232px - env(safe-area-inset-left) - env(safe-area-inset-right));
-}
-/* The Jump button takes a second column: move the subtitle over to the left of it. */
-.touch-ui:has(.touch-button.jump) .subtitle {
-  left: calc(50% - 48px);
-  max-width: calc(100vw - 328px - env(safe-area-inset-left) - env(safe-area-inset-right));
-}
+/* On a touch screen all of it keeps clear of the buttons. */
+.touch-ui :is(.subtitle, .prompt, .notice, .bell-bar) { left: var(--middle); max-width: var(--room); }
+.touch-ui :is(.subtitle, .notice) { bottom: var(--safe-b); }
+/* Low in the middle, clear of the health box: a notice stands where speech does, or just over it. */
+.touch-ui .notice { top: auto; }
+.touch-ui:has(.subtitle) .notice { bottom: calc(var(--safe-b) + 4.4rem); }
+/* With both up there is no room to ask as well: the Use button says it. */
+.touch-ui:has(.subtitle):has(.notice) .prompt { display: none; }
+/* Nor does the left side reach the clock in the middle of the top. */
+.touch-ui .hud-left { max-width: min(24rem, calc(50vw - var(--safe-l) - 2.9rem)); }
 kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font-family: inherit; }
 .crosshair { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgb(232 226 212 / 55%); }
 .fps { left: max(0.5rem, env(safe-area-inset-left)); bottom: 0.25rem; z-index: 30; font: 12px monospace; background: rgb(0 0 0 / 70%); padding: 2px 6px; }
@@ -276,6 +309,14 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 @media (max-height: 430px) { .vitals { gap: 0.15rem; padding: 0.3rem 0.6rem; } .bar i { height: 0.45rem; } .tally { gap: 0 0.5rem; } }
 .sound p { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.8rem; opacity: 0.75; }
 
+/* A phone whose browser leaves little height: the left side gives way too. */
+@media (max-height: 360px) {
+  .touch-ui .hud-left { gap: 0.25rem; }
+  .touch-ui .hud-left .objective { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+  .touch-ui .parts { display: flex; flex-wrap: wrap; gap: 0 0.7rem; margin-top: 0.1rem; }
+  .touch-ui :is(.subtitle, .notice) { font-size: 0.95rem; line-height: 1.3; padding: 0.25rem 0.7rem; }
+}
+
 /* --- Mission clock --- */
 .clock { position: absolute; top: max(0.75rem, env(safe-area-inset-top)); left: 50%; z-index: 3; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); pointer-events: none; text-shadow: 0 1px 4px #000, 0 0 8px #000; }
 .clock .time { padding: 0.1rem 0.6rem; border-radius: 4px; background: rgb(8 11 18 / 55%); font-size: clamp(1.1rem, 3vw, 1.5rem); font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
@@ -304,8 +345,6 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 @media (prefers-reduced-motion: reduce) { .screen.over, .screen.over h1 { animation: none; } }
 
 /* --- Map: over the game, under the HUD and the buttons --- */
-/* Under Pause: the top row must stay clear of the Watcher's face, which rises into it up close. */
-.touch-button.map-button { right: max(0.75rem, env(safe-area-inset-right)); top: calc(max(0.75rem, env(safe-area-inset-top)) + 54px); }
 .map {
   --size: min(60vh, 400px);
   position: absolute;
@@ -378,12 +417,12 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .ammo .bar b { display: block; height: 100%; background: var(--amber); font-size: 0; }
 @keyframes dry-click { 0% { transform: scale(1.35); color: #e06c5a; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .ammo .mag.click { animation: none; } }
-/* On a touch screen the right edge is for buttons: the counter sits at the top, clear of Pause and Map. */
-.touch-ui .ammo { top: max(0.75rem, env(safe-area-inset-top)); bottom: auto; right: calc(max(1rem, env(safe-area-inset-right)) + 200px); max-width: 9.5rem; padding: 0.25rem 0.5rem; }
-.touch-ui .ammo .mag { font-size: 1.4rem; }
-/* Buy has the ammunition's place while it is offered. */
-.touch-ui:has(.touch-button.buy, .touch-button.scope-button) .ammo { top: calc(max(0.75rem, env(safe-area-inset-top)) + 52px); }
-.touch-ui:has(.touch-button.buy, .touch-button.scope-button) .ammo em { display: none; }
+/* On a touch screen it has the fourth column's lowest place, beside Fire. */
+.touch-ui .ammo { right: calc(var(--safe-r) + 3 * (var(--bw) + var(--gap))); bottom: var(--safe-b); width: var(--bw); height: var(--rh); padding: 0.15rem 0.3rem; gap: 0 0.25rem; align-content: center; justify-content: center; border-right: 0; border-bottom: 2px solid var(--amber); overflow: hidden; }
+.touch-ui .ammo .gun { font-size: 0.65rem; letter-spacing: 0; text-align: center; white-space: nowrap; }
+.touch-ui .ammo .mag { font-size: 1.25rem; }
+.touch-ui .ammo .reserve { font-size: 0.85rem; }
+.touch-ui .ammo em { display: none; }
 
 /* --- Hit marker: four short ticks round the crosshair, gone in a fifth of a second --- */
 .hitmarker { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; pointer-events: none; opacity: 0; animation: hit-mark 0.22s ease-out; }
@@ -418,7 +457,7 @@ kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font
 .tide[data-phase='rising'], .tide[data-phase='high'] { border-left-color: var(--amber); }
 .notice.quiet { color: #b9c6cc; opacity: 0.8; font-size: 0.85rem; }
 /* The Undertow's help line, below the objective on a phone's short screen. */
-@media (max-height: 500px) { .notice.help { top: 37%; } .notice.deep { top: 31%; } }
+@media (max-height: 500px) { .app:not(.touch-ui) .notice.help { top: 37%; } .app:not(.touch-ui) .notice.deep { top: 31%; } }
 /* Out of the closing scene, clear of the touch buttons. */
 .scene-skip { position: absolute; top: max(1rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); }
 small.scene-skip { opacity: 0.6; }
@@ -430,6 +469,9 @@ button.scene-skip { pointer-events: auto; z-index: 6; }
 .map-wall { fill: #c9b79a; }
 .harbour-map .map-label { font-size: 3.4px; }
 .harbour-map .map-pin.wanted .map-label { font-size: 4.4px; fill: #ffd08a; stroke-width: 0.9px; transform: translate(0.6px, 0.6px); }
+
+/* Past Pause and Map. */
+.touch-ui .tide { right: calc(var(--safe-r) + 2 * (var(--bw) + var(--gap))); }
 
 /* --- World 2, Step A: the use prompt's key, the bottle card, the lamp's flare --- */
 .prompt kbd { padding: 0.05rem 0.4rem; border: 1px solid rgb(255 255 255 / 55%); border-radius: 3px; font: inherit; font-size: 0.85em; }
@@ -490,7 +532,9 @@ button.scene-skip { pointer-events: auto; z-index: 6; }
 .keypad button { min-width: 0; min-height: 48px; padding: 0; margin: 0; }
 .keypad button.wide { grid-column: 1 / -1; }
 .keypad small { opacity: 0.65; }
-/* Clear of the thumb buttons on a phone. */
-@media (pointer: coarse) { .keypad article { margin-right: 6rem; } }
+/* On a phone what is being read or typed lies over the buttons, and her name between the health box and Map. */
+.touch-ui :is(.keypad, .bottle-card) { z-index: 7; }
+.touch-ui .keypad article { max-height: 100%; overflow: auto; }
+.touch-ui .boss { left: calc(var(--safe-l) + clamp(13.5rem, 4.2rem + 1.5rem + 18vw, 17rem) + 0.5rem); right: calc(var(--safe-r) + 2 * (var(--bw) + var(--gap)) + 0.5rem); width: auto; max-width: 26rem; margin: 0 auto; transform: none; }
 /* The end of World 3 keeps the theatre in view, with the morning coming in. */
 .screen.ward-dawn { background: linear-gradient(rgb(8 11 18 / 35%), rgb(8 11 18 / 72%)); }

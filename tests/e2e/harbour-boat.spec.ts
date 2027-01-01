@@ -18,7 +18,8 @@ test('the boat is on the map, costs 700 points, stays his after a reload, and ta
     await page.getByRole('button', { name, exact: true }).click();
     await page.getByRole('button', { name: 'Click to enter' }).click();
     await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__harbour);
-    await page.clock.pauseAt(Date.now() + 120_000);
+    // From the page's own clock: the steps below run it ahead of the real one.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 120_000);
   };
   const steps = async (seconds: number) => {
     for (let t = 0; t < seconds * 30; t++) await page.clock.runFor(1000 / 30);

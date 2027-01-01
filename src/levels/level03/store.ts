@@ -48,7 +48,8 @@ interface WardStore {
   loud: Loudness;
   overheard: boolean;
   act: () => void;
-  dismiss: () => void;
+  /** Closes the card that is open. False when none was. */
+  dismiss: () => boolean;
   digit: (d: string) => void;
   key: (code: string) => boolean;
   heal: () => void;
@@ -90,7 +91,7 @@ export const useWard = create<WardStore>((set, get) => {
     act: () => {
       const s = get();
       if (useApp.getState().phase !== 'playing') return;
-      if (s.card) return s.dismiss();
+      if (s.card) return void s.dismiss();
       if (s.keypad !== null || !s.target) return;
       const spot = spotOf(s.target);
       set({ acted: s.acted + 1 });
@@ -125,13 +126,14 @@ export const useWard = create<WardStore>((set, get) => {
 
     dismiss: () => {
       const { card, q } = get();
-      if (!card) return;
+      if (!card) return false;
       set({ card: null });
       if (card === 'arrival') get().say(LINES.start);
       if (q.ended) {
         useApp.getState().setPhase('complete');
         LOCKED();
       }
+      return true;
     },
 
     digit: (d) => {

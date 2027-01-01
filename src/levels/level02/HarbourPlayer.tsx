@@ -48,7 +48,7 @@ export function HarbourPlayer() {
   }, [run]);
   useEffect(() => {
     worldActions.use = () => useQuest.getState().act();
-    worldActions.dismiss = () => void (skipClosing() || useQuest.getState().dismiss());
+    worldActions.dismiss = () => skipClosing() || useQuest.getState().dismiss();
     worldActions.strikes = () => pipeHeld(useQuest.getState().q);
     worldActions.heal = () => useQuest.getState().heal();
     return () => {

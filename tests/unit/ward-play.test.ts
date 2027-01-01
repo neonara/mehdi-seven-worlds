@@ -272,12 +272,21 @@ describe('World 3 from end to end', () => {
     body.yaw = Math.PI / 2;
     frame(null, 0, true);
     expect(live.scares.pass).toBe(true);
+    expect(live.scares.glow).toBeGreaterThan(4);
     expect(live.matron!.z).toBeGreaterThan(14);
     let crossed = false;
     for (let i = 0; i < 5 * 60; i++) { frame(null, 0, true); crossed ||= Math.abs(live.matron!.z - 12) < 0.1 && Math.abs(live.matron!.x) < 0.5; }
     expect(crossed).toBe(true);
     expect(live.matron!.z).toBeLessThan(10);
     expect(health()).toBe(100);
+  });
+
+  it('says whether there was a card to close, so that the same key is not also a jump', () => {
+    begin();
+    useWard.setState({ card: 'chart1' });
+    expect(W().dismiss()).toBe(true);
+    expect(W().card).toBeNull();
+    expect(W().dismiss()).toBe(false);
   });
 
   const nearHer = () => {

@@ -57,7 +57,8 @@ interface QuestStore {
   /** What the help line at the wheel says, if anything. */
   wheel: WheelHint | null;
   act: () => void;
-  dismiss: () => void;
+  /** Closes the card that is open. False when none was. */
+  dismiss: () => boolean;
   /** Uses a bandage, if there is one and something to heal. */
   heal: () => void;
   /** One of those on the street is free, for good: a checkpoint, back in the office. */
@@ -159,7 +160,7 @@ export const useQuest = create<QuestStore>((set, get) => {
     act: () => {
       const s = get();
       if (useApp.getState().phase !== 'playing') return;
-      if (s.card) return s.dismiss();
+      if (s.card) return void s.dismiss();
       if (!s.target) return;
       const spot = spotOf(s.target);
       if (spot.hold > 0) return;
@@ -188,9 +189,10 @@ export const useQuest = create<QuestStore>((set, get) => {
 
     dismiss: () => {
       const { card, q } = get();
-      if (!card) return;
+      if (!card) return false;
       set({ card: null });
       if (q.ended) finish();
+      return true;
     },
 
     heal: () => {

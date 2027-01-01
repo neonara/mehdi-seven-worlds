@@ -13,7 +13,7 @@ import { Forms } from './forms';
 import { WARD_LAMPS } from './lamps';
 import { live } from './live';
 import { useWard } from './store';
-import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, TRAY, TRAYS, VIGIL, WALLS, YARD, type Furniture } from './ward.config';
+import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, SCARES, TRAY, TRAYS, VIGIL, WALLS, YARD, type Furniture } from './ward.config';
 
 const DADO = 1.35;
 const DOOR_TOP = 2.4;
@@ -434,6 +434,8 @@ export function Lights({ count }: { count: number }) {
   useFrame(({ camera, clock }, dt) => {
     const t = clock.elapsedTime;
     const wave = (id: string) => 0.45 + 0.55 * Math.abs(Math.sin(t * 2.1 + id.length * 7) * Math.sin(t * 7.3 + id.charCodeAt(id.length - 1)));
+    // The lamp the Matron passes under: like a tube that will not catch, mostly on, with gaps.
+    const catching = live.scares.glow > 0 ? Math.min(1, live.scares.glow) * (Math.sin(t * 23) * Math.sin(t * 7.7) > 0.55 ? 0.15 : 1) : 0;
     const failing = live.flicker > 0 ? 1 - live.flicker * (0.5 + 0.5 * Math.sin(t * 38) * Math.sin(t * 11)) : 1;
     assignLights(camera.position.x, camera.position.z, sources, count).forEach((next, i) => {
       const light = pool.current[i];
@@ -445,7 +447,7 @@ export function Lights({ count }: { count: number }) {
     });
     WARD_LAMPS.forEach((l, i) => {
       const b = bulbs.current[i];
-      if (b) (b.material as MeshBasicMaterial).color.copy(l.warm ? warm : cold).multiplyScalar(!power && !l.emergency ? 0.04 : (l.shaky ? wave(l.name) : 1) * failing * 1.25);
+      if (b) (b.material as MeshBasicMaterial).color.copy(l.warm ? warm : cold).multiplyScalar(!power && !l.emergency ? (l.name === SCARES.pass.light.lamp ? Math.max(0.04, catching) : 0.04) : (l.shaky ? wave(l.name) : 1) * failing * 1.25);
     });
     const lit = BRIGHT.find((l) => live.lamps[l.id]?.burn > 0);
     const s = surgical.current!;
@@ -453,7 +455,12 @@ export function Lights({ count }: { count: number }) {
     if (dawn) { s.position.set(0, 6.4, -44); s.color.set('#ffcf98'); s.intensity += (120 - s.intensity) * Math.min(1, dt * 0.9); }
     else if (live.vigil.flare > 0) { s.position.set(0, 4.6, -49); s.color.set('#ffc27a'); s.intensity = 110 * Math.min(1, live.vigil.flare); }
     else if (lit) { s.position.set(lit.x, lit.y, lit.z); s.color.set('#f4fff8'); s.intensity = lit.power; }
-    else s.intensity *= Math.exp(-dt * 6);
+    else if (catching > 0) {
+      const { x, y, z, power: most } = SCARES.pass.light;
+      s.position.set(x, y, z);
+      s.color.copy(cold);
+      s.intensity = most * catching;
+    } else s.intensity *= Math.exp(-dt * 6);
     BRIGHT.forEach((l, i) => {
       const m = cones.current[i]?.material as MeshBasicMaterial | undefined;
       if (m) m.opacity += ((live.lamps[l.id]?.burn > 0 ? 0.1 : 0) - m.opacity) * Math.min(1, dt * 12);

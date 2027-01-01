@@ -5,8 +5,8 @@
 export const worldActions: {
   /** E, or the touch Use button, pressed. */
   use: (() => void) | null;
-  /** Space or Enter pressed: closes whatever card is open, if one is. */
-  dismiss: (() => void) | null;
+  /** Space or Enter pressed: closes whatever card is open. True when one was, and then Space is not also a jump. */
+  dismiss: (() => boolean) | null;
   /** H, or the touch Heal button. */
   heal: (() => void) | null;
   /** F, or the touch Light button. */

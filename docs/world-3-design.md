@@ -56,7 +56,7 @@ door comes on over her: she cowers in the same circle of light, with the same cr
 until she does. Numbers are in `LESSON`. In the theatre the hint comes after 40 s, not 75.
 
 **Three moments with the Matron** (1 Jan 2027, asked for and approved by the owner; numbers in `SCARES`), each once, with her own model and sounds:
-she walks past the dispensary as he turns from the cabinet; the first time he stands still near her she comes, bends over him, listens
+she walks past the dispensary as he turns from the cabinet, and the dead corridor lamp flickers on over her (asked for and approved by the owner the same day); the first time he stands still near her she comes, bends over him, listens
 and goes (any noise and she strikes); and she is in Room 7's doorway when he turns from the wall, where nothing he does brings her in.
 
 **The five names** (1 Jan 2027, a reward asked for and approved by the owner; `VIGIL`). With every wristband found, five warm lights burn at the far

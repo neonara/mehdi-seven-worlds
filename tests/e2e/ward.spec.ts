@@ -2,53 +2,11 @@
  * World 3 in the browser. The long walks are done by standing the player where they would have walked to (the unit bot in
  * ward-play.test.ts walks them all); keys, clicks, taps, cards, doors, fights, saves and screens here are the real ones.
  */
-import { expect, test, type Page } from '@playwright/test';
-import { CHECKPOINTS, spotOf } from '../../src/levels/level03/quest/quest';
+import { expect, test } from '@playwright/test';
+import { CHECKPOINTS } from '../../src/levels/level03/quest/quest';
 import { CARDS, OBJECTIVES } from '../../src/levels/level03/quest/text';
 import { LAMPS } from '../../src/levels/level03/ward.config';
-
-function watch(page: Page) {
-  const problems: string[] = [];
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  page.on('pageerror', (e) => problems.push(e.message));
-  page.on('response', (r) => r.status() >= 400 && problems.push(`${r.status()} ${r.url()}`));
-  return problems;
-}
-async function seed(page: Page, worlds: number[], more: Record<string, string> = {}) {
-  await page.addInitScript(([w, m]) => {
-    if (sessionStorage.getItem('seeded')) return;
-    sessionStorage.setItem('seeded', '1');
-    localStorage.setItem('mehdi.worlds', JSON.stringify(w));
-    for (const [k, v] of Object.entries(m as Record<string, string>)) localStorage.setItem(k, v);
-  }, [worlds, more] as const);
-}
-const PIPE = { 'mehdi.campaign': JSON.stringify({ version: 1, carry: { 1: { pipe: true, handgun: { mag: 12, reserve: 12 }, rifle: null } } }) };
-async function enter(page: Page, begin = 'Click to enter') {
-  await page.goto('/?debug');
-  await page.getByRole('button', { name: 'Worlds' }).click();
-  await page.locator('.worlds li').nth(2).getByRole('button').click();
-  await expect(page.getByRole('heading', { name: 'The Night Ward' })).toBeVisible();
-  await page.getByRole('button', { name: begin }).click();
-  await page.waitForFunction(() => window.__game?.getState().phase === 'playing' && !!window.__ward);
-}
-/** Stands in front of a spot, facing it. */
-async function standAt(page: Page, id: string, dx: number, dz: number) {
-  const s = spotOf(id);
-  await page.evaluate(([x, z, yaw]) => window.__ward!.place(x, z, yaw), [s.x + dx, s.z + dz, Math.atan2(dx, dz)]);
-  await page.waitForFunction((want) => window.__ward!.store.getState().target === want, id);
-  await expect(page.locator('.prompt')).toContainText(s.label);
-}
-const quest = (page: Page) => page.evaluate(() => window.__ward!.store.getState().q);
-const shot = (page: Page, name: string) => page.screenshot({ path: test.info().outputPath(`${name}.png`) });
-async function read(page: Page, id: 'register' | 'chart1' | 'chart2' | 'chart3' | 'room7', dx: number, dz: number) {
-  await standAt(page, id, dx, dz);
-  await page.keyboard.press('KeyE');
-  await expect(page.locator('.bottle-card')).toContainText(CARDS[id].title);
-  await page.keyboard.press('KeyE');
-  await expect(page.locator('.bottle-card')).toHaveCount(0);
-}
-/** Keeps the player on their feet through the parts that are not about being hurt. */
-const mend = (page: Page) => page.evaluate(() => { setInterval(() => window.__vitals!.getState().v.health < 100 && window.__vitals!.getState().v.health > 0 && window.__vitals!.getState().reset(100), 50); });
+import { enter, mend, PIPE, quest, read, seed, shot, standAt, watch } from './ward';
 
 test('desktop: from the courtyard to World 4, with real keys and real blows', async ({ page }) => {
   test.setTimeout(420_000);

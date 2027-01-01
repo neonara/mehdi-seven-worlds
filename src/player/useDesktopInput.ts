@@ -70,7 +70,7 @@ export function useDesktopInput() {
           if (slot) return useLoadout.getState().choose(Number(slot) - 1);
         }
         if (e.code === 'KeyH') return void worldActions.heal?.();
-        if (e.code === 'Space' || e.code === 'Enter') worldActions.dismiss?.();
+        if ((e.code === 'Space' || e.code === 'Enter') && worldActions.dismiss?.()) return e.preventDefault();
         if (e.code === 'KeyV') return void (input.dodge = true);
         if (isMapKey(e)) return useMap.getState().toggle();
         if (e.code === 'Space') {

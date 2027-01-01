@@ -151,12 +151,12 @@ export const LESSON = { id: 'lamp-plant', x: 6, z: 0, near: 1.2, wait: 3, lookin
 
 /**
  * Three moments with the Matron in the wards, each once. `pass`: she walks by the dispensary's doorway as he turns from the
- * cabinet. `lean`: he stands still near her, and she comes, listens over him, and goes. `door`: she is in Room 7's doorway
+ * cabinet, and the dead lamp there comes on over her for `light.seconds`. `lean`: he stands still near her, and she comes, listens over him, and goes. `door`: she is in Room 7's doorway
  * when he turns from the wall. She is only ever put where he cannot see her come.
  */
 export const SCARES = {
   looking: 0.8, away: 0.1,
-  pass: { from: { x: 0, z: 14.4 }, door: { x: 2.5, z: 12 }, leg: 0, wait: 6 },
+  pass: { from: { x: 0, z: 14.4 }, door: { x: 2.5, z: 12 }, leg: 0, wait: 6, light: { lamp: 'corr-1', x: 1.15, y: 2.1, z: 12.2, power: 26, seconds: 5 } },
   lean: { still: 1.2, within: 9, beyond: 2, walk: 1.1, stop: 1.55, seconds: 3.4, spare: 4 },
   door: { at: { x: -1.5, z: -23 }, leg: 0, seconds: 2.4, wait: 9 },
 } as const;

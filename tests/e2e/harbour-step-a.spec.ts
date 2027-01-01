@@ -615,3 +615,28 @@ test("Mehdi's hands: empty, the lantern taken, the wheel, the can, the can poure
   await page.screenshot({ path: info.outputPath('arms-3-fragment.png') });
   expect(problems).toEqual([]);
 });
+
+test('Space closes a message and he does not jump; with none open he does', async ({ page }) => {
+  const problems = watch(page);
+  await page.addInitScript(() => localStorage.setItem('mehdi.worlds', '[1]'));
+  await enterHarbour(page, 'Click to enter');
+  await standAt(page, 'b1');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.bottle-card')).toBeVisible();
+  /** How far he rises above where he stands, over the jump's length, from before the key is pressed. */
+  const spaceLifts = async () => {
+    const rise = page.evaluate(async () => {
+      const y = () => window.__game!.getState().y;
+      const from = y();
+      let most = 0;
+      for (const end = performance.now() + 900; performance.now() < end;) { await new Promise(requestAnimationFrame); most = Math.max(most, y() - from); }
+      return most;
+    });
+    await page.keyboard.press('Space');
+    return rise;
+  };
+  expect(await spaceLifts()).toBeLessThan(0.05);
+  await expect(page.locator('.bottle-card')).toHaveCount(0);
+  expect(await spaceLifts()).toBeGreaterThan(0.2);
+  expect(problems).toEqual([]);
+});

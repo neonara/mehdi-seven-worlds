@@ -53,8 +53,8 @@ export const live = {
   glimpsed: false,
   /** The lamp's lesson: seconds since it began, how long she has stood there, whether the lamp has caught her, and whether it is over. */
   lesson: { t: -1, stood: 0, shown: false, done: false },
-  /** Which of the three moments with her are over, and the clocks they run on. */
-  scares: { pass: false, lean: false, door: false, still: 0, t: 0, standing: false },
+  /** Which of the three moments with her are over, and the clocks they run on. `glow`: seconds left of the lamp she passes under. */
+  scares: { pass: false, lean: false, door: false, still: 0, t: 0, standing: false, glow: 0 },
   /** The five lights in the theatre: whether they burn, and how long they have left to flare. */
   vigil: { lit: false, flare: 0 },
   /** 0 to 1: how badly the lights are failing. */
@@ -149,7 +149,7 @@ function scare(q: Quest, room: string | null, dt: number): boolean {
   if (!s.pass && q.fuse && !q.power && room === 'dispensary' && unseen && !clear(SCARES.pass.from, body)) {
     s.t += dt;
     if (facing(SCARES.pass.door) > SCARES.looking || s.t > SCARES.pass.wait) {
-      Object.assign(s, { pass: true, t: 0 });
+      Object.assign(s, { pass: true, t: 0, glow: SCARES.pass.light.seconds });
       live.matron = { ...put(SCARES.pass.from, SCARES.pass.leg), state: 'patrol', yaw: 0 };
     }
   } else if (!s.door && q.room7) {
@@ -219,7 +219,7 @@ export function resetLive(q: Quest, dead: readonly string[]) {
   live.lesson = { t: -1, stood: 0, shown: false, done: false };
   live.lamps[LESSON.id] = { burn: 0, cool: 0 };
   live.vigil = { lit: q.bands.length === VIGIL.names, flare: 0 };
-  live.scares = { pass: q.power, lean: false, door: q.room7, still: 0, t: 0, standing: false };
+  live.scares = { pass: q.power, lean: false, door: q.room7, still: 0, t: 0, standing: false, glow: 0 };
   Object.assign(ear, { level: 0, left: 0, heard: 0 });
   stride = 0;
   airborne = false;
@@ -381,6 +381,7 @@ export function stepWard(dt: number) {
     wardEvents.emit({ who: 'ward', what: 'glimpse', x: 0, z: -6 });
   }
   live.glimpse = Math.max(0, live.glimpse - dt);
+  live.scares.glow = Math.max(0, live.scares.glow - dt);
   live.flicker = Math.max(0, live.flicker - dt / 4);
 
   // His own noise: steps by the metre, and coming down.

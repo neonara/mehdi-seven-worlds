@@ -6,6 +6,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { COMBAT } from '../../src/core/combat/config';
 import { POINTS } from '../../src/core/combat/score';
 import type { Target } from '../../src/levels/level01/story/story';
+import { handsFree } from './hands';
 
 const EAST = -Math.PI / 2;
 
@@ -345,6 +346,7 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
       for (const id of ['supplies-garage', 'fuse', 'flashlight'] as const) {
         await standAt(page, id);
         await button('Use').tap();
+        await handsFree(page);
       }
       await expect.poll(async () => (await story(page)).items).toContain('flashlight');
       await expect(button(/^Heal/)).toHaveCount(0);

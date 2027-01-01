@@ -164,7 +164,7 @@ export function VillageItems() {
   return (
     <>
       {!story.items.includes('flashlight') && (
-        <group {...at(spot('flashlight'))}>
+        <group name="pick:flashlight" {...at(spot('flashlight'))}>
           <Flashlight />
         </group>
       )}
@@ -174,17 +174,17 @@ export function VillageItems() {
         <Radio live={story.radioHeard} />
       </group>
       {missing('fuse') && (
-        <group {...at(spot('fuse'))}>
+        <group name="pick:fuse" {...at(spot('fuse'))}>
           <Fuse />
         </group>
       )}
       {missing('canister') && (
-        <group {...at(spot('canister'))}>
+        <group name="pick:canister" {...at(spot('canister'))}>
           <Model file={MODELS.canister} />
         </group>
       )}
       {missing('gear') && (
-        <group {...at(spot('gear'))}>
+        <group name="pick:gear" {...at(spot('gear'))}>
           <Model file={MODELS.gear} />
         </group>
       )}
@@ -192,7 +192,7 @@ export function VillageItems() {
         <Generator fitted={parts.map((p) => p.status === 'installed')} running={story.generatorOn} />
       </group>
       {story.generatorOn && !story.items.includes('key') && (
-        <group {...at(spot('key'))}>
+        <group name="pick:key" {...at(spot('key'))}>
           <Key />
         </group>
       )}
@@ -201,7 +201,7 @@ export function VillageItems() {
         <Model file={MODELS.rope} />
       </group>
       {story.bellRung && !story.items.includes('fragment') && (
-        <group {...at(spot('fragment'))}>
+        <group name="pick:fragment" {...at(spot('fragment'))}>
           <Model file={MODELS.fragment} />
         </group>
       )}

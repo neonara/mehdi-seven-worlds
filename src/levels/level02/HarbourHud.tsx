@@ -13,13 +13,16 @@ import { useMap } from '../../ui/mapStore';
 import { Bar } from '../../ui/Vitals';
 import { AREAS, BOUNDS, CROSSING, LEVEL, SURFACES, TIDE, TOWER, WALLS } from './harbour.config';
 import { useChoir } from './choir/live';
-import { pipeHeld, pointsOf, useStreet } from './choir/streetLive';
+import { pipeHeld, useStreet } from './choir/streetLive';
+import { toFree } from './choir/street';
+import { PEOPLE } from './choir/street.config';
+import { MOORING } from './boat/boat.config';
 import { harbourClock, useHarbour } from './store';
 import { skipClosing } from './undertow/live';
 import { useUndertow } from './undertow/state';
-import { bandages, objectiveLine, objectiveStates, spotOf } from './quest/quest';
+import { bandages, objectiveLine, objectiveStates, pointsOf, promptOf, spotOf, type Quest } from './quest/quest';
 import { useQuest } from './quest/store';
-import { cardOf, CHOIR_HINT, FIGHT_HINTS, HINTS, LINES, OBJECTIVES, PINS, STAIR_HINT, WHEEL_HINTS } from './quest/text';
+import { BOAT_LINES, BOAT_PIN, cardOf, CHOIR_HINT, FIGHT_HINTS, HINTS, LINES, OBJECTIVES, PEOPLE_PIN, PINS, STAIR_HINT, WHEEL_HINTS } from './quest/text';
 import { waterAt } from './water';
 
 const PHASE_NAME: Record<TidePhase, string> = { low: 'Low tide', rising: 'Tide rising', high: 'High tide', falling: 'Tide falling' };
@@ -100,6 +103,9 @@ function HarbourMap() {
         {stuck && q.lantern && !q.beacon && <Pin x={px(6)} y={py(-32)} label="Quay beacon" />}
         {stuck && q.beacon && !q.paraffin && <Pin x={px(-25)} y={py(-12.7)} label={PINS.wheel} />}
         {stuck && q.paraffin && !q.lamp && <Pin x={px(TOWER.x)} y={py(TOWER.z)} label={PINS.lamp} />}
+        {/* Who is left to free, and the boat: always shown, as they are looked for and not found out. */}
+        {pipeHeld(q) && toFree(q.freed).map((g) => g.count > 0 && <Pin key={g.id} x={px(g.pin.x)} y={py(g.pin.z)} label={PEOPLE_PIN(g.count)} wanted />)}
+        {q.beacon && !q.sailed && !q.lamp && <Pin x={px(MOORING.x)} y={py(MOORING.z - 5)} label={q.boat ? BOAT_PIN.own : BOAT_PIN.sale} wanted />}
         <g className="map-me" transform={`translate(${px(x)} ${py(z)}) rotate(${(-yaw * 180) / Math.PI}) scale(1.6)`}>
           <path d="M0 -2.4 L1.6 1.6 L0 0.8 L-1.6 1.6 Z" />
         </g>
@@ -124,9 +130,21 @@ function HarbourMap() {
   );
 }
 
-function Pin({ x, y, label }: { x: number; y: number; label: string }) {
+/** The way over is the boat's: the line about the causeway would only mislead (the map's list keeps it). */
+const byBoat = (q: Quest) => q.boat && q.paraffin && !q.cottage;
+
+/** With the paraffin in hand and a boat to go to, that is said until he is in it, or gone over by the causeway. */
+function BoatWaits() {
+  const { z } = useSample();
+  const waits = useQuest((s) => s.q.boat && s.q.paraffin && !s.q.sailed && !s.q.lamp);
+  return waits && z > ISLAND_Z ? <p className="objective">{BOAT_LINES.waits}</p> : null;
+}
+/** North of here is the island. */
+const ISLAND_Z = -70;
+
+function Pin({ x, y, label, wanted = false }: { x: number; y: number; label: string; wanted?: boolean }) {
   return (
-    <g className="map-pin">
+    <g className={wanted ? 'map-pin wanted' : 'map-pin'}>
       <circle cx={x} cy={y} r={1.6} />
       <text className="map-label small" x={x + 2.2} y={y + 0.8}>
         {label}
@@ -140,12 +158,13 @@ function UsePrompt({ isTouch }: { isTouch: boolean }) {
   const target = useQuest((s) => s.target);
   const hold = useQuest((s) => (s.target === 'beacon' ? s.kindled : s.hold));
   const card = useQuest((s) => s.card);
+  const words = useQuest((s) => s.target && promptOf(s.q, s.target));
   if (!target || card) return null;
   const spot = spotOf(target);
   return (
     <>
       <p className="prompt">
-        <kbd>{useKey(isTouch)}</kbd> {spot.prompt}
+        <kbd>{useKey(isTouch)}</kbd> {words}
         {spot.hold > 0 && ' (hold)'}
       </p>
       {hold > 0 && (
@@ -200,7 +219,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const wet = useHarbour((s) => s.wet);
   const mapOpen = useMap((s) => s.open);
   const kits = useQuest((s) => bandages(s.q));
-  const objective = useQuest((s) => (s.showObjective || mapOpen ? objectiveLine(s.q) : null));
+  const objective = useQuest((s) => ((s.showObjective || mapOpen) && !byBoat(s.q) ? objectiveLine(s.q) : null));
   const notice = useQuest((s) => s.notice);
   const flare = useQuest((s) => s.flare);
   const hint = useUndertow((s) => s.hint);
@@ -210,6 +229,7 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
   const fight = useStreet((s) => s.hint);
   const points = useQuest((s) => pointsOf(s.q));
   const armed = useQuest((s) => pipeHeld(s.q));
+  const freed = useQuest((s) => s.q.freed.length);
   const light = useStreet((s) => s.light);
   const scene = useUndertow((s) => s.scene);
   const skips = useUndertow((s) => s.skips);
@@ -235,10 +255,11 @@ export default function HarbourHud({ isTouch }: { isTouch: boolean }) {
               Bandages {kits}
               {!isTouch && kits > 0 && health < COMBAT.maxHealth && <> · press H</>}
             </span>
-            {(armed || points > 0) && <span className="points"> · Points {points}</span>}
+            {(armed || points > 0) && <span className="points"> · Points {points}{armed && ` · Freed ${freed} of ${PEOPLE.length}`}</span>}
           </p>
         </div>
         {objective && <p className="objective">{objective}</p>}
+        <BoatWaits />
       </div>
       <TideDial />
       <div className="crosshair" />

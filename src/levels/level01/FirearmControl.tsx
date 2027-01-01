@@ -15,6 +15,7 @@ import { scope, scoped, showScope } from '../../player/scope';
 import { combatEvents } from './combatEvents';
 import { gunLive, resetGun, useGunHud } from './firearm';
 import { offerFor, useFindOffer } from './finds';
+import { hands, handsBusy, wanted } from './hands';
 import { useArsenal } from './arsenal';
 import { useLoadout } from './loadout';
 import { hittables, bullets } from './targets';
@@ -45,7 +46,7 @@ export default function FirearmControl() {
     const dt = Math.min(delta, MAX_FRAME);
     stepRockets(dt);
     // A gun or ammunition within reach. What the story offers comes first, as with the pipe.
-    const offered = target === null ? offerFor(body, useArsenal.getState().a, story.churchOpen) : null;
+    const offered = target === null && !handsBusy() ? offerFor(body, useArsenal.getState().a, story.churchOpen) : null;
     if (offered !== useFindOffer.getState().offered) useFindOffer.setState({ offered });
     const l = useLoadout.getState().l;
     const id = l.active > 0 ? (WEAPON_ORDER[l.active] as Firearm) : null;
@@ -62,8 +63,12 @@ export default function FirearmControl() {
     const arsenal = useArsenal.getState();
     const kit = arsenal.a[id];
     if (!kit.owned) return;
-    const usable = ready(l);
-    const step = stepGun(gunLive.gun, kit, spec, { pull: pulled, reload: asked }, dt, usable);
+    const usable = ready(l) && !hands.left;
+    // As with the pipe: the shot waits for the hand, which hurries.
+    if (hands.left && pulled) wanted.pull = wanted.hurry = true;
+    const pull = pulled || (usable && wanted.pull);
+    if (!hands.left) wanted.pull = false;
+    const step = stepGun(gunLive.gun, kit, spec, { pull, reload: asked }, dt, usable);
     gunLive.gun = step.gun;
     if (step.kit !== kit && (step.kit.mag !== kit.mag || step.kit.reserve !== kit.reserve)) arsenal.setKit(id, step.kit);
     const reload = step.gun.reload > 0 ? 1 - step.gun.reload / spec.reload : 0;

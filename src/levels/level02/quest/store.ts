@@ -7,11 +7,13 @@ import { useApp } from '../../../core/appStore';
 import { input } from '../../../core/input';
 import { cycleSeconds, tideAt } from '../../../core/tide';
 import { completeWorld } from '../../../core/worlds';
-import { placePlayer } from '../../../player/body';
+import { body, placePlayer } from '../../../player/body';
 import { useVitals } from '../../../player/vitals';
-import { bandages, CHECKPOINTS, COTTAGE, DOOR, guide, inside, newQuest, nearestSpot, objectiveIndex, OFFICE, readBottle, spotOf, useSpot, type CheckpointId, type Quest, type SpotId } from './quest';
+import { boards, liveBoat } from '../boat/state';
+import { BOAT } from '../boat/boat.config';
+import { bandages, CHECKPOINTS, COTTAGE, DOOR, guide, inside, newQuest, nearestSpot, objectiveIndex, OFFICE, pointsOf, readBottle, spotOf, useSpot, type CheckpointId, type Quest, type SpotId } from './quest';
 import { clearSave, readSave, writeSave, type Checkpoint, type Save } from './save';
-import { LINES, type CardId } from './text';
+import { BOAT_LINES, LINES, type CardId } from './text';
 import { COMBAT } from '../../../core/combat/config';
 import { TIDE } from '../harbour.config';
 import { levelAt } from '../water';
@@ -175,6 +177,11 @@ export const useQuest = create<QuestStore>((set, get) => {
         livePool.p = breach(livePool.p);
         liveEscape.since = 0;
         set({ sluiceShut: false });
+        if (q.boat) say(BOAT_LINES.waits);
+      }
+      if (used.sails) {
+        boards(body);
+        set({ target: null });
       }
       if (used.checkpoint) checkpoint(used.checkpoint);
     },
@@ -196,7 +203,9 @@ export const useQuest = create<QuestStore>((set, get) => {
     free: (id) => {
       const { q } = get();
       if (q.freed.includes(id)) return;
-      set({ q: { ...q, freed: [...q.freed, id] } });
+      const now = { ...q, freed: [...q.freed, id] };
+      set({ q: now });
+      if (!q.boat && pointsOf(q) < BOAT.price && pointsOf(now) >= BOAT.price) say(BOAT_LINES.enough);
       checkpoint('C2');
     },
 
@@ -238,7 +247,7 @@ export const useQuest = create<QuestStore>((set, get) => {
       const post = postFor(liveUndertow.f, me);
       const still = Math.hypot(x - stood.x, z - stood.z) < 0.5 * dt;
       stood = { x, z };
-      const target = canTake(liveUndertow.f, me) ? 'take' : post !== null ? 'set' : nearestSpot(q, { drained: poolDepth(livePool.p) <= 0.3 }, x, z, ground, yaw)?.id ?? null;
+      const target = liveBoat.v ? null : canTake(liveUndertow.f, me) ? 'take' : post !== null ? 'set' : nearestSpot(q, { drained: poolDepth(livePool.p) <= 0.3 }, x, z, ground, yaw)?.id ?? null;
       let kindled = q.beacon ? 0 : s.kindled;
       let hold = holdNow;
       if (target && target !== s.target) hold = 0;

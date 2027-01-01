@@ -64,8 +64,7 @@ export function offerFor(player: { x: number; z: number; yaw: number }, a = useA
   const walls = wallsFor({ churchOpen });
   let best: { id: string; d: number } | null = null;
   for (const s of FINDS) {
-    if (a.taken.includes(s.id)) continue;
-    if (s.kind === 'ammo' && (!a[s.gun].owned || a[s.gun].mag + a[s.gun].reserve >= FIREARMS[s.gun].carry)) continue;
+    if (!canTake(s, a)) continue;
     const at = spotOf(s);
     if (!near(player, at) || walls.some((w) => segmentHitsBox(player, at, w))) continue;
     const d = Math.hypot(at.x - player.x, at.z - player.z);
@@ -74,9 +73,14 @@ export function offerFor(player: { x: number; z: number; yaw: number }, a = useA
   return best?.id ?? null;
 }
 
-/** Takes the offered find, if there is one. Returns whether it did. */
-export function takeFind() {
-  const id = useFindOffer.getState().offered;
+/** Whether a find is still there to be taken, and there is room for it. */
+export function canTake(s: Find, a = useArsenal.getState().a) {
+  if (a.taken.includes(s.id)) return false;
+  return s.kind === 'gun' || (a[s.gun].owned && a[s.gun].mag + a[s.gun].reserve < FIREARMS[s.gun].carry);
+}
+
+/** Takes a find: the offered one, if none is named. Returns whether it did. */
+export function takeFind(id = useFindOffer.getState().offered) {
   const s = FINDS.find((s) => s.id === id);
   if (!s) return false;
   const taking = useArsenal.getState().take(s);

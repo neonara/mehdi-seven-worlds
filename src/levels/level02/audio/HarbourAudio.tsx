@@ -22,6 +22,7 @@ import { stands } from '../choir/street';
 import { liveStreet } from '../choir/streetLive';
 import { combatEvents } from '../../level01/combatEvents';
 import { underRoof } from '../harbour.config';
+import { liveBoat } from '../boat/state';
 import { useQuest } from '../quest/store';
 import { useHarbour } from '../store';
 import { createUndertowSound, undertowLoops, UNDERTOW_SOUNDS } from '../undertow/sound';
@@ -107,7 +108,7 @@ export function createHarbourAudio(context: AudioContext) {
       time += dt;
       const { wet, tide } = useHarbour.getState();
       // A message card holds Mehdi still: he makes no sound but his breath, which settles.
-      const free = useQuest.getState().card === null;
+      const free = useQuest.getState().card === null && !liveBoat.v;
       if (free) {
         const step = steps.update(body.x, body.z, body.ground, dt, wet, body.y === 0);
         if (step) engine.play(stepSound(step.floor), { volume: step.running ? 1 : body.crouch > 0.5 ? 0.35 : 0.7, rate: step.running ? 1.07 : 1 });

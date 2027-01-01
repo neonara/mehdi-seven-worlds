@@ -5,7 +5,9 @@
 import { BufferGeometry, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, LatheGeometry, Quaternion, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import type { RampSurface } from '../../../core/terrain';
 import { helixGeometry, lampFloorGeometry, towerGeometry } from '../greybox';
+import { MOORING } from '../boat/boat.config';
 import { BEACON, BUILDINGS, CARGO, LAMP_POSTS, LAMP_WINDOWS, LEVEL, PYLONS, REFUGES, SURFACES, TOWER, WALLS, WOOD_FLOORS, WRECK, type Wall } from '../harbour.config';
+import { mooring } from './lifeboat';
 import { gridGeometry, Kit, V } from './kit';
 import type { MaterialName } from './materials';
 
@@ -80,8 +82,13 @@ function wallBox(kit: Kit, material: MaterialName, w: Wall, y0: number, y1: numb
   kit.box(material, w.x1 - w.x0 + grow * 2, y1 - y0, w.z1 - w.z0 + grow * 2, { p: [(w.x0 + w.x1) / 2, (y0 + y1) / 2, (w.z0 + w.z1) / 2], world: true, tint });
 }
 
+/** The quay wall as it is drawn: with a gap where the boat lies. It stays as solid there as it was. */
+const DRAWN = WALLS.flatMap((w) =>
+  w.z0 < MOORING.z && w.z1 > MOORING.z && w.x0 < MOORING.x0 && w.x1 > MOORING.x1 && w.base === LEVEL.harbour && w.height === 1 ? [{ ...w, x1: MOORING.x0 }, { ...w, x0: MOORING.x1 }] : [w],
+);
+
 function walls(kit: Kit) {
-  for (const w of WALLS) {
+  for (const w of DRAWN) {
     const b = partOf(w);
     const top = w.base + w.height;
     if (b >= 0) {
@@ -389,6 +396,8 @@ function furniture(kit: Kit) {
   for (const [y, r] of [[1.2, 0.42], [1.8, 0.55], [2.42, 0.68]]) kit.add('iron', new TorusGeometry(r, 0.035, 5, 22), { p: [bx, by + y, bz], r: [PI / 2, 0, 0] });
 
   for (const c of CARGO) (c.kind === 'crate' ? crate : barrel)(kit, c.x, LEVEL.harbour + (c.on ?? 0), c.z, c.w, c.yaw);
+
+  mooring(kit);
 
   // Piles under the piers, and rope round their heads.
   for (const [x0, x1, z0] of [[4, 8, -34], [-30, -26, -26]])

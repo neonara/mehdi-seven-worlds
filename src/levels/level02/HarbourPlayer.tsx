@@ -11,6 +11,10 @@ import { PLAYER } from '../../player/player.config';
 import { useVitals } from '../../player/vitals';
 import { CHOIR_COLLIDERS, liveChoir, resetChoir, tickChoir } from './choir/live';
 import { liveStreet, pipeHeld, resetStreet, STREET_COLLIDERS, tickStreet } from './choir/streetLive';
+import { settleWaiting, WAITING_COLLIDERS } from './choir/waiting';
+import { LANDING } from './boat/boat.config';
+import { BOAT_COLLIDER, resetBoat, tickBoat } from './boat/live';
+import { liveBoat } from './boat/state';
 import { prepareCurrent } from './current';
 import { BOUNDS, CLOCK_STARTS_AT_Z, COLLIDERS, DROWN, TIDE } from './harbour.config';
 import { COTTAGE_DOOR, DOOR } from './quest/quest';
@@ -40,6 +44,7 @@ export function HarbourPlayer() {
     resetChoir();
     resetStreet();
     resetUndertow();
+    resetBoat();
   }, [run]);
   useEffect(() => {
     worldActions.use = () => useQuest.getState().act();
@@ -73,8 +78,8 @@ export function HarbourPlayer() {
     };
   }, []);
 
-  const colliders = useMemo<readonly Collider[]>(() => [...COLLIDERS, ...CHOIR_COLLIDERS, ...STREET_COLLIDERS, UNDERTOW_COLLIDER, ...(doorOpen ? [] : [DOOR_COLLIDER]), ...(barred ? [COTTAGE_COLLIDER] : [])], [doorOpen, barred]);
-  const terrain = useMemo(() => (x: number, z: number, feet: number) => supportAt(x, z, feet, harbourClock.played), []);
+  const colliders = useMemo<readonly Collider[]>(() => [...COLLIDERS, ...CHOIR_COLLIDERS, ...STREET_COLLIDERS, ...WAITING_COLLIDERS, UNDERTOW_COLLIDER, BOAT_COLLIDER, ...(doorOpen ? [] : [DOOR_COLLIDER]), ...(barred ? [COTTAGE_COLLIDER] : [])], [doorOpen, barred]);
+  const terrain = useMemo(() => (x: number, z: number, feet: number) => liveBoat.v ? body.ground : supportAt(x, z, feet, harbourClock.played), []);
   const pace = useMemo(() => () => paceIn(useHarbour.getState().wet), []);
 
   return (
@@ -86,6 +91,16 @@ export function HarbourPlayer() {
       onFrame={(player, dt) => {
         if (!harbourClock.running && player.z < CLOCK_STARTS_AT_Z) harbourClock.running = true;
         if (harbourClock.running) harbourClock.played += dt;
+        if (tickBoat(dt)) {
+          // In the boat nothing reaches him, and he touches nothing.
+          safe.current = { x: LANDING.x, z: LANDING.z };
+          under.current = 0;
+          useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw, true);
+          const tide = tideAt(TIDE, harbourClock.played).phase;
+          const shown = useHarbour.getState();
+          if (shown.wet !== 'dry' || shown.tide !== tide) shown.set({ wet: 'dry', tide });
+          return true;
+        }
         const feet = player.ground + player.y;
         const wet = wetness(depthAt(player.x, player.z, feet, harbourClock.played));
         if (wet !== 'deep' && player.y === 0) safe.current = { x: player.x, z: player.z };
@@ -106,6 +121,7 @@ export function HarbourPlayer() {
           if (health <= 0) useQuest.getState().drown();
         }
         const embraced = tickChoir(dt, colliders);
+        settleWaiting(useQuest.getState().q);
         tickStreet(dt, useQuest.getState().q, colliders);
         const held = tickUndertow(dt) || embraced;
         useQuest.getState().tick(dt, player.x, player.z, player.ground, player.yaw, held);

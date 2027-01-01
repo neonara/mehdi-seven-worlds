@@ -5,8 +5,7 @@ import { worldActions } from '../core/worldActions';
 import { addLook, input, resetInput } from '../core/input';
 import { useLoadout } from '../levels/level01/loadout';
 import { buyBazooka } from '../levels/level01/shop';
-import { takeFind } from '../levels/level01/finds';
-import { takePipe } from '../levels/level01/melee';
+import { use } from '../levels/level01/handling';
 import { inIntro, useGame } from '../levels/level01/story/store';
 import { PIPE_ENABLED, SLOTS_ENABLED } from './arms/preview';
 import { PLAYER } from './player.config';
@@ -81,7 +80,7 @@ export function useDesktopInput() {
         }
       } else if (press) {
         const game = useGame.getState();
-        if (e.code === 'KeyE') return void (takePipe() || takeFind() || game.act());
+        if (e.code === 'KeyE') return use();
         if (e.code === 'KeyF') return game.torch();
         if (e.code === 'KeyH') return game.heal();
         if (e.code === 'KeyG') return void (input.freeze = true);

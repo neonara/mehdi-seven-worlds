@@ -149,6 +149,24 @@ export const LAMP = { radius: 3.2, burn: 1.6, recharge: 9 } as const;
  */
 export const LESSON = { id: 'lamp-plant', x: 6, z: 0, near: 1.2, wait: 3, looking: 0.75, giveUp: 25, flinch: 3.2, from: { x: 0, z: 9 }, away: { x: -12, z: 9 } } as const;
 
+/**
+ * Three moments with the Matron in the wards, each once. `pass`: she walks by the dispensary's doorway as he turns from the
+ * cabinet. `lean`: he stands still near her, and she comes, listens over him, and goes. `door`: she is in Room 7's doorway
+ * when he turns from the wall. She is only ever put where he cannot see her come.
+ */
+export const SCARES = {
+  looking: 0.8, away: 0.1,
+  pass: { from: { x: 0, z: 14.4 }, door: { x: 2.5, z: 12 }, leg: 0, wait: 6 },
+  lean: { still: 1.2, within: 9, beyond: 2, walk: 1.1, stop: 1.55, seconds: 3.4, spare: 4 },
+  door: { at: { x: -1.5, z: -23 }, leg: 0, seconds: 2.4, wait: 9 },
+} as const;
+
+/**
+ * For the five names. Whoever has found every wristband goes into the theatre with five lights burning at the far end. Once in
+ * each fight, the blow that would have killed him does not: they flare, the Matron reels, and they go out.
+ */
+export const VIGIL = { names: 5, health: 45, safe: 2, flare: 2, lights: [-5, -2.5, 0, 2.5, 5].map((x, i) => ({ x, y: 3.1 + (i % 2) * 0.35, z: -53.5 })) } as const;
+
 /** Trays of instruments. Set one and it falls after `fuse` seconds, somewhere the player no longer is. */
 export const TRAYS = [
   { id: 'tray-corridor', x: 1.9, z: 7 }, { id: 'tray-ward', x: -11.5, z: 9 }, { id: 'tray-plant', x: 6, z: -4.8 }, { id: 'tray-north', x: 1.9, z: -13 },

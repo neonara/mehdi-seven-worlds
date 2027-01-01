@@ -7,6 +7,7 @@
  */
 import type { Hint } from '../undertow/brain';
 import type { WheelHint } from '../pool';
+import { BOAT } from '../boat/boat.config';
 import { COMBAT } from '../../../core/combat/config';
 
 /** The nine objectives. */
@@ -117,6 +118,9 @@ export const PROMPTS = {
   page: 'Read the page',
   plate: 'Read the plate',
   shelf: 'Take the bandage',
+  /** Approved 1 January 2027, after the owner's trial. */
+  boat: `Buy the boat: ${BOAT.price} points`,
+  sail: 'Take the boat to the lighthouse',
 } as const;
 
 /** How the Undertow is beaten, a line at a time as the fight goes (approved 29 December 2026). */
@@ -164,5 +168,21 @@ export const FIGHT_HINTS = {
   pipe: { keys: 'Hit them with the pipe: left click. Right click hits harder.', touch: 'Hit them with the pipe: Strike. Heavy hits harder.' },
   kneels: same('On their knees. Hold the lantern light on them to free them.'),
   freed: same('Free. +100 points'),
-  all: same('All three are free.'),
+  /** Approved 1 January 2027, after the owner's trial. */
+  more: { keys: 'All free here. The map (M) shows where the others are.', touch: 'All free here. The map shows where the others are.' },
+  ten: same('All ten are free.'),
 } as const;
+
+/** The boat's lines (approved 1 January 2027). */
+export const BOAT_LINES = {
+  short: (have: number) => `The boat costs ${BOAT.price} points. You have ${have}. The map shows who is left to free.`,
+  never: (have: number) => `The boat costs ${BOAT.price} points. You have ${have}. Cross by the causeway at low tide.`,
+  enough: `You have ${BOAT.price} points: enough for the boat. It is at the quay behind the chapel.`,
+  bought: 'The boat is yours. Take the paraffin from the cannery, then come back here.',
+  ready: 'The boat is yours.',
+  fuel: 'First take the paraffin from the cannery. Then the boat takes you to the lighthouse.',
+  waits: 'Go to your boat, at the quay behind the chapel.',
+};
+/** On the map, and in the corner of the screen. */
+export const PEOPLE_PIN = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+export const BOAT_PIN = { sale: `Boat: ${BOAT.price} points`, own: 'Your boat' };

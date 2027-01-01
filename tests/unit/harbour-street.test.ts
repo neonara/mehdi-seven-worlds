@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Walls } from '../../src/levels/level02/choir/brain';
 import { PEOPLE, STREET } from '../../src/levels/level02/choir/street.config';
-import { newQuest } from '../../src/levels/level02/quest/quest';
+import { newQuest, pointsOf } from '../../src/levels/level02/quest/quest';
 import { isSave } from '../../src/levels/level02/quest/save';
 import { useQuest } from '../../src/levels/level02/quest/store';
-import { pipeHeld, pointsOf } from '../../src/levels/level02/choir/streetLive';
+import { pipeHeld } from '../../src/levels/level02/choir/streetLive';
 import { held, newStreet, open, slipped, stands, stepStreet, struck, type Street, type StreetSense } from '../../src/levels/level02/choir/street';
 
 const DT = 1 / 60;

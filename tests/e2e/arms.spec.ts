@@ -8,6 +8,13 @@ import type { Target } from '../../src/levels/level01/story/story';
 import { STRUCTURES, toWorld } from '../../src/levels/level01/structures';
 import { segmentHitsBox } from '../../src/core/collision';
 import { PLAYER } from '../../src/player/player.config';
+import { handsFree } from './hands';
+
+/** What was last taken, and with which hand (pickup.spec.ts looks at how). */
+const tookWith = async (page: Page) => {
+  await handsFree(page);
+  return page.evaluate(() => { const { hold } = window.__pickup!(); return [hold!.id, hold!.hand]; });
+};
 
 const EAST = -Math.PI / 2;
 const house = BUILDINGS.find((b) => b.id === 'house-a')!;
@@ -267,8 +274,8 @@ test.describe('keyboard', () => {
 
     expect((await arms(page)).torch).toBe(false);
     await standAt(page, 'flashlight');
-    const taking = await during(page, () => page.keyboard.press('KeyE'));
-    expect(clips(taking, 'right')).toContain('pickup');
+    await during(page, () => page.keyboard.press('KeyE'), 2600);
+    expect(await tookWith(page)).toEqual(['flashlight', 'right']);
     expect((await arms(page)).torch).toBe(true);
 
     await pose(page, 6, 0, EAST);
@@ -335,8 +342,8 @@ test.describe('keyboard', () => {
     expect(clips(using, 'right')).toEqual(new Set(['torch']));
     await shot('radio');
     await standAt(page, 'fuse');
-    const pocketing = await during(page, () => page.keyboard.press('KeyE'));
-    expect(clips(pocketing, 'left')).toContain('pickup');
+    await during(page, () => page.keyboard.press('KeyE'), 2600);
+    expect(await tookWith(page)).toEqual(['fuse', 'left']);
 
     // Nothing attacks bare-handed. A hit taken does play the damage clip (see pipe.spec.ts for it in a fight).
     expect(await page.evaluate(() => window.__arms!.play('attack'))).toBe(false);
@@ -399,8 +406,8 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 375 }
       await expect.poll(async () => (await player(page)).eye).toBeCloseTo(PLAYER.eyeHeight, 2);
 
       await standAt(page, 'flashlight');
-      const taking = await during(page, () => button('Use').tap());
-      expect(clips(taking, 'right')).toContain('pickup');
+      await during(page, () => button('Use').tap(), 2600);
+      expect(await tookWith(page)).toEqual(['flashlight', 'right']);
       await pose(page, 6, 0, EAST);
       await page.waitForTimeout(1000);
       inPlace((await frames(page, 500)).seen, 'torch');

@@ -114,6 +114,7 @@ describe('what can be used', () => {
       if (id === 'b1' || id === 'b2' || id === 'b3' || id === 'paraffin' || id === 'page' || id === 'wheel') return newQuest();
       if (id === 'lantern') return { ...newQuest(), bottles: ['b1'] };
       if (id === 'fragment') return { ...rich, lamp: true, taken: 6 };
+      if (id === 'boat') return { ...rich, beacon: true };
       if (id === 'b4') return { ...rich, lamp: true, fragment: true };
       return rich;
     };

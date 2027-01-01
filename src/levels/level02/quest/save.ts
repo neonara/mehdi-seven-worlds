@@ -6,7 +6,7 @@ import type { Pool } from '../pool';
 import { SHELVES } from '../harbour.config';
 import { PEOPLE } from '../choir/street.config';
 import { UNDERTOW } from '../undertow/undertow.config';
-import { newQuest, type CheckpointId, type Quest } from './quest';
+import { newQuest, pointsOf, type CheckpointId, type Quest } from './quest';
 
 export const SAVE_KEY = 'mehdi.level02';
 
@@ -46,6 +46,9 @@ export function isSave(value: unknown): value is Save {
   if (!Number.isInteger(taken) || (taken as number) < 0 || (taken as number) > UNDERTOW.lamps) return false;
   const freed: unknown = q.freed ?? [];
   if (!Array.isArray(freed) || new Set(freed).size !== freed.length || !freed.every((id) => PEOPLE.some((k) => k.id === id))) return false;
+  // So did the boat. One that was never paid for is not a good save.
+  for (const k of ['boat', 'sailed'] as const) if (typeof (q[k] ?? false) !== 'boolean') return false;
+  if ((q.sailed && !q.boat) || (q.boat && pointsOf({ ...newQuest(), freed: freed as string[], boat: true }) < 0)) return false;
   const p = c.pool as Partial<Pool> | undefined;
   return !!p && typeof p.shut === 'boolean' && isNum(p.level) && isNum(p.drain);
 }

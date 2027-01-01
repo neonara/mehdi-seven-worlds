@@ -9,9 +9,9 @@ import { useGame } from './story/store';
 /** `offered` while it is what the interact button would take. */
 export const usePipeItem = create<{ offered: boolean }>(() => ({ offered: false }));
 
-/** Takes it, if it is on offer. */
-export function takePipe() {
-  if (!usePipeItem.getState().offered) return false;
+/** Takes it, if it is on offer, or already in the hand. */
+export function takePipe(held = false) {
+  if (!held && !usePipeItem.getState().offered) return false;
   usePipeItem.setState({ offered: false });
   useGame.getState().takeWeapon();
   return true;

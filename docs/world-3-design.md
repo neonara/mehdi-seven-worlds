@@ -51,9 +51,27 @@ Optional: five patients' wristbands, the day room, the linen store behind a barr
 | 2 | Also screams: a ring that crosses the floor. Calls two orderlies | A pillar stops the ring; so does a dodge |
 | 3 | Deaf and wild: aims, then charges in a straight line | Dodge; she hits the wall and is open |
 
+**The lamp is taught before it is needed** (31 Dec 2026, approved by the owner on 1 Jan 2027). When the power comes back she walks to the plant room, and the lamp inside its
+door comes on over her: she cowers in the same circle of light, with the same cry, and runs. The orderlies neither see nor hear him
+until she does. Numbers are in `LESSON`. In the theatre the hint comes after 40 s, not 75.
+
+**Three moments with the Matron** (1 Jan 2027, asked for and approved by the owner; numbers in `SCARES`), each once, with her own model and sounds:
+she walks past the dispensary as he turns from the cabinet; the first time he stands still near her she comes, bends over him, listens
+and goes (any noise and she strikes); and she is in Room 7's doorway when he turns from the wall, where nothing he does brings her in.
+
+**The five names** (1 Jan 2027, a reward asked for and approved by the owner; `VIGIL`). With every wristband found, five warm lights burn at the far
+end of the theatre. Once in each fight the blow that would have killed him leaves him 45 health instead: the lights flare, the
+Matron reels and can be hurt, and they go out. They burn again at dawn.
+
+**The noise mark** by the vitals: an ear and four waves (crouch, walk, run or blow, shot). It turns red when somebody turns to it. Kept by the owner on 1 Jan 2027.
+
+**Shut doors** say why when he walks up to them.
+
 ## 6. Audio
-Only ids already in `level01/audio/approved.ts` are used. No list is changed. Doors, switches, pickups, the generator and music
-have recordings that are not approved, so they are silent.
+World 3 has its own list, `level03/audio/approved.ts`: everything World 1 has on, plus doors, keys, pickups, the generator, drips,
+creaks and three pieces of music, turned on by the owner on 31 Dec 2026. World 1's list is unchanged. The torch click and
+paper followed on 1 Jan 2027; only cards that are paper rustle. Music (`audio/score.ts`): none until the Matron walks, then suspense; chase while hunted and in the theatre; the
+ending from the fragment on. Approved by the owner on 1 Jan 2027.
 
 ## 7. World 4
 Finishing World 3 calls `completeWorld(3)`. World 4 then shows as unlocked and "Not built yet"; it cannot be entered.

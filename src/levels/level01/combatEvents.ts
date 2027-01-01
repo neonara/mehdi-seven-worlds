@@ -22,6 +22,8 @@ export type CombatEvent =
   | { kind: 'staff'; who: 'orderly' | 'matron'; what: 'hurt' | 'glance' | 'died'; heavy: boolean; x: number; y: number; z: number }
   /** A gun or ammunition was picked up. */
   | { kind: 'found'; what: 'gun' | 'ammo' }
+  /** A hand closed on something: how it sounds there. */
+  | { kind: 'handled'; sound: 'soft' | 'metal' | 'heavy' | 'weapon'; x: number; y: number; z: number }
   /** A gun fired. */
   | { kind: 'shot'; gun: Firearm }
   /** The trigger was pulled on nothing: a click. */

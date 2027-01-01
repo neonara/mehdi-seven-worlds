@@ -40,6 +40,8 @@ export const STREET = {
   apart: 1.1,
   /** Seconds on the street before the first comes. */
   first: 2.5,
+  /** Seconds the player is gone from their ground before they give up and sink back into it. */
+  lost: 3,
 } as const;
 
 /** Where they walk: the street and the lane behind it, never into a doorway. */
@@ -47,9 +49,66 @@ export const STREET_ZONE = { x0: -34, x1: 34, z0: 2.6, z1: 23.2 } as const;
 /** The player is on the street here. */
 export const STREET_STIR = { x0: -36, x1: 36, z0: 0.8, z1: 24 } as const;
 
-/** The three, and seconds each comes after the first. */
-export const PEOPLE: readonly { id: string; outfit: Outfit; comes: number }[] = [
-  { id: 'street-coat', outfit: 'coat', comes: 0 },
-  { id: 'street-cap', outfit: 'cap', comes: 1.2 },
-  { id: 'street-dress', outfit: 'dress', comes: 9 },
+interface Rect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/**
+ * The ten, where they are found. Only one place is awake at a time, so there are never more than three to draw or to fight.
+ * `comes`: seconds each comes after the first. In one place no two wear the same.
+ */
+export const GROUPS: readonly { id: string; zone: Rect; stir: Rect; pin: { x: number; z: number }; people: readonly { id: string; outfit: Outfit; comes: number }[] }[] = [
+  {
+    id: 'street',
+    zone: STREET_ZONE,
+    stir: STREET_STIR,
+    pin: { x: 4, z: 10 },
+    people: [
+      { id: 'street-coat', outfit: 'coat', comes: 0 },
+      { id: 'street-cap', outfit: 'cap', comes: 1.2 },
+      { id: 'street-dress', outfit: 'dress', comes: 9 },
+    ],
+  },
+  // The open ground in front of the chapel, at the west end of the street.
+  {
+    id: 'chapel',
+    zone: { x0: -58, x1: -37, z0: 7.4, z1: 23.2 },
+    stir: { x0: -60, x1: -36, z0: 0, z1: 24 },
+    pin: { x: -48, z: 15 },
+    people: [
+      { id: 'chapel-dress', outfit: 'dress', comes: 0 },
+      { id: 'chapel-coat', outfit: 'coat', comes: 1.2 },
+    ],
+  },
+  // The quay behind the chapel, where the boat lies.
+  {
+    id: 'quay',
+    zone: { x0: -58.5, x1: -41, z0: -12.9, z1: -7.1 },
+    stir: { x0: -60, x1: -40.5, z0: -14, z1: -6.4 },
+    pin: { x: -57, z: -10 },
+    people: [
+      { id: 'quay-cap', outfit: 'cap', comes: 0 },
+      { id: 'quay-dress', outfit: 'dress', comes: 1.2 },
+    ],
+  },
+  // The east end of the street, in front of the lifeboat house.
+  {
+    id: 'lifeboat',
+    zone: { x0: 37, x1: 58.5, z0: -3.2, z1: 23.2 },
+    stir: { x0: 36, x1: 60, z0: -4, z1: 24 },
+    pin: { x: 47, z: 10 },
+    people: [
+      { id: 'lifeboat-cap', outfit: 'cap', comes: 0 },
+      { id: 'lifeboat-coat', outfit: 'coat', comes: 1.2 },
+      { id: 'lifeboat-dress', outfit: 'dress', comes: 9 },
+    ],
+  },
 ];
+
+/** All ten. */
+export const PEOPLE = GROUPS.flatMap((g) => g.people);
+/** What is drawn and bumped into: one figure for each outfit, worn by whoever of the place that is awake has it on. */
+export const SLOTS: readonly Outfit[] = ['coat', 'cap', 'dress'];

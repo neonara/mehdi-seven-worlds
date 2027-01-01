@@ -2,6 +2,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { BOUNDS, mapBuildings } from '../../src/levels/level01/mapData';
 import { PIPE_SPOT } from '../../src/levels/level01/pipeSpot';
+import { handsFree } from './hands';
 
 function watch(page: Page) {
   const problems: string[] = [];
@@ -137,6 +138,7 @@ test.describe('keyboard', () => {
       await expect.poll(() => page.evaluate(() => window.__story!.getState().target), { timeout: 1500 }).toBe('flashlight');
     }).toPass();
     await page.keyboard.press('KeyE');
+    await handsFree(page);
     await page.keyboard.press('KeyJ');
     await expect(page.locator('.journal .objectives .done')).toContainText('Find a light');
     await expect(page.locator('.journal .objectives .now')).toContainText('Search the houses');

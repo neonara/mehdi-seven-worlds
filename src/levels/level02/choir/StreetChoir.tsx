@@ -7,7 +7,7 @@ import type { Quality } from '../../../core/quality';
 import { useSkyReflection } from '../look/Sky';
 import { body } from '../../../player/body';
 import { drownedFigure, figureBodies, soaked } from './figure';
-import { STREET } from './street.config';
+import { SLOTS, STREET } from './street.config';
 import { liveStreet } from './streetLive';
 
 const FILES = `${import.meta.env.BASE_URL}assets/characters/`;
@@ -16,7 +16,7 @@ const DEPTH = 2.1;
 const STRIDE = 1.5;
 const people = () => liveStreet.st.people;
 const POSES = ['', 'reach', 'kneel'] as const;
-const files = () => people().flatMap(({ outfit }) => POSES.flatMap((p) => ['colour', 'detail'].map((k) => `${FILES}choir${p && '-fight'}-${outfit}${p && `-${p}`}-${k}.webp`)));
+const files = () => SLOTS.flatMap((outfit) => POSES.flatMap((p) => ['colour', 'detail'].map((k) => `${FILES}choir${p && '-fight'}-${outfit}${p && `-${p}`}-${k}.webp`)));
 const ease = (v: number) => v * v * (3 - 2 * v);
 
 function Figures({ textures, shine }: { textures: Texture[] | null; shine: boolean }) {
@@ -26,7 +26,7 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
   const sky = useSkyReflection(shine);
   const made = useMemo(() => {
     const [bodies, others] = [figureBodies(standing.scene), figureBodies(fighting.scene)];
-    const figures = people().map((f, i) => {
+    const figures = SLOTS.map((outfit, i) => {
       const warp = { walk: { value: 0 }, reel: { value: 0 } };
       const lamp = { on: { value: 0 }, from: new Vector3() };
       const [near, reach, kneel] = POSES.map((pose, p) => {
@@ -36,8 +36,8 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
         for (const t of [colour, detail]) Object.assign(t, { flipY: false, anisotropy: 4, needsUpdate: true });
         return soaked(colour, detail, { lamp, warp, ...(pose && { depth: [-0.6, 0.8] as const }) });
       });
-      const figure = drownedFigure(bodies, f.outfit, near, near);
-      const extra = { reach: figure.add(others.of(f.outfit, 'reach'), reach), kneel: figure.add(others.of(f.outfit, 'kneel'), kneel) };
+      const figure = drownedFigure(bodies, outfit, near, near);
+      const extra = { reach: figure.add(others.of(outfit, 'reach'), reach), kneel: figure.add(others.of(outfit, 'kneel'), kneel) };
       return { figure, extra, warp, lamp, materials: [near, reach, kneel], shown: { reel: 0, walk: 0, walked: 0, amount: 0, sunk: 0 } };
     });
     return { bodies, others, figures };
@@ -53,9 +53,11 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
 
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.1);
-    people().forEach((f, i) => {
+    SLOTS.forEach((outfit, i) => {
       const { figure, extra, warp, lamp, shown } = made.figures[i];
       const { group } = figure;
+      const f = people().find((p) => p.outfit === outfit);
+      if (!f) return void (group.visible = false);
       group.visible = f.doing !== 'away' && f.doing !== 'gone';
       if (!group.visible) return void Object.assign(shown, { reel: 0, amount: 0, sunk: 0, walked: f.walked });
       const pace = dt > 0 ? (f.walked - shown.walked) / dt : 0;
@@ -74,6 +76,7 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
       extra.kneel.position.y = 0;
       let y = f.y - Math.abs(Math.cos(turn)) * 0.03 * shown.amount;
       if (f.doing === 'rising') y -= DEPTH * (f.left / STREET.rise) ** 1.6;
+      if (f.doing === 'sinking') y -= DEPTH * (1 - f.left / STREET.rise) ** 1.6;
       // Down with a drop, and up again out of the crouch.
       if (f.doing === 'down') y += 0.4 * (1 - Math.min(1, (STREET.down - f.left) / 0.16)) * (f.light === 0 ? 1 : 0);
       if (f.doing === 'getting' && !kneeling) y -= 0.45 * ease(f.left / (STREET.up * 0.45));
@@ -89,13 +92,13 @@ function Figures({ textures, shine }: { textures: Texture[] | null; shine: boole
       lamp.on.value += ((f.doing === 'freed' ? 0.85 : f.light * 0.6) - lamp.on.value) * Math.min(1, dt * 6);
       lamp.from.set(body.x - f.x, 0.9, body.z - f.z).normalize();
       figure.run(clock.elapsedTime + i * 0.37);
-      figure.fade(kneeling || reaching || f.doing === 'rising' ? 0.5 : 1);
+      figure.fade(kneeling || reaching || f.doing === 'rising' || f.doing === 'sinking' ? 0.5 : 1);
     });
   });
   return (
     <>
       {made.figures.map((f, i) => (
-        <primitive key={people()[i].id} object={f.figure.group} />
+        <primitive key={SLOTS[i]} object={f.figure.group} />
       ))}
     </>
   );

@@ -7,6 +7,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { MELEE } from '../../src/core/combat/config';
 import { PIPE_SPOT } from '../../src/levels/level01/pipeSpot';
 import type { Target } from '../../src/levels/level01/story/story';
+import { handsFree } from './hands';
 
 const WATCHER = 'game_media/trials/watcher/watcher.glb';
 const SIZES = [
@@ -149,8 +150,10 @@ for (const { label, viewport } of SIZES) {
       await button(page, 'Use').tap();
       await expect(button(page, 'Strike')).toBeVisible();
       // A bandage to show Heal, and something to use to show Use and the prompt.
+      await handsFree(page);
       await standAt(page, 'supplies-garage');
       await button(page, 'Use').tap();
+      await handsFree(page);
       await page.evaluate(() => window.__strike!(30, 'test-hurt'));
       await standAt(page, 'flashlight');
       await expect(button(page, 'Use')).toBeVisible();
@@ -239,6 +242,7 @@ for (const { label, viewport } of SIZES) {
       await standAt(page, 'flashlight');
       const story = () => page.evaluate(() => window.__story!.getState().story.items);
       await button(page, 'Use').tap();
+      await handsFree(page);
       expect(await story()).toContain('flashlight');
       expect(problems).toEqual([]);
     });
@@ -338,6 +342,7 @@ for (const { label, viewport } of SIZES) {
       await besideThePipe(page);
       await button(page, 'Use').tap();
       await expect(button(page, 'Strike')).toBeVisible();
+      await handsFree(page);
       const health = () => page.evaluate(() => window.__vitals!.getState().v.health);
       const facing = (gap: number) =>
         page.evaluate((gap) => {

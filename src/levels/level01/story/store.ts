@@ -15,6 +15,7 @@ import { useScore, storyAwards } from '../score';
 import { owns, WEAPON_ORDER } from '../../../core/combat/arsenal';
 import { useArsenal } from '../arsenal';
 import { VOICE_LINES } from '../audio/sounds';
+import { hands, wanted } from '../hands';
 import { SPAWN } from '../level01.config';
 import { liveSave, resumeLive, startLive } from '../director/live';
 import { parseSave, SAVE_KEY, type Save } from './save';
@@ -178,6 +179,8 @@ interface Game {
   resume: (save: Save) => void;
   setTarget: (target: Target | null) => void;
   act: () => void;
+  /** Takes one thing, wherever the player is pointing by now. Returns whether there was anything to take. */
+  take: (target: Target) => boolean;
   torch: () => void;
   /** Picks the steel pipe up off the garage floor. */
   takeWeapon: () => void;
@@ -286,10 +289,15 @@ export const useGame = create<Game>((set, get) => ({
   },
 
   act: () => {
-    const { story, target, dialogue } = get();
+    const { target } = get();
     // The bell is held, not pressed (see setBell). Pressing must not clear the target, or the button
     // under a finger would vanish for a frame and let go of the rope.
-    if (!target || target === 'bell' || inIntro(dialogue)) return;
+    if (target && target !== 'bell') get().take(target);
+  },
+
+  take: (target) => {
+    const { story, dialogue } = get();
+    if (inIntro(dialogue) || get().over) return false;
     const out = interact(story, target);
     const next = { ...out.state, playSeconds: played };
     const text = noticeFor(out, story);
@@ -312,9 +320,15 @@ export const useGame = create<Game>((set, get) => ({
       // What World 2 starts with: the pipe and any guns found, ammunition capped (core/campaign.ts).
       recordCarry(1, carryFrom(next.weapon, useArsenal.getState().a));
     }
+    return true;
   },
 
   torch: () => {
+    // The hand that holds it is taking something: it is done when that is.
+    if (hands.right) {
+      wanted.torch = !wanted.torch;
+      return;
+    }
     const story = toggleFlashlight(get().story);
     if (story === get().story) return;
     set({ story, action: { events: [story.flashlightOn ? 'torch-on' : 'torch-off'] } });

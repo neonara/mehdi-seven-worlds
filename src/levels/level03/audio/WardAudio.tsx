@@ -16,6 +16,7 @@ import { breathVolume, createExertion, createMoves } from '../../level01/audio/s
 import { behindOf, SOUNDS } from '../../level01/audio/sounds';
 import { combatEvents, type CombatEvent } from '../../level01/combatEvents';
 import { live, wardEvents, type WardEvent } from '../live';
+import type { CardId } from '../quest/text';
 import { useWard } from '../store';
 import { ROOMS, roomAt } from '../ward.config';
 import { WARD_SOUNDS } from './approved';
@@ -35,6 +36,8 @@ const VOICES: Record<string, Voice> = {
   'ward:tray': ['prop.metal.hit', 1.15], 'ward:lamp': ['gun.dry', 0.6], 'ward:glimpse': ['watcher.step', 0.8], 'ward:door': ['door.close', 0.6], 'ward:opened': ['door.open', 0.8], 'ward:locked': ['door.locked', 1], 'ward:key': ['item.key', 1], 'ward:item': ['item.pickup', 1], 'ward:power': ['part.install', 1], 'matron:flinch': ['watcher.stunned', 0.85], 'ward:traySet': ['gun.dry', 1.3, 0.5],
 };
 
+/** The cards that are paper. The others are a wall, seven chairs and the place itself. */
+const PAPER: ReadonlySet<CardId> = new Set<CardId>(['register', 'porter', 'chart1', 'chart2', 'chart3', 'ending']);
 const ENDING = musicFor({ ended: true, fighting: false, hunted: false, prowling: false })!;
 
 function createWardAudio(context: AudioContext) {
@@ -103,6 +106,14 @@ function createWardAudio(context: AudioContext) {
     useVolumes.subscribe((v) => engine.setVolumes(v)),
     useApp.subscribe((now, then) => now.phase !== then.phase && onPhase(now.phase, then.phase)),
     wardEvents.on(onWard),
+    useWard.subscribe((now, then) => {
+      // A new run, or a continued one, sets everything at once: nobody's hands did that.
+      if (now.run !== then.run) return;
+      if (now.torch !== then.torch) engine.play(now.torch ? 'torch.on' : 'torch.off');
+      if (now.card === then.card) return;
+      if (now.card && PAPER.has(now.card)) engine.play('journal.open');
+      else if (then.card && PAPER.has(then.card)) engine.play('journal.close');
+    }),
     combatEvents.on(onFight),
   ];
   return {

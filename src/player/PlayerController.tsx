@@ -9,6 +9,7 @@ import { moveWithCollision, type Bounds, type Collider } from '../core/collision
 import { blocksAt, settle, type Banded } from '../core/terrain';
 import { crouchHeld, input, moveAxes, sprintHeld } from '../core/input';
 import { body, placePlayer } from './body';
+import { lean } from './lean';
 import { kick } from './kick';
 import { approach, crouchAmount, eyeAt, fall, jumpSpeed, targetVelocity } from './movement';
 import { PLAYER } from './player.config';
@@ -93,10 +94,10 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
           const reach = ground?.dodge ?? 1;
           body.dash = { left: COMBAT.dodgeTime, x: way.x * reach, z: way.z * reach };
         }
-        const running = sprintHeld() && !scope.wanted && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
+        const running = sprintHeld() && !scope.wanted && lean.pace >= 1 && moving && !crouching && !useVitals.getState().v.exhausted && (ground?.run ?? true);
         useVitals.getState().tick(dt, running);
-        const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1) * (1 - (1 - BAZOOKA.scope.walk) * scope.amount);
-        target = targetVelocity(right, forward, body.yaw, speed);
+        const speed = (crouching ? PLAYER.crouchSpeed : running ? PLAYER.sprintSpeed : PLAYER.walkSpeed) * (ground?.speed ?? 1) * (1 - (1 - BAZOOKA.scope.walk) * scope.amount) * lean.pace;
+        target = !moving && lean.walk ? lean.walk : targetVelocity(right, forward, body.yaw, speed);
         // Only from the ground, so there is no double jump. A press in the air is dropped.
         if (input.jump && body.y === 0 && !crouching && body.dash.left <= 0) {
           body.vy = jumpSpeed(PLAYER.jumpHeight, PLAYER.gravity);
@@ -133,7 +134,8 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
         body.vy = jump.vy;
         landed ||= jump.landed;
       });
-      motion = view.update(body.x, body.z, dt, body.y === 0, landed);
+      // Carried, or held still: these are not their own steps.
+      motion = view.update(body.x, body.z, dt, body.y === 0 && !locked, landed);
     }
     input.yawDelta = 0;
     input.pitchDelta = 0;
@@ -142,7 +144,7 @@ export function PlayerController({ colliders, bounds, onFrame, dodgeThreat, terr
     const lens = camera as PerspectiveCamera;
     const offset = motion && !still.matches ? motion.offset * (1 - scope.amount) : 0;
     const calm = !motion || still.matches;
-    camera.position.set(body.x, body.ground + eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset, body.z);
+    camera.position.set(body.x + lean.x, body.ground + eyeAt(body.crouch, PLAYER.eyeHeight, PLAYER.crouchHeight) + body.y + offset + lean.y, body.z + lean.z);
     // A blow landed or taken jolts the view, unless the player asked for less motion.
     const jolt = calm ? { pitch: 0, roll: 0, yaw: 0, fov: 0 } : kick.step(Math.min(delta, MAX_FRAME));
     kick.mute(calm);

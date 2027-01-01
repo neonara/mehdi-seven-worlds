@@ -228,6 +228,15 @@ export function createGameAudio(context: AudioContext, unapproved = false) {
       case 'found':
         engine.play('item.pickup');
         break;
+      // What it is made of, under the sound of taking it: the approved recordings again, quieter and slower.
+      case 'handled': {
+        const position = { x: event.x, y: event.y, z: event.z };
+        engine.play('player.cloth', { volume: 0.7 });
+        if (event.sound === 'metal') engine.play('part.install', { position, volume: 0.3, rate: 1.3 });
+        else if (event.sound === 'heavy') engine.play('prop.metal.hit', { position, volume: 0.35, rate: 0.6 });
+        else if (event.sound === 'weapon') engine.play('gun.dry', { volume: 0.6, rate: 0.8 });
+        break;
+      }
       case 'broke':
         engine.play(event.what === 'glass' ? 'prop.glass.break' : 'prop.crate.break', { position: { x: event.x, y: event.y, z: event.z } });
         // A barrel's iron hoops ring as it goes.

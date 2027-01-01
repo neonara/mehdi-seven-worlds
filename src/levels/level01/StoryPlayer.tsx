@@ -11,6 +11,8 @@ import { useScore } from './score';
 import { watcherBody } from './watcher/encounter';
 import { WATCHER } from './watcher/watcher.config';
 import { inIntro, playedSeconds, useGame } from './story/store';
+import { handling, letGo, stepHandling } from './handling';
+import { busy } from '../../core/pickup';
 import { useApp } from '../../core/appStore';
 import { useMap } from '../../ui/mapStore';
 import { tickLive } from './director/live';
@@ -27,6 +29,7 @@ export function StoryPlayer() {
   const churchOpen = useGame((s) => s.story.churchOpen);
   const wasIntro = useRef(false);
   const pull = useRef<{ run: number; pull: Pull; committed: number }>({ run: -1, pull: newPull(), committed: 0 });
+  useEffect(() => letGo, []);
   useEffect(() => {
     if (new URLSearchParams(location.search).has('debug')) window.__spots = SPOTS;
   }, []);
@@ -99,7 +102,10 @@ export function StoryPlayer() {
           // Being inside a building is what shows what is in it on the map.
           for (const b of BUILDINGS) if (b.enterable && !game.story.explored.includes(b.id) && inBox(body, { kind: 'box', x: b.x, z: b.z, width: b.width, depth: b.depth, rotation: b.rotation })) game.explore(b.id);
         }
-        game.setTarget(locked ? null : findTarget(body, body.yaw, game.story, walls));
+        if (locked) letGo();
+        else stepHandling(body, dt, walls);
+        // Nothing else is offered while the hands are at something.
+        game.setTarget(locked || busy(handling.current?.pickup ?? null) ? null : findTarget(body, body.yaw, useGame.getState().story, walls));
         stepBell(game, locked, dt);
         // The village decides what, if anything, happens next. Nothing while the game is not being played.
         const blocked = locked || !!game.over || useApp.getState().phase !== 'playing' || useMap.getState().open;

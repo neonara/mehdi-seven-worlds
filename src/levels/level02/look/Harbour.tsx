@@ -1,5 +1,6 @@
 /** Puts the drawn harbour on screen, and rebuilds its surfaces when the graphics tier changes. */
 import { useThree } from '@react-three/fiber';
+import { Lifeboat } from '../boat/Lifeboat';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import type { Quality } from '../../../core/quality';
 import { LOOK } from './look.config';
@@ -46,6 +47,7 @@ export function Harbour({ quality }: { quality: Quality }) {
           {town.map(([name, geometry]) => (
             <mesh key={name} name={`harbour-${name}`} geometry={geometry} material={materials[name]} castShadow={name !== 'sand' && name !== 'mud'} receiveShadow />
           ))}
+          <Lifeboat materials={materials} />
           <Sea look={look} ripple={surfaces.ripple.normalMap!} />
         </>
       )}

@@ -11,6 +11,7 @@ import { VillageForest } from './VillageForest';
 import { VillageItems } from './VillageItems';
 import { VillageLighting } from './VillageLighting';
 import { VillageProps } from './VillageProps';
+import { PickupGlow } from './PickupGlow';
 import { StoryPlayer } from './StoryPlayer';
 import { VillageStructures } from './VillageStructures';
 import { VillageWeather } from './VillageWeather';
@@ -60,6 +61,7 @@ export function VillageScene({ quality }: { quality: Quality }) {
       <VillageForest trees={profile.trees} />
       <VillageWeather rain={profile.rain} splashes={profile.splashes} mist={profile.mist} />
       <StoryPlayer />
+      <PickupGlow />
       {WatcherView && <WatcherView />}
       {PipeControl && (
         <Suspense fallback={null}>

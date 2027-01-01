@@ -9,6 +9,7 @@ import { AdditiveBlending, CanvasTexture, Group, Mesh, Object3D, Sprite, SpriteM
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useArsenal } from './arsenal';
 import { FINDS, spotOf } from './finds';
+import { handling } from './handling';
 import { GUN_URL } from './heldGuns';
 
 /** Finds are drawn this much larger than the gun in hand. */
@@ -49,8 +50,9 @@ export default function FindsView() {
         const at = spotOf(find);
         const source = find.gun === 'handgun' ? handgun.scene : rifle.scene;
         const model = modelOf(source, find.kind);
-        // On its side; a magazine lies flat.
-        model.rotation.z = Math.PI / 2;
+        // On its side, the side the left hand holds uppermost; a magazine lies flat.
+        model.rotation.z = -Math.PI / 2;
+        model.name = `pick:${find.id}`;
         // A little larger than life, so it is seen in the dark.
         model.scale.setScalar(FIND_SCALE);
         const holder = new Group();
@@ -75,7 +77,9 @@ export default function FindsView() {
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     items.forEach(({ sprite }, i) => {
-      sprite.material.opacity = 0.6 + 0.3 * Math.sin(t * 1.6 + i * 1.7);
+      // Close to, with a hand on it, it needs no pointing out.
+      const c = handling.current;
+      sprite.material.opacity = (0.6 + 0.3 * Math.sin(t * 1.6 + i * 1.7)) * (c?.id === items[i].find.id ? Math.max(0, 1 - 2 * c.leaning) : 1);
     });
   });
 

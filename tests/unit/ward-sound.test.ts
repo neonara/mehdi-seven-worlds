@@ -6,12 +6,12 @@ import { musicFor } from '../../src/levels/level03/audio/score';
 
 describe('World 3 sound', () => {
   it('adds only what was asked for, only here, and every one is a real recording', () => {
-    expect(WARD_ONLY).toHaveLength(13);
+    expect(WARD_ONLY).toHaveLength(17);
     for (const id of WARD_ONLY) {
       expect(APPROVED_SOUNDS.has(id), id).toBe(false);
       expect(SOUNDS[id].files.length, id).toBeGreaterThan(0);
     }
-    for (const id of ['torch.on', 'journal.open', 'amb.wind', 'church.bell']) expect(WARD_SOUNDS.has(id), id).toBe(false);
+    for (const id of ['amb.wind', 'church.bell', 'radio.static', 'player.heartbeat']) expect(WARD_SOUNDS.has(id), id).toBe(false);
   });
   it('keeps the music silent until she walks, and lets the most urgent have it', () => {
     const calm = { ended: false, fighting: false, hunted: false, prowling: false };

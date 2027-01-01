@@ -429,6 +429,7 @@ button.scene-skip { pointer-events: auto; z-index: 6; }
 .map-flooded { fill: rgb(40 80 96 / 90%); }
 .map-wall { fill: #c9b79a; }
 .harbour-map .map-label { font-size: 3.4px; }
+.harbour-map .map-pin.wanted .map-label { font-size: 4.4px; fill: #ffd08a; stroke-width: 0.9px; transform: translate(0.6px, 0.6px); }
 
 /* --- World 2, Step A: the use prompt's key, the bottle card, the lamp's flare --- */
 .prompt kbd { padding: 0.05rem 0.4rem; border: 1px solid rgb(255 255 255 / 55%); border-radius: 3px; font: inherit; font-size: 0.85em; }

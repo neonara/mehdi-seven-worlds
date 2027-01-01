@@ -9,7 +9,7 @@ import { makeRig, pose, type Rig } from '../level01/bugRig';
 import { combatEvents } from '../level01/combatEvents';
 import { Forms } from './forms';
 import { live } from './live';
-import { MATRON, ORDERLIES, ORDERLY, SUTURES } from './ward.config';
+import { MATRON, ORDERLIES, ORDERLY, SUTURES, SCARES } from './ward.config';
 
 const CLOTH = '#4e5650', SHADE = '#353d38', HOLLOW = '#020303', LEATHER = '#241a14';
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -304,17 +304,21 @@ export function Staff() {
       const cry = m.state === 'scream' ? smooth(clamp(m.t / MATRON.scream.windup)) : m.state === 'break' ? 0.7 : 0;
       const set = m.state === 'aim' ? smooth(clamp(m.t / MATRON.charge.aim)) : m.state === 'charge' ? 1 : 0;
       b.root.scale.set(1 + dead * 0.4, 1 - dead * 0.92, 1 + dead * 0.4);
-      b.torso.position.y = 1.5 - down * 0.55;
-      b.torso.rotation.x = toward(b.torso.rotation.x, down * -0.5 - set * 0.6 + cry * 0.35 + (m.state === 'stagger' ? 0.3 : -0.06), dt);
+      // Bent double over him, her face comes down to his; in a doorway she stoops to look in under it.
+      const over = m.state === 'lean' ? smooth(clamp(m.t / 0.9)) * (1 - smooth(clamp((m.t - SCARES.lean.seconds + 0.6) / 0.6))) : m.state === 'stand' ? 0.62 : 0;
+      b.torso.position.y = 1.5 - down * 0.55 - over * 0.22;
+      b.torso.rotation.x = toward(b.torso.rotation.x, down * -0.5 - set * 0.6 + cry * 0.35 + (m.state === 'stagger' ? 0.3 : -0.06 - over * 0.95), dt);
       b.torso.rotation.z = Math.sin(b.gait) * 0.05 * pace + (set && m.state === 'aim' ? Math.sin(t * 40) * 0.015 : 0);
       for (const i of [0, 1] as const) {
         const s = i ? 1 : -1;
-        b.arms[i].rotation.x = toward(b.arms[i].rotation.x, raise * 2.6 + down * 1.9 + set * 1.4 + (m.state === 'hunt' || m.state === 'flee' ? 0.9 : 0.15) + Math.sin(b.gait + i * Math.PI) * 0.15 * pace, dt, raise ? 26 : 9);
+        b.arms[i].rotation.x = toward(b.arms[i].rotation.x, raise * 2.6 + down * 1.9 + set * 1.4 + (m.state === 'hunt' || m.state === 'flee' ? 0.9 : m.state === 'lean' ? 0.5 : 0.15) + Math.sin(b.gait + i * Math.PI) * 0.15 * pace, dt, raise ? 26 : 9);
         b.arms[i].rotation.z = toward(b.arms[i].rotation.z, s * (0.12 + cry * 1.2 + down * 0.3), dt);
         b.fore[i].rotation.x = toward(b.fore[i].rotation.x, 0.35 + down * 0.9, dt);
       }
       // Her head finds the sound before the rest of her does.
-      b.head.rotation.set(cry * 0.5, m.state === 'listen' ? Math.sin(m.t * 1.9) * 0.9 : 0, m.state === 'listen' ? Math.sin(m.t * 1.1) * 0.35 : 0);
+      // Over him, or in a doorway, it only tilts, slowly, one way and then the other.
+      const tilt = m.state === 'lean' || m.state === 'stand' ? Math.sin(m.t * 1.3) * 0.5 : m.state === 'listen' ? Math.sin(m.t * 1.1) * 0.35 : 0;
+      b.head.rotation.set(cry * 0.5 + over * 0.85, m.state === 'listen' ? Math.sin(m.t * 1.9) * 0.9 : 0, tilt);
     }
     const r = ring.current!;
     r.visible = !!m?.ring;

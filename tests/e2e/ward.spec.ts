@@ -172,6 +172,76 @@ test('desktop: from the courtyard to World 4, with real keys and real blows', as
   expect(problems).toEqual([]);
 });
 
+test('is heard: locked door, keys, finds, the engine, the lamp that hurts her, and the music that goes with each', async ({ page }) => {
+  const problems = watch(page);
+  await seed(page, [1, 2], PIPE);
+  await enter(page);
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => !!window.__audio);
+  await page.evaluate(() => {
+    const w = window as unknown as { heard: Set<string> };
+    w.heard = new Set();
+    setInterval(() => window.__audio?.stats().playing.forEach((id) => w.heard.add(id)), 20);
+  });
+  const heard = (id: string) => expect.poll(() => page.evaluate((i) => (window as unknown as { heard: Set<string> }).heard.has(i), id), { message: id, intervals: [100] }).toBe(true);
+  const music = () => page.evaluate(() => window.__audio!.stats().loops.music ?? null);
+  await page.evaluate(() => window.__ward!.place(0, 18.9, 0));
+  await expect(page.locator('.ward-notice')).toContainText('The night porter would have had the keys');
+  await heard('door.locked');
+  await standAt(page, 'heal-lodge', 1.2, 0);
+  await page.keyboard.press('KeyE');
+  await heard('item.pickup');
+  await standAt(page, 'keys', 0, 1.2);
+  await page.keyboard.press('KeyE');
+  await heard('item.key');
+  await heard('door.open');
+  await page.keyboard.press('KeyF');
+  await heard('torch.off');
+  await page.keyboard.press('KeyF');
+  await heard('torch.on');
+  await standAt(page, 'porter', 0, 1.2);
+  await page.keyboard.press('KeyE');
+  await heard('journal.open');
+  await page.keyboard.press('KeyE');
+  await heard('journal.close');
+  expect(await music()).toBeNull();
+  // Walking shows two waves; standing still shows none.
+  await page.evaluate(() => window.__ward!.place(0, 28, 0));
+  await page.keyboard.down('KeyW');
+  await expect(page.locator('.ward-ear')).toHaveAttribute('data-loud', '2');
+  await page.keyboard.up('KeyW');
+  await expect(page.locator('.ward-ear')).toHaveAttribute('data-loud', '0');
+
+  await page.evaluate(() => {
+    const { store } = window.__ward!;
+    store.setState({ q: { ...store.getState().q, register: true, charts: ['chart1', 'chart2', 'chart3'], fuse: true } });
+  });
+  await standAt(page, 'generator', -1.2, 0);
+  await page.keyboard.press('KeyE');
+  await page.evaluate(() => window.__ward!.place(11.4, 0.3, Math.PI / 2));
+  await heard('part.install');
+  await heard('generator.run');
+  await expect.poll(music).toBe('music.suspense');
+  await page.waitForFunction(() => window.__ward!.live.matron!.state === 'flinch');
+  await heard('watcher.stunned');
+  await shot(page, 'lamp-lesson');
+  expect(await page.evaluate(() => window.__vitals!.getState().v.health)).toBe(100);
+
+  await mend(page);
+  await page.evaluate(() => { const { store } = window.__ward!; store.setState({ q: { ...store.getState().q, room7: true, scrub: true } }); window.__ward!.place(0, -29, 0); });
+  await expect.poll(music).toBe('music.chase');
+  await heard('door.close');
+  await page.evaluate(() => { const { store, live } = window.__ward!; live.matron = null; live.fighting = false; store.setState({ boss: null, q: { ...store.getState().q, boss: true } }); });
+  await standAt(page, 'fragment', 0, 1.3);
+  await page.keyboard.press('KeyE');
+  await expect.poll(music).toBe('music.ending');
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'The third fragment is yours' })).toBeVisible();
+  await expect.poll(music).toBe('music.ending');
+  expect(await page.evaluate(() => window.__audio!.stats().failed)).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test('fight, die, retry from the lodge, reload and continue', async ({ page }) => {
   test.setTimeout(240_000);
   const problems = watch(page);

@@ -37,9 +37,11 @@ import { holstered } from '../../core/combat/loadout';
 import { useArsenal } from './arsenal';
 import { combatEvents } from './combatEvents';
 import { useGunHud } from './firearm';
+import { handling, letGo, offered, setAside, takingWith } from './handling';
 import { createHeldGuns, HOLD } from './heldGuns';
 import { useLoadout } from './loadout';
 import { pipe, useSwing } from './melee';
+import { createPickupHands } from './pickupHands';
 import { kick } from '../../player/kick';
 import { scoped } from '../../player/scope';
 import { closeReach, reachOf, torchBeam } from './torchBeam';
@@ -162,6 +164,17 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
   const gltf = useLoader(GLTFLoader, ARMS_URL);
   const model = useMemo(() => prepare(gltf), [gltf]);
   const animator = useMemo(createArmsAnimator, []);
+  const pickup = useMemo(() => (host === villageHost && PIPE_ENABLED ? createPickupHands(model.scene, gltf.animations) : null), [host, model, gltf]);
+  // Things are taken by hand only while there are hands to take them.
+  useEffect(() => {
+    if (!pickup) return;
+    handling.ready = true;
+    return () => {
+      handling.ready = false;
+      letGo();
+      pickup.dispose();
+    };
+  }, [pickup]);
   const guns = useMemo(() => createHeldGuns(model.hands.left, prepareGunMesh), [model]);
   useEffect(() => {
     guns.start();
@@ -201,14 +214,14 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     [animator],
   );
 
-  // A new weapon coming up from the holster: the same raise as taking it for the first time.
+  // A new weapon coming up from the holster. In the village the arm goes down with the old one and comes up with it.
   useEffect(
     () =>
       useLoadout.subscribe(({ drew, l }, before) => {
         // The same raise for the pipe and for a gun; a gun whose model has not loaded yet shows empty hands.
-        if (drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as Firearm))) animator.play('pipe-pickup');
+        if (!pickup && drew !== before.drew && (l.active === 0 || guns.ready(WEAPON_ORDER[l.active] as Firearm))) animator.play('pipe-pickup');
       }),
-    [animator, guns],
+    [animator, guns, pickup],
   );
 
   // For tests and for trying the actions nothing in the game causes yet.
@@ -220,6 +233,14 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
       seen.current.drift = Math.max(seen.current.drift, held.current!.position.distanceTo(camera.position));
     };
     window.__held = { hold: HOLD, place: guns.place, guns: () => guns.pieces, hand: model.hands.left, fired: guns.fired };
+    window.__offer = offered;
+    window.__pickup = () => ({
+      id: handling.current?.id ?? null,
+      phase: handling.current?.pickup.phase ?? null,
+      taken: handling.taken,
+      cancelled: handling.cancelled,
+      hold: pickup?.report.last ?? null,
+    });
     window.__arms = {
       // Nothing in the game attacks bare-handed yet: outside the dev server that does nothing.
       play: (action) => (import.meta.env.DEV || action !== 'attack' ? animator.play(action) : false),
@@ -250,13 +271,15 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     return () => {
       mesh.onBeforeRender = narrow;
       delete window.__arms;
+      delete window.__pickup;
+      delete window.__offer;
       delete window.__held;
     };
-  }, [animator, model, guns]);
+  }, [animator, model, guns, pickup]);
 
   useEffect(() => () => void (torchBeam.held = false), []);
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, scene }, delta) => {
     const { phase } = useApp.getState();
     const playing = phase === 'playing';
     const dt = playing ? Math.min(delta, MAX_FRAME) : 0;
@@ -269,7 +292,9 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     // A firearm in hand: held in the pipe's grip, with the pipe itself out of sight.
     const loadout = useLoadout.getState().l;
     const weapon = WEAPON_ORDER[loadout.active];
-    const gun = SLOTS_ENABLED && !holstered(loadout) && weapon !== 'pipe' && guns.ready(weapon) ? weapon : null;
+    // In the village what is put away is in the hand until the hand is out of sight.
+    const away = pickup ? setAside() : holstered(loadout);
+    const gun = SLOTS_ENABLED && !away && weapon !== 'pipe' && guns.ready(weapon) ? weapon : null;
 
     if (dt > 0 || !shown.current) {
       const grounded = body.y === 0;
@@ -282,8 +307,9 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
           footfall: stride.footfall,
           grounded,
           crouched: body.crouch > 0.5,
-          torchOn: host.hasTorch() && host.torchOn(),
-          pipe: PIPE_ENABLED && (gun !== null || (host.hasPipe() && !(SLOTS_ENABLED && (holstered(loadout) || loadout.active !== 0)))),
+          // Just picked up, it is in the hand as it was found until the hand comes back with it.
+          torchOn: host.hasTorch() && host.torchOn() && !(pickup && takingWith('right')),
+          pipe: PIPE_ENABLED && (gun !== null || (host.hasPipe() && !(SLOTS_ENABLED && (away || loadout.active !== 0)))),
         },
         // Where the pipe meets something the arms stop for an instant.
         (pipe.hitStop > 0 ? dt * 0.1 : dt) * kick.timeScale(),
@@ -297,6 +323,7 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
           action.time = Math.min(time, LENGTHS[clip]! - 1e-3);
         }
       }
+      pickup?.before();
       model.mixer.update(0);
       model.torch.visible = shown.current.torch;
       if (model.pipe) model.pipe.visible = shown.current.pipe && gun === null;
@@ -313,6 +340,7 @@ export default function ArmsView({ host = villageHost }: { host?: ArmsHost }) {
     // With the eye at a scope there is only what is in the glass.
     lens.current!.visible = !scoped();
     lens.current!.scale.set(widen * SCALE, widen * SCALE, SCALE);
+    if (dt > 0) pickup?.after(camera as PerspectiveCamera, scene, given, widen, held.current!.visible);
 
     torchBeam.held = held.current!.visible && model.torch.visible && host.torchOn();
     // The lens goes dark with the torch when the director makes it stutter.

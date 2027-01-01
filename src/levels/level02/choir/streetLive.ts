@@ -16,14 +16,14 @@ import type { Quest } from '../quest/quest';
 import { useQuest } from '../quest/store';
 import { snuffed } from './flame';
 import { harbourWalls, liveChoir, senseNow } from './live';
-import { STREET } from './street.config';
-import { held, newStreet, open, slipped, stands, stepStreet, streetMarks, struck, type StreetEvent, type StreetSense } from './street';
+import { PEOPLE, SLOTS, STREET } from './street.config';
+import { groupAt, held, newStreet, open, quiet, slipped, stands, stepStreet, streetMarks, struck, type StreetEvent, type StreetSense } from './street';
 
 export const liveStreet = { st: newStreet(), listeners: new Set<(e: StreetEvent | { kind: 'blow'; heavy: boolean; id: string }) => void>() };
 const tell = (e: Parameters<Parameters<typeof liveStreet.listeners.add>[0]>[0]) => liveStreet.listeners.forEach((l) => l(e));
 
 /** What the help line says. */
-export type FightHint = 'pipe' | 'kneels' | 'freed' | 'all';
+export type FightHint = 'pipe' | 'kneels' | 'freed' | 'more' | 'ten';
 interface StreetView {
   hint: FightHint | null;
   /** 0 to 1 while the lantern is setting one free. */
@@ -37,13 +37,15 @@ export const useStreet = create<StreetView>(() => NOTHING);
 /** Blows landed and people freed, for the help lines; seconds the last freeing is still told. */
 const told = { blows: 0, freed: 0, showing: 0 };
 
-export const STREET_COLLIDERS = liveStreet.st.people.map((): Banded & { kind: 'circle' } => ({ kind: 'circle', x: 1e4, z: 1e4, radius: STREET.radius, band: { min: 0, max: 0 } }));
+export const STREET_COLLIDERS = SLOTS.map((): Banded & { kind: 'circle' } => ({ kind: 'circle', x: 1e4, z: 1e4, radius: STREET.radius, band: { min: 0, max: 0 } }));
 const settle = () =>
-  liveStreet.st.people.forEach((f, i) => Object.assign(STREET_COLLIDERS[i], stands(f) && f.doing !== 'rising' ? { x: f.x, z: f.z, band: { min: f.y - 1.7, max: f.y + 1.7 } } : { x: 1e4, z: 1e4 }));
+  SLOTS.forEach((outfit, i) => {
+    const f = liveStreet.st.people.find((p) => p.outfit === outfit);
+    Object.assign(STREET_COLLIDERS[i], f && stands(f) && f.doing !== 'rising' ? { x: f.x, z: f.z, band: { min: f.y - 1.7, max: f.y + 1.7 } } : { x: 1e4, z: 1e4 });
+  });
 
 /** Their part of the story: from the beacon's lighting until the paraffin is in hand. The pipe is in the left hand for as long. */
 export const pipeHeld = (q: Quest) => q.lantern && q.beacon && !q.paraffin && !q.lamp;
-export const pointsOf = (q: Quest) => q.freed.length * STREET.points;
 
 export function resetStreet() {
   liveStreet.st = newStreet(useQuest.getState().q.freed);
@@ -63,6 +65,9 @@ export function tickStreet(dt: number, q: Quest, solid: readonly Collider[]) {
   const asked = input.attack;
   input.attack = null;
   const s = sense(q);
+  // Another place wakes once nobody of the last one is to be seen.
+  const here = groupAt(s);
+  if (here !== null && here !== liveStreet.st.group && quiet(liveStreet.st)) liveStreet.st = newStreet(q.freed, here);
   const out = stepStreet(liveStreet.st, s, dt, harbourWalls);
   liveStreet.st = out.street;
   for (const e of out.events) {
@@ -80,7 +85,7 @@ export function tickStreet(dt: number, q: Quest, solid: readonly Collider[]) {
   const people = liveStreet.st.people;
   const down = people.filter((f) => f.doing === 'down');
   const hint: FightHint | null = !s.active ? null
-    : liveStreet.st.over > 0 ? (liveStreet.st.over < 5 ? 'all' : null)
+    : liveStreet.st.over > 0 ? (liveStreet.st.over < 6 ? (told.freed >= PEOPLE.length ? 'ten' : 'more') : null)
     : told.showing > 0 ? 'freed'
     : down.length && told.freed < 3 ? 'kneels'
     : told.blows < 3 && people.some(open) ? 'pipe' : null;

@@ -3,6 +3,7 @@ import type { Collider, Vec2 } from '../../core/collision';
 import type { ArmsAction } from '../../player/arms/animator';
 import { armsActionFor } from './armsActions';
 import { fx } from './director/live';
+import { handling } from './handling';
 import { wallsFor } from './level01.colliders';
 import { inIntro, useGame } from './story/store';
 import { watcherBody } from './watcher/encounter';
@@ -32,8 +33,9 @@ export const villageHost: ArmsHost = {
   close: () => (watcherBody.radius > 0 ? watcherBody : null),
   watch: (play) =>
     useGame.subscribe(({ action, story, run }, before) => {
-      if (action && action !== before.action) play(armsActionFor(action));
+      // What a hand takes hold of is not mimed: it is done (pickupHands.ts).
+      if (action && action !== before.action && !handling.current) play(armsActionFor(action));
       // Reaching for it, not loading a game that already has it.
-      if (story.weapon && !before.story.weapon && run === before.run) play('pipe-pickup');
+      if (story.weapon && !before.story.weapon && run === before.run && !handling.current) play('pipe-pickup');
     }),
 };

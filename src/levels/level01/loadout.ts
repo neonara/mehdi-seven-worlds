@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { slotsFor, WEAPON_ORDER, type WeaponId } from '../../core/combat/arsenal';
 import { ask, newLoadout, nextSlot, stepLoadout, type Loadout, type Weapon } from '../../core/combat/loadout';
 import { useArsenal } from './arsenal';
+import { hands } from './hands';
 import { pipe } from './melee';
 import { useGame } from './story/store';
 import { activeWorld, useWorld } from '../../core/activeWorld';
@@ -27,8 +28,8 @@ export function useSlots(): Weapon[] {
 /** More than one weapon to change between. */
 export const useCanSwitch = () => useSlots().filter((w) => w.enabled).length > 1;
 
-/** What holds the hand: a swing now; reloading and firing join it with the firearms. */
-const busy = () => !!pipe.melee.swing;
+/** What holds the hand: a swing, or taking something. */
+const busy = () => !!pipe.melee.swing || hands.left;
 
 interface Store {
   l: Loadout;
@@ -41,6 +42,8 @@ interface Store {
   choose: (slot: number) => void;
   /** To the next slot that has a weapon in it, if there is one. */
   cycle: () => void;
+  /** Straight into the hand, which has just picked it up. */
+  equip: (slot: number) => void;
   tick: (dt: number) => void;
   /** A new run, or a continued one: the weapon that was in hand, if it can still be. */
   reset: () => void;
@@ -61,6 +64,12 @@ export const useLoadout = create<Store>((set, get) => ({
     const { l } = get();
     const slot = nextSlot(l.to ?? l.active, currentSlots());
     if (slot !== null) get().choose(slot);
+  },
+  equip(slot) {
+    if (!currentSlots()[slot]?.enabled) return;
+    set({ l: newLoadout(slot) });
+    useArsenal.getState().setEquipped(WEAPON_ORDER[slot]);
+    if (activeWorld() === 1) useGame.getState().checkpoint();
   },
   tick(dt) {
     const { l } = get();

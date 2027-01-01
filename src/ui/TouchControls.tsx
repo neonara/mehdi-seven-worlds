@@ -8,8 +8,9 @@ import { bandages as wardBandages } from '../levels/level03/quest/quest';
 import { useWard } from '../levels/level03/store';
 import { addLook, input, resetInput } from '../core/input';
 import { useCanSwitch, useLoadout } from '../levels/level01/loadout';
-import { takeFind, useFindOffer } from '../levels/level01/finds';
-import { takePipe, usePipeItem } from '../levels/level01/melee';
+import { useFindOffer } from '../levels/level01/finds';
+import { use } from '../levels/level01/handling';
+import { usePipeItem } from '../levels/level01/melee';
 import { useArsenal } from '../levels/level01/arsenal';
 import { PIPE_ENABLED, SLOTS_ENABLED } from '../player/arms/preview';
 import { inIntro, useGame } from '../levels/level01/story/store';
@@ -216,7 +217,7 @@ export function TouchControls() {
           className="touch-button use"
           onPointerDown={() => {
             input.use = true;
-            void (takePipe() || takeFind() || useGame.getState().act());
+            use();
           }}
           onPointerUp={() => (input.use = false)}
           onPointerCancel={() => (input.use = false)}

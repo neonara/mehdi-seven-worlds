@@ -19,6 +19,7 @@ import { AIM, REACH } from './interactables';
 import { wallsFor } from './level01.colliders';
 import { useLoadout } from './loadout';
 import { ready, waiting } from '../../core/combat/loadout';
+import { forget, hands, handsBusy, wanted } from './hands';
 import { pipe, resetPipe, usePipeItem, useSwing } from './melee';
 import { PIPE_SPOT } from './pipeSpot';
 import { inIntro, useGame } from './story/store';
@@ -62,6 +63,7 @@ export default function PipeControl() {
     const { dialogue, story, run: now } = useGame.getState();
     if (now !== run.current) {
       run.current = now;
+      forget();
       resetPipe();
       useLoadout.getState().reset();
     }
@@ -74,6 +76,7 @@ export default function PipeControl() {
       // Whatever the story offers comes first.
       const offered =
         useGame.getState().target === null &&
+        !handsBusy() &&
         inArm(body, PIPE_SPOT) &&
         !walls.some((wall) => segmentHitsBox(body, PIPE_SPOT, wall));
       if (offered !== usePipeItem.getState().offered) usePipeItem.setState({ offered });
@@ -83,6 +86,14 @@ export default function PipeControl() {
     // The pipe is swung only with the pipe in hand: not while another weapon is, and not while one is put away
     // and the next brought up. Nor does a new swing start while a change waits for this one to end.
     let allowed = asked;
+    if (hands.left) {
+      // The hand is taking something: it hurries, and strikes when it has the pipe again.
+      if (asked) Object.assign(wanted, { attack: asked, hurry: true });
+      allowed = null;
+    } else {
+      allowed ??= wanted.attack;
+      wanted.attack = null;
+    }
     if (SLOTS_ENABLED) {
       const l = useLoadout.getState().l;
       if (!ready(l) || waiting(l) || l.active !== 0) allowed = null;
@@ -122,7 +133,7 @@ export default function PipeControl() {
   }, -1.5);
 
   return taken ? null : (
-    <primitive object={lying.scene} position={[PIPE_SPOT.x, PIPE_SPOT.y, PIPE_SPOT.z]} rotation-y={PIPE_SPOT.yaw} />
+    <primitive object={lying.scene} name="pick:pipe" position={[PIPE_SPOT.x, PIPE_SPOT.y, PIPE_SPOT.z]} rotation-y={PIPE_SPOT.yaw} />
   );
 }
 

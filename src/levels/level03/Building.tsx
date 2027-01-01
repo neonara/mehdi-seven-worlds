@@ -1,7 +1,7 @@
 /** The Night Ward's shell and furniture, all made from ward.config.ts: walls, tile, ceilings, beds, doors, lamps. */
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute as Float32Attribute, Group, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, SRGBColorSpace } from 'three';
+import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute as Float32Attribute, Group, Material, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, PointLight, RepeatWrapping, SRGBColorSpace, AdditiveBlending, type Sprite } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { modelPath } from '../../core/assets';
@@ -13,7 +13,7 @@ import { Forms } from './forms';
 import { WARD_LAMPS } from './lamps';
 import { live } from './live';
 import { useWard } from './store';
-import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, TRAY, TRAYS, WALLS, YARD, type Furniture } from './ward.config';
+import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, TRAY, TRAYS, VIGIL, WALLS, YARD, type Furniture } from './ward.config';
 
 const DADO = 1.35;
 const DOOR_TOP = 2.4;
@@ -380,6 +380,47 @@ function Skylight() {
   );
 }
 
+/** The five lights for the five names: candle-warm, hung where he sees them as he comes in. */
+function Vigil() {
+  const all = useRef<Group>(null);
+  const mine = useWard((s) => s.q.bands.length === VIGIL.names);
+  const glow = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const x = c.getContext('2d')!;
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, a] of [[0, 1], [0.2, 0.45], [0.5, 0.12], [1, 0]] as const) g.addColorStop(at, `rgba(255,190,110,${a})`);
+    x.fillStyle = g;
+    x.fillRect(0, 0, 64, 64);
+    return new CanvasTexture(c);
+  }, []);
+  useEffect(() => () => glow.dispose(), [glow]);
+  useFrame(({ clock }) => {
+    const { lit, flare } = live.vigil;
+    const burning = lit || useWard.getState().q.ended;
+    const burst = flare / VIGIL.flare;
+    all.current?.children.forEach((c, i) => {
+      const [core, halo] = c.children as [Mesh, Sprite];
+      const t = clock.elapsedTime;
+      const waver = 0.9 + 0.1 * Math.sin(t * 5 + i * 2.1) * Math.sin(t * 3.1 + i);
+      c.visible = burning || burst > 0;
+      core.scale.setScalar(waver + burst * 2);
+      halo.scale.setScalar(waver * (1.1 + burst * 3.4));
+    });
+  });
+  if (!mine) return null;
+  return (
+    <group ref={all}>
+      {VIGIL.lights.map((l) => (
+        <group key={l.x} position={[l.x, l.y, l.z]}>
+          <mesh><sphereGeometry args={[0.07, 12, 10]} /><meshBasicMaterial color="#ffe2b0" fog={false} /></mesh>
+          <sprite><spriteMaterial map={glow} transparent depthWrite={false} blending={AdditiveBlending} fog={false} /></sprite>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /** A fixed pool of lights that goes where the player is, one more for the theatre's lamps, and the dawn. */
 export function Lights({ count }: { count: number }) {
   const pool = useRef<(PointLight | null)[]>([]);
@@ -410,6 +451,7 @@ export function Lights({ count }: { count: number }) {
     const s = surgical.current!;
     const dawn = useWard.getState().q.ended;
     if (dawn) { s.position.set(0, 6.4, -44); s.color.set('#ffcf98'); s.intensity += (120 - s.intensity) * Math.min(1, dt * 0.9); }
+    else if (live.vigil.flare > 0) { s.position.set(0, 4.6, -49); s.color.set('#ffc27a'); s.intensity = 110 * Math.min(1, live.vigil.flare); }
     else if (lit) { s.position.set(lit.x, lit.y, lit.z); s.color.set('#f4fff8'); s.intensity = lit.power; }
     else s.intensity *= Math.exp(-dt * 6);
     BRIGHT.forEach((l, i) => {
@@ -423,6 +465,7 @@ export function Lights({ count }: { count: number }) {
       <fogExp2 attach="fog" args={['#0a1013', 0.042]} />
       <hemisphereLight args={['#8fa8a4', '#2a2822', 1.5]} />
       {Array.from({ length: count }, (_, i) => <pointLight key={i} ref={(l) => { pool.current[i] = l; }} distance={13} decay={1.7} />)}
+      <Vigil />
       <pointLight ref={surgical} distance={24} decay={1.4} intensity={0} />
       {WARD_LAMPS.map((l, i) => (
         <mesh key={l.id} ref={(m) => { bulbs.current[i] = m; }} position={[l.x, l.y, l.z]}>

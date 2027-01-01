@@ -22,7 +22,7 @@ import { spotOf } from '../../src/levels/level03/quest/quest';
 import { LINES } from '../../src/levels/level03/quest/text';
 import { readSave, SAVE_KEY } from '../../src/levels/level03/quest/save';
 import { resumeWard, startWard, useWard } from '../../src/levels/level03/store';
-import { BOUNDS, LAMP, LAMPS, LESSON, MATRON, NOISE, WAYPOINTS } from '../../src/levels/level03/ward.config';
+import { BOUNDS, LAMP, LAMPS, LESSON, MATRON, NOISE, ORDERLIES, WAYPOINTS } from '../../src/levels/level03/ward.config';
 
 const DT = 1 / 60;
 const store = new Map<string, string>();
@@ -222,7 +222,8 @@ describe('World 3 from end to end', () => {
     toCharts();
     use('cabinet');
     for (const d of '417') W().digit(d);
-    live.orderlies = live.orderlies.map((o) => ({ ...o, state: 'dead' as const }));
+    // The plant room's own is still on its round there.
+    live.orderlies = live.orderlies.map((o) => (o.id === 'o-plant' ? { ...o, ...ORDERLIES.find((p) => p.id === 'o-plant')!.route[0], state: 'patrol' as const, sure: 0 } : { ...o, state: 'dead' as const }));
     use('generator');
     expect(live.orderlies.some((o) => o.id === 'o-north')).toBe(false);
     god = false;
@@ -238,9 +239,11 @@ describe('World 3 from end to end', () => {
     const { health: her } = live.matron!;
     expect(hitMatron(30, false)).toBe(true);
     expect(live.matron).toMatchObject({ state: 'flinch', health: her });
-    wait(LESSON.flinch);
     expect(health()).toBe(100);
-    // Only then does the engine bring the others.
+    wait(LESSON.flinch - 0.2);
+    expect(health()).toBe(100);
+    // Only as she runs does the engine bring the others.
+    wait(0.4);
     expect(live.orderlies.find((o) => o.id === 'o-north')?.state).toBe('investigate');
     god = true;
     wait(5);
@@ -254,6 +257,132 @@ describe('World 3 from end to end', () => {
     wait(12);
     expect(seen.filter((x) => x === 'matron:flinch')).toHaveLength(2);
     off();
+  }, 60_000);
+
+  it('walks her past the dispensary once he has the fuse, out of his sight until the doorway', () => {
+    begin();
+    useWard.setState((w) => ({ q: { ...w.q, entered: true, register: true, keys: true, charts: ['chart1', 'chart2', 'chart3'] } }));
+    Object.assign(body, { x: 11.9, z: 12, yaw: -Math.PI / 2, vx: 0, vz: 0 });
+    wait(0.5);
+    live.orderlies = live.orderlies.map((o) => ({ ...o, state: 'dead' as const }));
+    live.matron = { ...live.matron!, x: -12, z: 9, state: 'patrol' };
+    useWard.setState((w) => ({ q: { ...w.q, fuse: true } }));
+    wait(1);
+    expect(live.scares.pass).toBe(false);
+    body.yaw = Math.PI / 2;
+    frame(null, 0, true);
+    expect(live.scares.pass).toBe(true);
+    expect(live.matron!.z).toBeGreaterThan(14);
+    let crossed = false;
+    for (let i = 0; i < 5 * 60; i++) { frame(null, 0, true); crossed ||= Math.abs(live.matron!.z - 12) < 0.1 && Math.abs(live.matron!.x) < 0.5; }
+    expect(crossed).toBe(true);
+    expect(live.matron!.z).toBeLessThan(10);
+    expect(health()).toBe(100);
+  });
+
+  const nearHer = () => {
+    begin();
+    useWard.setState((w) => ({ q: { ...w.q, entered: true, register: true, keys: true, charts: ['chart1', 'chart2', 'chart3'] } }));
+    Object.assign(body, { x: 1.2, z: 2, yaw: Math.PI, vx: 0, vz: 0 });
+    frame(null, 0, true);
+    live.orderlies = live.orderlies.map((o) => ({ ...o, state: 'dead' as const }));
+    live.matron = { ...live.matron!, x: 0, z: 9, state: 'listen', t: 0 };
+    for (let i = 0; i < 20 * 60 && live.matron!.state !== 'lean'; i++) frame(null, 0, true);
+    expect(live.matron!.state).toBe('lean');
+    expect(Math.hypot(live.matron!.x - body.x, live.matron!.z - body.z)).toBeLessThan(1.8);
+  };
+  it('brings her to him once when he stands still, and she goes without touching him if he makes no sound', () => {
+    nearHer();
+    const states = new Set<string>();
+    for (let i = 0; i < 9 * 60; i++) { frame(null, 0, true); states.add(live.matron!.state); }
+    expect(health()).toBe(100);
+    expect([...states].filter((x) => x === 'windup' || x === 'hunt')).toEqual([]);
+    expect(Math.hypot(live.matron!.x - body.x, live.matron!.z - body.z)).toBeGreaterThan(4);
+    live.matron = { ...live.matron!, x: 0, z: 9, state: 'listen', t: 0 };
+    wait(3.4);
+    expect(live.matron!.state).not.toBe('approach');
+  });
+  it('strikes if he makes a sound while she listens over him', () => {
+    nearHer();
+    noise({ x: body.x, z: body.z, loud: NOISE.walk });
+    frame(null, 0, true);
+    expect(live.matron!.state).toBe('windup');
+    wait(1.5);
+    expect(health()).toBe(100 - MATRON.damage);
+  });
+
+  it('puts her in the doorway of Room 7 behind him, and she leaves when she has been seen', () => {
+    begin();
+    useWard.setState((w) => ({ q: { ...w.q, entered: true, register: true, keys: true, charts: ['chart1', 'chart2', 'chart3'], fuse: true, power: true } }));
+    Object.assign(body, { x: -8, z: -23.6, yaw: Math.PI / 2, vx: 0, vz: 0 });
+    live.scares.pass = true;
+    frame();
+    live.orderlies = live.orderlies.map((o) => ({ ...o, state: 'dead' as const }));
+    live.flicker = 0;
+    W().act();
+    expect(W().card).toBe('room7');
+    frame();
+    expect(live.matron!.state).not.toBe('stand');
+    W().dismiss(); frame();
+    expect(live.matron).toMatchObject({ state: 'stand', x: -1.5, z: -23 });
+    // Nothing he does in there brings her in: this one is only to be seen.
+    noise({ x: body.x, z: body.z, loud: NOISE.sprint });
+    wait(2);
+    expect(live.matron!.state).toBe('stand');
+    body.yaw = -Math.PI / 2;
+    frame(null, 0, true);
+    expect(live.flicker).toBeGreaterThan(0.8);
+    wait(7);
+    expect(live.matron!.z).toBeGreaterThan(-19);
+    expect(health()).toBe(100);
+    body.yaw = Math.PI / 2;
+    wait(1);
+    expect(live.matron!.state).not.toBe('stand');
+  });
+
+  it('lets the five names save him once in a fight, in any phase, and only him who found them all', () => {
+    const names = ['band-1', 'band-2', 'band-3', 'band-4', 'band-5'];
+    const fight = (bands: string[], phase: 1 | 2 | 3) => {
+      begin();
+      useWard.setState((w) => ({ q: { ...w.q, entered: true, register: true, keys: true, charts: ['chart1', 'chart2', 'chart3'], fuse: true, power: true, room7: true, scrub: true, bands } }));
+      Object.assign(body, { x: 0, z: -29, yaw: 0, vx: 0, vz: 0 });
+      frame();
+      expect(live.fighting).toBe(true);
+      live.matron = { ...live.matron!, phase, health: 900 - (phase - 1) * 300 };
+    };
+    const deadly = () => {
+      useVitals.getState().reset(1);
+      live.matron = { ...live.matron!, x: body.x, z: body.z - 1, yaw: Math.PI, state: 'windup', t: 0, ring: null };
+      wait(MATRON.windup + 0.2);
+    };
+    for (const phase of [1, 2, 3] as const) {
+      fight(names, phase);
+      expect(live.vigil.lit).toBe(true);
+      deadly();
+      expect(useApp.getState().phase).toBe('playing');
+      expect(health()).toBe(45);
+      expect(live.matron).toMatchObject({ state: 'open', phase });
+      expect(live.vigil).toMatchObject({ lit: false });
+      expect(live.vigil.flare).toBeGreaterThan(0);
+      wait(3);
+      deadly();
+      expect(useApp.getState().phase).toBe('over');
+      // Beaten, he goes in again with them burning.
+      W().retry();
+      expect(live.vigil.lit).toBe(W().q.bands.length === 5);
+    }
+    fight(names.slice(1), 1);
+    expect(live.vigil.lit).toBe(false);
+    deadly();
+    expect(useApp.getState().phase).toBe('over');
+    // Only in the theatre: a blow in the wards still kills.
+    begin();
+    useWard.setState((w) => ({ q: { ...w.q, bands: names } }));
+    walk({ x: 0, z: 25 });
+    useVitals.getState().reset(1);
+    live.orderlies = live.orderlies.map((o) => ({ ...o, x: body.x, z: body.z + 1, yaw: 0, state: 'windup', t: 0 }));
+    wait(1.5);
+    expect(useApp.getState().phase).toBe('over');
   }, 60_000);
 
   it('shows how loud he is, and when somebody turns to it; a safe room and a tray show nothing', () => {
@@ -294,6 +423,7 @@ describe('World 3 from end to end', () => {
     walk({ x: 0, z: 25 }); walk({ x: 0, z: 18.8 });
     expect(seen).toEqual(['locked', 'locked']);
     use('keys');
+    frame();
     expect(seen.slice(2)).toEqual(['key', 'opened']);
     off();
   });

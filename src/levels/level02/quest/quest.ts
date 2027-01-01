@@ -8,8 +8,10 @@
 import { groundAt } from '../../../core/terrain';
 import { GUIDE, LAMP_OPENING, LEVEL, SHELVES, SURFACES, TOWER, type ShelfId } from '../harbour.config';
 import { KINDLE } from '../choir/choir.config';
+import { STREET } from '../choir/street.config';
+import { BOAT, MOORING } from '../boat/boat.config';
 import { UNDERTOW } from '../undertow/undertow.config';
-import { LINES, OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
+import { BOAT_LINES, LINES, OBJECTIVES, PROMPTS, type BottleId, type CardId } from './text';
 
 export type ValveId = 'air' | 'feed' | 'vaporiser';
 /** The order the lamp is lit in (blueprint P3): air, then the paraffin feed, then the vaporiser, then the match. */
@@ -31,8 +33,11 @@ export interface Quest {
   /** Shelves searched (a bandage each), and how many bandages have been used. */
   shelves: ShelfId[];
   healsUsed: number;
-  /** Who has been freed on the harbour street (choir/street.config.ts). */
+  /** Who has been freed in the harbour (choir/street.config.ts). */
   freed: string[];
+  /** The lifeboat is his, and it has taken him to the island. */
+  boat: boolean;
+  sailed: boolean;
   /** The last message is read: the ending plays. */
   ended: boolean;
 }
@@ -51,11 +56,16 @@ export const newQuest = (): Quest => ({
   shelves: [],
   healsUsed: 0,
   freed: [],
+  boat: false,
+  sailed: false,
   ended: false,
 });
 
 /** Bandages in the bag. */
 export const bandages = (q: Quest) => q.shelves.length - q.healsUsed;
+
+/** Points in hand: for everyone freed, less what has been spent. */
+export const pointsOf = (q: Quest) => q.freed.length * STREET.points - (q.boat ? BOAT.price : 0);
 
 /** The Undertow has nothing left. */
 export const faced = (q: Quest) => q.taken >= UNDERTOW.lamps;
@@ -90,6 +100,7 @@ export type SpotId =
   | 'b1' | 'b2' | 'b3' | 'b4'
   | 'lantern' | 'page' | 'beacon' | 'wheel' | 'paraffin'
   | 'air' | 'feed' | 'vaporiser' | 'plate' | 'match' | 'fragment' | 'take' | 'set'
+  | 'boat'
   | ShelfId;
 
 export interface Spot {
@@ -130,6 +141,7 @@ export const SPOTS: readonly Spot[] = [
   at('beacon', 6, -32, PROMPTS.beacon, { reach: 2.6, hold: KINDLE.seconds }),
   at('wheel', -25, -12.7, PROMPTS.wheel, { reach: 1.8, hold: 4 }),
   at('paraffin', -16, -11, PROMPTS.paraffin, { reach: 1.9, level: LEVEL.pool }),
+  at('boat', MOORING.x, MOORING.z + 0.9, PROMPTS.boat, { reach: 2.4 }),
   at('b3', 2.6, -91.8, PROMPTS.bottle, { reach: 2.4 }),
   at('air', onFloor(0.5).x, onFloor(0.5).z, PROMPTS.air, { reach: 0.9, ...lampRoom }),
   at('feed', onFloor(1.15).x, onFloor(1.15).z, PROMPTS.feed, { reach: 0.9, ...lampRoom }),
@@ -190,11 +202,17 @@ export function available(q: Quest, id: SpotId, g: Ground): boolean {
       return q.paraffin && !q.lamp;
     case 'fragment':
       return q.lamp && faced(q) && !q.fragment;
+    // From the beacon's lighting, when there is a way to pay for it.
+    case 'boat':
+      return q.beacon && !q.sailed;
     case 'take':
     case 'set':
       return false;
   }
 }
+
+/** The words on the prompt: the boat's change once it is his. */
+export const promptOf = (q: Quest, id: SpotId) => (id === 'boat' && q.boat ? PROMPTS.sail : spotOf(id).prompt);
 
 export interface Used {
   q: Quest;
@@ -205,7 +223,9 @@ export interface Used {
   /** The lamp flared: a wrong order. Lights and valves start again. */
   flare?: boolean;
   /** A checkpoint to write once this is done. */
-  checkpoint?: 'C3';
+  checkpoint?: 'C2' | 'C3';
+  /** He steps into the boat. */
+  sails?: boolean;
 }
 
 /** What using `id` does. The wheel is not here: its effect is on the cannery's water (see questStore). */
@@ -235,6 +255,13 @@ export function useSpot(q: Quest, id: SpotId): Used {
       return q.valves.length === SEQUENCE.length ? { q: { ...q, lamp: true } } : { q: { ...q, valves: [] }, flare: true };
     case 'fragment':
       return { q: { ...q, fragment: true } };
+    case 'boat': {
+      // Bought where it lies. It sails only with the paraffin aboard: without it there is nothing to do on the island.
+      if (q.boat) return q.paraffin ? { q: { ...q, sailed: true }, sails: true } : { q, notice: BOAT_LINES.fuel };
+      const have = pointsOf(q);
+      if (have < BOAT.price) return { q, notice: q.paraffin ? BOAT_LINES.never(have) : BOAT_LINES.short(have) };
+      return { q: { ...q, boat: true }, notice: q.paraffin ? BOAT_LINES.ready : BOAT_LINES.bought, checkpoint: q.paraffin ? 'C3' : 'C2' };
+    }
     default:
       return { q };
   }

@@ -107,6 +107,16 @@ interface Window {
     holds: { left: boolean; right: boolean };
     hands: { left: [number, number]; right: [number, number] };
   };
+  /** Present only with ?debug: the weapon or ammunition on offer, by id. */
+  __offer?: () => string | null;
+  /** Present only with ?debug: what is being picked up, and how well the hand met it. */
+  __pickup?: () => {
+    id: string | null;
+    phase: import('./core/pickup').PickupPhase | null;
+    taken: number;
+    cancelled: number;
+    hold: import('./levels/level01/handling').Hold | null;
+  };
   __arms?: {
     play: (action: import('./player/arms/animator').ArmsAction) => boolean;
     state: () => {

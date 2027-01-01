@@ -4,6 +4,8 @@
  * walked there (tests/unit/interaction.test.ts proves the walking).
  */
 import { expect, test, type CDPSession, type Page, type TestInfo } from '@playwright/test';
+import { POINTS } from '../../src/core/combat/score';
+import { handsFree } from './hands';
 
 type Target = NonNullable<Window['__spots']>[number]['id'];
 
@@ -65,6 +67,7 @@ async function playThrough(
     await standAt(page, id);
     const stood = Date.now();
     await controls.use();
+    await handsFree(page);
     const at = ((Date.now() - began) / 1000).toFixed(0);
     console.log(`${at}s ${id}: stood in ${stood - before} ms, pressed in ${Date.now() - stood} ms`);
   };
@@ -164,7 +167,9 @@ async function playThrough(
   await expect(page.getByText('3 / 3')).toBeVisible();
   await expect(page.getByText('Discovered')).toBeVisible();
   // Six finds at 100, the radio and the note at 100, four objectives at 200, and the level at 500.
-  await expect(page.getByText('Best score').locator('xpath=preceding-sibling::dd[1]')).toHaveText('2100');
+  // The Watcher may notice him while his hands are busy; this run then leaves it behind, which is worth points too.
+  const escaped = await page.evaluate(() => window.__score!.getState().score.given.includes('escape:watcher'));
+  await expect(page.getByText('Best score').locator('xpath=preceding-sibling::dd[1]')).toHaveText(String(2100 + (escaped ? POINTS.escape : 0)));
   await page.waitForTimeout(2100);
   await shot(page, info, '13-complete');
   // The mouse was locked while playing; it has to be free again to press this.

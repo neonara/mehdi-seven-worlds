@@ -13,6 +13,7 @@ import { Forms } from './forms';
 import { WARD_LAMPS } from './lamps';
 import { live } from './live';
 import { useWard } from './store';
+import { depthFirst, skipDarkLights } from './thrift';
 import { DOORS, FURNITURE, HEIGHT, LAMP, LAMPS, LESSON, ROOMS, SCARES, TRAY, TRAYS, VIGIL, WALLS, YARD, type Furniture } from './ward.config';
 
 const DADO = 1.35;
@@ -256,10 +257,12 @@ function ownMaterial(surface: Surface, base: Material): Material {
 export function Building({ detailMaps }: { detailMaps: boolean }) {
   const village = useVillageMaterials(detailMaps);
   const structure = useMemo(() => [...buildVillageGeometry(shell())], []);
-  const materials = useMemo(() => new Map(structure.map(([s]) => [s, ownMaterial(s, village[s])])), [structure, village]);
+  const materials = useMemo(() => new Map(structure.map(([s]) => [s, skipDarkLights(ownMaterial(s, village[s]))])), [structure, village]);
   const furniture = useMemo(dressing, []);
   const lampGeometry = useMemo(fixtures, []);
-  const painted = useMemo(() => (detailMaps ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.08, side: DoubleSide }) : new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), [detailMaps]);
+  const painted = useMemo(() => skipDarkLights(detailMaps ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.08, side: DoubleSide }) : new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })), [detailMaps]);
+  // The tiers with full materials: on Low a pixel costs too little for a second pass to pay.
+  const solid = (m: Mesh | null) => { if (m && detailMaps && !m.children.length) depthFirst(m); };
   const names = useMemo(nameWall, []);
   const before = useMemo(() => clockFace(true), []);
   const six = useMemo(() => clockFace(false), []);
@@ -271,8 +274,8 @@ export function Building({ detailMaps }: { detailMaps: boolean }) {
   }, [structure, materials, furniture, lampGeometry, painted, names, before, six]);
   return (
     <>
-      {structure.map(([s, g]) => <mesh key={s} geometry={g} material={materials.get(s)!} />)}
-      <mesh geometry={furniture} material={painted} />
+      {structure.map(([s, g]) => <mesh key={`${s}${detailMaps}`} ref={solid} geometry={g} material={materials.get(s)!} />)}
+      <mesh key={`f${detailMaps}`} ref={solid} geometry={furniture} material={painted} />
       <mesh geometry={lampGeometry} material={painted} />
       <mesh position={[-9.82, 1.75, -23]} rotation-y={Math.PI / 2}>
         <planeGeometry args={[5.4, 2.5]} />
@@ -460,7 +463,7 @@ export function Lights({ count }: { count: number }) {
       s.position.set(x, y, z);
       s.color.copy(cold);
       s.intensity = most * catching;
-    } else s.intensity *= Math.exp(-dt * 6);
+    } else s.intensity = s.intensity < 0.01 ? 0 : s.intensity * Math.exp(-dt * 6); // Right out, so that it costs nothing.
     BRIGHT.forEach((l, i) => {
       const m = cones.current[i]?.material as MeshBasicMaterial | undefined;
       if (m) m.opacity += ((live.lamps[l.id]?.burn > 0 ? 0.1 : 0) - m.opacity) * Math.min(1, dt * 12);

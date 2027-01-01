@@ -22,6 +22,7 @@ import { Items } from './Items';
 import { live, playerColliders, shutDoors, solidWalls, stepWard } from './live';
 import { Staff } from './Staff';
 import { useWard } from './store';
+import { Warm } from './Warm';
 import { BOUNDS, ORDERLY } from './ward.config';
 import { WardAudio } from './audio/WardAudio';
 
@@ -127,6 +128,7 @@ export default function WardScene({ quality }: { quality: Quality }) {
       <Casings />
       <ArmsView host={wardHost} />
       <WardAudio />
+      <Warm />
     </>
   );
 }

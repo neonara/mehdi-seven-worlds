@@ -55,6 +55,12 @@ Optional: five patients' wristbands, the day room, the linen store behind a barr
 door comes on over her: she cowers in the same circle of light, with the same cry, and runs. The orderlies neither see nor hear him
 until she does. Numbers are in `LESSON`. In the theatre the hint comes after 40 s, not 75.
 
+**Frame rate of the fight** (2 Jan 2027, automated, the owner's laptop, high): 60 fps in every phase at 1920x1200, worst frame 28 to 34 ms;
+it was 54 to 56 fps with 100 ms when she died. None of it changes the picture. `thrift.ts` skips lamps that add nothing, never lights what is hidden,
+and draws his arms first. `Warm.tsx` draws everything once behind the loading screen. The hitch at her death was the walking map
+being made again as the doors opened: `core/navgrid.ts` now makes the same map without testing cells far from a wall.
+A frame costs about 16.2 ms of the 16.7 there are, so there is little room for more in the theatre.
+
 **Three moments with the Matron** (1 Jan 2027, asked for and approved by the owner; numbers in `SCARES`), each once, with her own model and sounds:
 she walks past the dispensary as he turns from the cabinet, and the dead corridor lamp flickers on over her (asked for and approved by the owner the same day); the first time he stands still near her she comes, bends over him, listens
 and goes (any noise and she strikes); and she is in Room 7's doorway when he turns from the wall, where nothing he does brings her in.

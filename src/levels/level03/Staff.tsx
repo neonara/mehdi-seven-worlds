@@ -10,6 +10,7 @@ import { combatEvents } from '../level01/combatEvents';
 import { Forms } from './forms';
 import { live } from './live';
 import { MATRON, ORDERLIES, ORDERLY, SUTURES, SCARES } from './ward.config';
+import { depthFirst, skipDarkLights } from './thrift';
 
 const CLOTH = '#4e5650', SHADE = '#353d38', HOLLOW = '#020303', LEATHER = '#241a14';
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -177,8 +178,8 @@ function matronForms() {
 
 type Set3 = ReturnType<typeof orderlyForms>;
 function assemble(g: Set3, cloth: CanvasTexture, hip: number, shoulder: number, wide: number, elbow: number, neck: number): Body {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide, bumpMap: cloth, bumpScale: 2.2 });
-  const mesh = (geometry: Set3['torso']) => new Mesh(geometry, material);
+  const material = skipDarkLights(new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide, bumpMap: cloth, bumpScale: 2.2 }));
+  const mesh = (geometry: Set3['torso']) => depthFirst(new Mesh(geometry, material));
   const root = new Group();
   const torso = new Group();
   torso.position.y = hip;

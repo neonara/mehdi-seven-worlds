@@ -98,7 +98,8 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
   --safe-r: max(0.75rem, env(safe-area-inset-right));
   --safe-t: max(0.6rem, env(safe-area-inset-top));
   --safe-b: max(0.6rem, env(safe-area-inset-bottom));
-  --rh: clamp(44px, calc((100dvh - var(--safe-t) - var(--safe-b) - 3 * var(--gap)) / 4), 66px);
+  --top: 44px;
+  --rh: clamp(44px, calc((100dvh - var(--safe-t) - var(--safe-b) - var(--top) - 3 * var(--gap)) / 3), 68px);
   /* How much of the right side the columns in use take; what is said and asked keeps to the left of it. */
   --cols: 2;
   --taken: calc(var(--safe-r) + var(--cols) * (var(--bw) + var(--gap)));
@@ -121,7 +122,6 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
   font-size: 0.95rem;
   text-shadow: 0 1px 3px #000;
 }
-.touch-button[aria-pressed='true'] { text-shadow: none; }
 .touch-button.sprint { --c: 1; --r: 0; }
 .touch-button.use { --c: 1; --r: 1; border-width: 2px; }
 .touch-button.light { --c: 1; --r: 2; }
@@ -140,13 +140,17 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .touch-button.buy, .touch-button.scope-button { --c: 4; border-color: #ffe08a; }
 .touch-button.scope-button[aria-pressed='true'] { background: #ffe08a; color: #14100a; }
 .shop { color: #ffe08a; }
-/* The two inner columns are mostly see-through: a Watcher close in front of you still shows through them. */
-.touch-button.strike, .touch-button.heavy, .touch-button.heal, .touch-button.switch, .touch-button.freeze {
-  border-width: 2px;
-  border-color: rgb(226 164 90 / 70%);
-  background: rgb(10 14 22 / 28%);
-  text-shadow: 0 1px 3px #000, 0 0 6px #000;
-}
+/*
+ * All of them let the game show through. What a fight needs is bright; what is used now and then is fainter; what belongs
+ * to the menus is a small row along the top.
+ */
+.touch-button { border-color: rgb(232 226 212 / 34%); background: rgb(10 14 22 / 28%); color: rgb(232 226 212 / 85%); border-radius: 10px; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.touch-button:is(.strike, .heavy, .dodge, .jump, .use, .heal) { border-width: 2px; border-color: rgb(226 164 90 / 75%); color: var(--ink); }
+.touch-button.use { background: rgb(226 164 90 / 30%); }
+.touch-button:is(.pause, .map-button, .journal-button, .buy, .scope-button) { height: var(--top); font-size: 0.85rem; }
+/* Narrower on a small phone, so Journal never covers the Watcher's face up close. */
+@media (max-width: 760px) { .touch-button:is(.pause, .map-button, .journal-button, .buy, .scope-button) { --bw: 56px; padding: 0; font-size: 0.8rem; } }
+.touch-button[aria-pressed='true'] { background: rgb(226 164 90 / 80%); color: #14100a; text-shadow: none; }
 .touch-button.freeze { border-color: rgb(150 205 240 / 80%); }
 .touch-button.strike:active, .touch-button.heavy:active { background: rgb(226 164 90 / 55%); }
 /* While the map is up its own ground is kept clear. */
@@ -209,6 +213,9 @@ progress { width: min(18rem, 60vw); accent-color: var(--amber); }
 .touch-ui:has(.subtitle) .notice { bottom: calc(var(--safe-b) + 4.4rem); }
 /* With both up there is no room to ask as well: the Use button says it. */
 .touch-ui:has(.subtitle):has(.notice) .prompt { display: none; }
+/* The health box is as wide as what is in it, and the Buy button needs no line to announce it. */
+.touch-ui .vitals { width: fit-content; }
+.touch-ui:has(.touch-button.buy) .shop { display: none; }
 /* Nor does the left side reach the clock in the middle of the top. */
 .touch-ui .hud-left { max-width: min(24rem, calc(50vw - var(--safe-l) - 2.9rem)); }
 kbd { border: 1px solid var(--amber); border-radius: 3px; padding: 0 0.4em; font-family: inherit; }

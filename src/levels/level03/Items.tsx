@@ -9,6 +9,7 @@ import { GUN_URL } from '../level01/heldGuns';
 import { Forms } from './forms';
 import { available, SPOTS } from './quest/quest';
 import { useWard } from './store';
+import { skipDarkLights } from './thrift';
 
 const PAPER = '#cfc8ad', INK = '#3a342c';
 function shapes() {
@@ -33,7 +34,7 @@ export function Items() {
   const gun = useLoader(GLTFLoader, GUN_URL.handgun);
   const fragment = useLoader(GLTFLoader, `${import.meta.env.BASE_URL}assets/props/PROP_KeyFragment.glb`);
   const geometry = useMemo(shapes, []);
-  const material = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#fff0d0', emissiveIntensity: 0.05 }), []);
+  const material = useMemo(() => skipDarkLights(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#fff0d0', emissiveIntensity: 0.05 })), []);
   const models = useMemo(() => {
     const magazine = () => { const only = gun.scene.getObjectByName('magazine')!.clone(true); only.position.set(0, 0, 0); return only; };
     const lying = (o: Object3D) => { o.rotation.z = Math.PI / 2; o.scale.setScalar(1.3); const g = new Group(); g.add(o); return g; };
@@ -52,12 +53,14 @@ export function Items() {
   return (
     <>
       {SPOTS.map((s) => {
-        if (!available(q, s, taken)) return null;
+        const there = available(q, s, taken);
+        // Kept ready, unseen: it appears in the instant the Matron falls.
+        if (s.id === 'fragment') return <group key={s.id} ref={prize} visible={there} position={[s.x, 1.15, s.z]}><primitive object={models.get(s.id)!} /></group>;
+        if (!there) return null;
         const shape = SHAPE(s.id);
         if (shape) return <mesh key={s.id} geometry={geometry[shape]} material={material} position={[s.x, s.y, s.z]} rotation-y={s.id.length} />;
         const model = models.get(s.id);
         if (!model) return null;
-        if (s.id === 'fragment') return <group key={s.id} ref={prize} position={[s.x, 1.15, s.z]}><primitive object={model} /></group>;
         return <primitive key={s.id} object={model} position={[s.x, s.y + 0.02, s.z]} />;
       })}
     </>

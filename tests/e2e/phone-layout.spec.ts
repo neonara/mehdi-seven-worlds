@@ -27,13 +27,15 @@ async function start(page: Page, world: 1 | 2 | 3, side: number, bottom: number)
 /** What is wrong with what is on screen: things over one another, off the edge, or too small for a thumb. */
 const faults = (page: Page) =>
   page.evaluate(() => {
+    // The top row is not for fighting: narrower on a small phone, to leave the Watcher's face clear.
+    const menu = /button (Pause|Map|Journal|Buy|Scope)/;
     const words = ['.subtitle', '.prompt', '.notice', '.objective', '.vitals', '.clock', '.ammo', '.tide', '.boss'];
     const all = ['.touch-button', ...words].flatMap((kind) =>
       [...document.querySelectorAll(kind)].map((e) => ({ kind, name: `${kind} ${e.textContent!.trim().slice(0, 20)}`, r: e.getBoundingClientRect() })).filter((e) => e.r.width > 0));
     const out: string[] = [];
     all.forEach((a, i) => {
       if (a.r.left < -0.5 || a.r.top < -0.5 || a.r.right > innerWidth + 0.5 || a.r.bottom > innerHeight + 0.5) out.push(`${a.name} is off the screen`);
-      if (a.kind === '.touch-button' && (a.r.width < 63.5 || a.r.height < 43.5)) out.push(`${a.name} is too small`);
+      if (a.kind === '.touch-button' && (a.r.width < (menu.test(a.name) ? 55.5 : 63.5) || a.r.height < 43.5)) out.push(`${a.name} is too small`);
       for (const b of all.slice(i + 1)) if (a.r.left < b.r.right - 0.5 && b.r.left < a.r.right - 0.5 && a.r.top < b.r.bottom - 0.5 && b.r.top < a.r.bottom - 0.5) out.push(`${a.name} lies on ${b.name}`);
     });
     return out;

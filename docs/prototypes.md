@@ -30,6 +30,10 @@ spot is `PIPE_SPOT` in `src/levels/level01/pipeSpot.ts`; the story fact is `weap
 
 ### Touch attack buttons: on by default (layout 2, approved 15 December)
 
+**Replaced on 1 January 2027** (the owner asked for a clear, organised phone screen): every touch button now sits on one grid in
+`theme.css` (`--c` counts columns from the right, `--r` rows from the bottom). Menu buttons are along the top, fight buttons have an
+amber edge. `phone-layout.spec.ts` checks five phone sizes in Worlds 1 to 3. What follows is the older layout.
+
 With the pipe in hand, two buttons join the third column, left of Jump and Dodge: **Strike**
 (64 × 64 px, bottom) and **Heavy** (64 × 52 px, above). The subtitle and the interaction prompt move
 left to make room. **On by default** since you approved the layout: a touch screen is offered the pipe like a desktop

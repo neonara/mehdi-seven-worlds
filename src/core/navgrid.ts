@@ -115,12 +115,22 @@ export function buildNavGrid(colliders: readonly Collider[], bounds: Bounds, rad
     const x1 = Math.min(cols - 1, Math.floor((c.x + reach - bounds.minX) / cell));
     const z0 = Math.max(0, Math.floor((c.z - reach - bounds.minZ) / cell));
     const z1 = Math.min(rows - 1, Math.floor((c.z + reach - bounds.minZ) / cell));
+    const [cos, sin] = c.kind === 'circle' ? [1, 0] : [Math.cos(c.rotation), Math.sin(c.rotation)];
+    /** From a point to its surface: segmentDistance, for a step of no length. */
+    const away = (p: Vec2) => {
+      const [dx, dz] = [p.x - c.x, p.z - c.z];
+      if (c.kind === 'circle') return Math.hypot(dx, dz) - c.radius;
+      return Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - c.width / 2), Math.max(0, Math.abs(dx * sin + dz * cos) - c.depth / 2));
+    };
     for (let row = z0; row <= z1; row++) {
       for (let col = x0; col <= x1; col++) {
         const i = row * cols + col;
         if (!grid.open[i]) continue;
         const p = cellCentre(grid, i);
-        if (segmentDistance(p, p, c) < radius - EPSILON) {
+        const gap = away(p);
+        // Most cells round a long wall are nowhere near it: no step from here can come too close.
+        if (gap > radius + cell * Math.SQRT2 + EPSILON) continue;
+        if (gap < radius - EPSILON) {
           grid.open[i] = 0;
           continue;
         }

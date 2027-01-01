@@ -172,7 +172,8 @@ for (const { label, viewport } of [
         const button = page.getByRole('button', { name: 'Map', exact: true });
         await expect(button).toBeVisible();
         const size = await button.boundingBox();
-        expect(size!.width).toBeGreaterThanOrEqual(64);
+        // A menu button: narrower than the fighting ones on a small phone (phone-layout.spec.ts).
+        expect(size!.width).toBeGreaterThanOrEqual(56);
         expect(size!.height).toBeGreaterThanOrEqual(44);
         await button.tap();
         await expect(page.locator('.map')).toBeVisible();

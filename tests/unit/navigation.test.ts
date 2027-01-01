@@ -154,3 +154,23 @@ describe('waypoint fallback', () => {
     expectWalkable(outsideChurch, nav.path(outsideChurch, inChurch), open);
   });
 });
+
+describe('the grid, built quickly', () => {
+  it('blocks exactly the cells and steps that the shapes themselves do', () => {
+    const near = open.filter((c) => Math.hypot(c.x - church.x, c.z - church.z) < 22);
+    const bounds: Bounds = { minX: church.x - 15, maxX: church.x + 15, minZ: church.z - 15, maxZ: church.z + 15 };
+    const g = buildNavGrid(near, bounds, R);
+    let blocked = 0;
+    for (let i = 0; i < g.open.length; i++) {
+      const p = cellCentre(g, i);
+      const free = isClear(p, p, R, near, bounds);
+      expect(!!g.open[i], `cell ${i}`).toBe(free);
+      if (!free) { blocked++; continue; }
+      for (const [k, n] of [[0, i + 1], [2, i + g.cols]] as const) {
+        if ((k === 0 && (i + 1) % g.cols === 0) || n >= g.open.length || !g.open[n]) continue;
+        expect(!(g.cut[i] & (1 << k)), `step ${k} from ${i}`).toBe(isClear(p, cellCentre(g, n), R, near, bounds));
+      }
+    }
+    expect(blocked).toBeGreaterThan(50);
+  });
+});

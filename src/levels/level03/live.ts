@@ -257,6 +257,7 @@ function remembered() {
   live.vigil = { lit: false, flare: VIGIL.flare };
   useVitals.setState((s) => ({ v: { ...s.v, health: VIGIL.health, safe: VIGIL.safe } }));
   spared = true;
+  useWard.getState().say(LINES.remembered, 6);
   kick.landed('break');
 }
 /** Set by `remembered` in the middle of a step, and dealt with once everyone has moved. */

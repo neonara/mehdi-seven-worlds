@@ -373,6 +373,7 @@ describe('World 3 from end to end', () => {
       expect(live.matron).toMatchObject({ state: 'open', phase });
       expect(live.vigil).toMatchObject({ lit: false });
       expect(live.vigil.flare).toBeGreaterThan(0);
+      expect(W().notice).toBe(LINES.remembered);
       wait(3);
       deadly();
       expect(useApp.getState().phase).toBe('over');
@@ -384,6 +385,7 @@ describe('World 3 from end to end', () => {
     expect(live.vigil.lit).toBe(false);
     deadly();
     expect(useApp.getState().phase).toBe('over');
+    expect(W().notice).not.toBe(LINES.remembered);
     // Only in the theatre: a blow in the wards still kills.
     begin();
     useWard.setState((w) => ({ q: { ...w.q, bands: names } }));

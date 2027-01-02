@@ -68,6 +68,7 @@ and goes (any noise and she strikes); and she is in Room 7's doorway when he tur
 **The five names** (1 Jan 2027, a reward asked for and approved by the owner; `VIGIL`). With every wristband found, five warm lights burn at the far
 end of the theatre. Once in each fight the blow that would have killed him leaves him 45 health instead: the lights flare, the
 Matron reels and can be hurt, and they go out. They burn again at dawn.
+As they save him: "Five names. They remembered me back." (approved by the owner on 2 Jan 2027).
 
 **The noise mark** by the vitals: an ear and four waves (crouch, walk, run or blow, shot). It turns red when somebody turns to it. Kept by the owner on 1 Jan 2027.
 

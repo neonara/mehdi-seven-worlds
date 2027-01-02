@@ -62,6 +62,8 @@ export const LINES = {
   full: "I can't carry more of that.",
   band: 'A patient’s wristband.',
   allBands: 'Five names. Someone should remember them.',
+  // Approved by the user on 2 January 2027.
+  remembered: 'Five names. They remembered me back.',
   phase2: 'She is calling the others.',
   phase3: 'She cannot hear any more. Make her run at the walls.',
   bossDead: 'The uniform falls. There was nobody in it.',

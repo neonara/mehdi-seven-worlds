@@ -180,6 +180,7 @@ test('the fifth wristband lights five lights in the theatre, and they save him o
   await deadly(page);
   await expect(page.locator('.boss')).toHaveAttribute('data-open', 'true');
   expect(await health(page)).toBe(VIGIL.health);
+  await expect(page.locator('.notice').filter({ hasText: 'They remembered me back.' })).toBeVisible();
   const flare = await lights(page);
   expect(flare.lit).toBe(5);
   expect(flare.glow).toBeGreaterThan(burning.glow * 1.5);
